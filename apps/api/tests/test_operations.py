@@ -248,6 +248,18 @@ class TestOperations(unittest.TestCase):
         self.assertTrue(cleaned.vegetarian_likely)
         self.assertTrue(any("temp" in f.lower() for f in cleaned.safety_flags))
 
+    def test_exact_safety_issues_reported_per_lot(self):
+        self.submit(lots=[
+            dict(LOT, name="Open chicken", packaging="open"),
+            dict(LOT, name="Warm stew", temp=25, packaging="sealed"),
+        ])
+        b = self.state()["batches"][0]
+        self.assertEqual(b["eligible"], [False, False])
+        self.assertEqual([i["code"] for i in b["lot_issues"][0]], ["packaging"])
+        self.assertEqual(b["lot_issues"][0][0]["rule"], "DM-FC-4.3.4")
+        self.assertEqual([i["code"] for i in b["lot_issues"][1]], ["danger_zone"])
+        self.assertEqual(b["lot_issues"][1][0]["rule"], "DM-FC-4.2.1")
+
 
 class TestPlanner(unittest.TestCase):
     def test_expiry(self):

@@ -10,7 +10,7 @@ from fastapi import FastAPI, Request, HTTPException, Response, UploadFile, Form
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from app.agents.workflow import (Offer, Partner, Kitchen, WorkspaceSettings, fresh, ensure_defaults,
-                                 check, uid, command, new_batch, metrics, releaseable, CLOSED, log)
+                                 check, uid, command, new_batch, metrics, releaseable, safety_issues, CLOSED, log)
 from app.ledger import ledger
 from app.config import get_settings
 from app.adapters.ai_client import transcribe_voice_note, analyze_surplus_multimodal, strip_exif_and_encode
@@ -104,13 +104,17 @@ def snapshot(w, role, partner, actor, now, members=None):
             if role not in ("demo", "operations", "admin"):
                 l.pop("pickup", None)
                 l.pop("dropoff", None)
-        row = dict(b, legs=legs, metrics=metrics(b), eligible=[releaseable(t) for t in b["lots"]])
+        row = dict(b, legs=legs, metrics=metrics(b),
+                   eligible=[releaseable(t) for t in b["lots"]],
+                   lot_issues=[safety_issues(t) for t in b["lots"]])
         if limited:
             indexes = sorted({int(i) for l in legs for i, g in l["split"].items() if g})
             own = [dict(b["lots"][i], grams=sum(l["split"].get(str(i), 0) for l in legs)) for i in indexes]
             for l in legs:
                 l["split"] = {str(j): l["split"].get(str(i), 0) for j, i in enumerate(indexes)}
-            row.update(events=[], reasons=[], alternatives=[], lots=own, eligible=[releaseable(t) for t in own],
+            row.update(events=[], reasons=[], alternatives=[], lots=own,
+                       eligible=[releaseable(t) for t in own],
+                       lot_issues=[safety_issues(t) for t in own],
                        budget=0, remaining=0, excluded=[])
             row["metrics"] = metrics(row)
             row["budget"] = row["metrics"]["cost"]

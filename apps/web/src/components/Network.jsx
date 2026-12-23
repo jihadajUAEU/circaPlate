@@ -101,13 +101,13 @@ export function Network({ctx: {w, t, act, can}}) {
         <h2>{t("Receiving sites","مواقع الاستلام")}</h2>
         {can("partner") && <button type="button" className="button" onClick={() => startEdit({tier: 1, state: "available", free: 20000, price: 2500, eta: 25})}>{t("Add recipient","إضافة مستلم")}</button>}
       </div>
-      <p>{t("Available space and journey quotes expire after one hour. Confirm the origin and receiving window before planning.","تنتهي السعة والأسعار بعد ساعة. تحقق من نقطة الانطلاق والوقت.")}</p>
+      <p>{t("Capacity & quotes refresh hourly.","تُحدّث السعة والأسعار كل ساعة.")}</p>
 
       {edit && (
         <form key={edit.id || "new"} onSubmit={save} className="subform">
           <div className="bar">
             <h3>{edit.id ? t("Update recipient","تحديث مستلم") : t("New recipient","مستلم جديد")}</h3>
-            <span className="pill accent"><MapPin size={13}/> {t("Click map below to set pin:","انقر على الخريطة لتحديد الموقع:")} {coords[0]}, {coords[1]}</span>
+            <span className="pill accent"><MapPin size={13}/> {t("Click map to pin:","انقر على الخريطة:")} {coords[0]}, {coords[1]}</span>
           </div>
           <div className="fields">
             <label>{t("Name","الاسم")}<input name="name" defaultValue={edit.name} required/></label>

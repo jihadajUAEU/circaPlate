@@ -27,14 +27,14 @@ const NAV_ITEMS = [
 ];
 
 export const ROLE_META = {
-  demo: {en: "All Roles (Demo)", ar: "كل الصلاحيات (تجريبي)", desc: "Full end-to-end simulation view across all teams."},
-  admin: {en: "Admin", ar: "مدير النظام", desc: "Full operations, saved kitchens, global settings, and team role keys."},
-  chef: {en: "Kitchen / Chef", ar: "المطبخ / الطاهي", desc: "Capture food photos, log surplus lots quickly, and fix returned items."},
-  supervisor: {en: "Food Safety Supervisor", ar: "مشرف سلامة الغذاء", desc: "Inspect food photos & safety logs, approve release, or place holds/recalls."},
-  operations: {en: "Operations / Dispatch", ar: "العمليات والنقل", desc: "Manage recipients, replan transport budgets, record carrier bookings, and show QR handoffs."},
-  recipient: {en: "Recipient Partner", ar: "جهة الاستلام", desc: "Accept or adjust incoming food offers and confirm received weights."},
-  courier: {en: "Courier / Driver", ar: "السائق / الناقل", desc: "View assigned runs, confirm pickups, and report delays or cancellations."},
-  analyst: {en: "ESG Analyst", ar: "محلل الأثر", desc: "Read-only diversion metrics, donation breakdowns, and audited receipt reports."},
+  demo: {en: "All Roles (Demo)", ar: "كل الصلاحيات (تجريبي)", desc: "Full workflow across all roles."},
+  admin: {en: "Admin", ar: "مدير النظام", desc: "Manage operations, kitchens, settings, and team keys."},
+  chef: {en: "Kitchen / Chef", ar: "المطبخ / الطاهي", desc: "Snap photos, log surplus, and fix returned lots."},
+  supervisor: {en: "Food Safety Supervisor", ar: "مشرف سلامة الغذاء", desc: "Review safety checks, release lots, or handle holds."},
+  operations: {en: "Operations / Dispatch", ar: "العمليات والنقل", desc: "Manage recipients, replan budgets, and book transport."},
+  recipient: {en: "Recipient Partner", ar: "جهة الاستلام", desc: "Accept offers and confirm received weight."},
+  courier: {en: "Courier / Driver", ar: "السائق / الناقل", desc: "Confirm pickups and report delivery issues."},
+  analyst: {en: "ESG Analyst", ar: "محلل الأثر", desc: "Read-only impact metrics and receipt PDFs."},
 };
 
 const labels = {
@@ -44,8 +44,8 @@ const labels = {
   close_balance:["Unplaced balance documented","توثيق الرصيد"],failed:["Failed","فشل"],
   sending:["Sending","جارٍ الإرسال"],recall:["Recalled","مسترجع"],cancel:["Cancelled","ملغى"],
   simulation:["Simulation","محاكاة"],clarification_required:["Clarification needed","يتطلب توضيحاً"],
-  over_budget:["Over budget","فوق الميزانية"],different_origin:["Quote for another kitchen","سعر لمطبخ آخر"],
-  late:["Outside window","خارج المهلة"],incompatible:["No compatible lot","لا يوجد صنف متوافق"],
+  over_budget:["Over remaining budget","فوق الميزانية"],different_origin:["Quote for another kitchen","سعر لمطبخ آخر"],
+  late:["Outside pickup window","خارج المهلة"],incompatible:["Diet or allergen mismatch","عدم توافق غذائي"],
   pending:["Pending","قيد الانتظار"],release:["Released","مسموح"],reject:["Excluded","مستبعد"],recycle:["Processing only","معالجة فقط"],
   sealed:["Sealed","محكم"],open:["Open","مفتوح"],covered:["Covered","مغطى"],unknown:["Unknown","غير معروف"],
   submitted:["Submitted","تم الإرسال"],plan_updated:["Route plan updated","تحديث المسار"],
@@ -198,17 +198,17 @@ function Dashboard({ctx}) {
       <section><h2>{t("Receipt breakdown","تفاصيل الاستلام")}</h2>
         {[[t("Donations","التبرعات"), sum("donated")],[t("Commercial sales","المبيعات"), sum("sold")],[t("Organic recovery","إعادة التدوير"), sum("recycled")],[t("Without receipt","بدون إيصال"), sum("total") - sum("received")]].map(([label, v]) =>
           <article key={label}>{label}<progress value={v} max={sum("total") || 1}/><b>{kg(v)} kg</b></article>)}
-        <p>{t("One meal equivalent represents 400 g received by a charity. Recalled receipts are excluded. Carbon estimates require a verified baseline.","تعادل الوجبة ٤٠٠ غرام من التبرعات المستلمة. نستبعد الطلبات المسترجعة.")}</p>
+        <p>{t("400 g confirmed donation = 1 meal equivalent · Recalls excluded.","٤٠٠ غرام تبرع مؤكد = وجبة واحدة · تستبعد الطلبات المسترجعة.")}</p>
       </section>
     ) : (
       <div className={showCapacity ? "split" : ""}>
         <section>
           <h2>{queueHeading} <em>{queue.length}</em></h2>
-          {!queue.length && <div className="blank"><Check/><h3>{t("All clear for this role","لا توجد مهام معلقة")}</h3>
+          {!queue.length && <div className="blank"><Check/><h3>{t("All clear","لا توجد مهام معلقة")}</h3>
             <p>{w.role === "recipient" || w.role === "courier"
-              ? t("Assigned routes will appear here once a batch is approved and matched to your partner.","ستظهر الطلبات المخصصة هنا بعد الموافقة والتخصيص.")
-              : t("Requests requiring your decision appear here.","ستظهر الطلبات التي تحتاج لقرارك هنا.")}</p>
-            {w.demo && can("submit") && !rows.length && <Link className="button" href="/intake?sample=1">{t("Try a sample banquet","جرّب مثالاً")} <ArrowRight size={16}/></Link>}
+              ? t("Assigned routes appear here after approval.","ستظهر المسارات المخصصة هنا بعد الموافقة.")
+              : t("No pending actions.","لا توجد إجراءات معلقة.")}</p>
+            {w.demo && can("submit") && !rows.length && <Link className="button" href="/intake?sample=1">{t("Try a sample","جرّب مثالاً")} <ArrowRight size={16}/></Link>}
           </div>}
           {queue.slice(0, 6).map(b => <Link className="task" key={b.id} href={"/rescues/" + b.id}>
             <div><b>{b.site}</b><small>{b.deadline <= w.now ? t("Window closed · ","انتهت المهلة · ") : b.deadline - w.now < 900 ? t("Due soon · ","عاجل · ") : ""}{b.remaining ? kg(b.remaining) + " kg · " : ""}{time(b.deadline, tz)} · {b.id}</small></div>
@@ -311,7 +311,7 @@ function SettingsView({ctx, health, changeKey, onResetRequest}) {
     {canKitchen && (
       <section>
         <h2><ChefHat size={18} style={{verticalAlign:"-3px", marginInlineEnd:6}}/>{t("Saved kitchens","المطابخ المحفوظة")}</h2>
-        <p>{t("Pre-configure kitchen locations and default transport limits so chefs never type coordinates or budgets during intake.","أضف مواقع المطابخ والميزانية الافتراضية مرة واحدة لتقليل خطوات الإدخال على الطهاة.")}</p>
+        <p>{t("Defaults auto-fill location and transport limit at intake.","تُعبّأ المواقع والميزانية تلقائياً عند الإدخال.")}</p>
         {(w.kitchens || []).map(k => (
           <article key={k.id}>
             <div><b>{k.name}</b><small>{k.address || `${k.lat}, ${k.lng}`} · {k.minutes} min · {money(k.budget, w.settings?.currency)}{k.halal_default ? " · Halal" : ""}{k.resale_default ? " · Resale" : ""}</small></div>
@@ -354,11 +354,11 @@ function SettingsView({ctx, health, changeKey, onResetRequest}) {
     {isAdmin && (
       <section>
         <h2><KeyRound size={18} style={{verticalAlign:"-3px", marginInlineEnd:6}}/>{t("Team & role access keys","مفاتيح صلاحيات الفريق")}</h2>
-        <p>{t("Issue role-scoped keys so each team member sees only their own workflow.","أنشئ مفاتيح مخصصة لكل دور ليرى كل عضو شاشاته فقط.")}</p>
+        <p>{t("Create role-scoped access keys for team members.","أنشئ مفاتيح مخصصة لكل دور.")}</p>
         {newKeyResult && (
           <div className="key-reveal" role="status">
             <b>{t("New access key for","مفتاح جديد لـ")} {newKeyResult.member.name} ({newKeyResult.member.role})</b>
-            <small>{t("Copy now — this key is stored hashed and will not be shown again.","انسخه الآن — لن يظهر مرة أخرى.")}</small>
+            <small>{t("Copy now — shown once.","انسخه الآن — يظهر مرة واحدة فقط.")}</small>
             <div className="bar">
               <code>{newKeyResult.api_key}</code>
               <button type="button" className="button" onClick={() => { navigator.clipboard?.writeText(newKeyResult.api_key); setCopied(true); }}>
@@ -546,7 +546,7 @@ export default function Workspace() {
         <div className="bar heading">
           <div>
             <h1>{title}</h1>
-            <small>{w && time(w.now, tz)} · {w?.settings?.timezone || "UTC"}{w?.demo && t(" · Simulated operations"," · محاكاة العمليات")}</small>
+            <small>{w && time(w.now, tz)} · {w?.settings?.timezone || "UTC"}</small>
           </div>
           {w && can("submit") && section !== "intake" && <Link className="button" href="/intake"><Plus size={17}/>{t("New rescue","طلب جديد")}</Link>}
         </div>

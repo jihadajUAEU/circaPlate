@@ -30,6 +30,26 @@ const HOUR_PRESETS = [
 ];
 const WINDOW_PRESETS = [30, 45, 60, 120, 240];
 
+const HIGH_RISK_CATS = new Set(["prepared_meals", "protein_meat", "seafood", "dairy"]);
+
+function previewSafetyIssues(l) {
+  const issues = [];
+  const temp = l.temp === "" || l.temp == null ? null : Number(l.temp);
+  const hours = l.hours === "" || l.hours == null ? null : Number(l.hours);
+  if (temp === null) issues.push("Enter measured °C");
+  if (hours === null) issues.push("Enter hours held");
+  if (HIGH_RISK_CATS.has(l.category) && temp !== null && temp > 5 && temp < 60) {
+    issues.push(`${temp} °C is in the 5–60 °C danger zone for ${l.category.replace("_", " ")}`);
+  }
+  if (!["sealed", "covered"].includes(l.packaging)) {
+    issues.push(`Packaging is ${l.packaging} — switch to Covered or Sealed to donate`);
+  }
+  if (l.expired === true) issues.push("Marked expired — processing or exclude only");
+  else if (l.expired === null) issues.push("Confirm use-by status is In date");
+  if (!l.checked) issues.push("Tick verification box below");
+  return issues;
+}
+
 const makeLot = (kitchen) => ({
   name: "",
   grams: "",
@@ -330,16 +350,16 @@ export default function Intake({ctx, correction}) {
   }
 
   if (!can("submit")) {
-    return <section><p>{t("Kitchen / Chef role required to submit surplus lots. Switch to Chef or Admin to log surplus.","يتطلب صلاحية المطبخ لإرسال الطلبات.")}</p></section>;
+    return <section><p>{t("Switch to Chef or Admin to submit surplus.","يتطلب صلاحية المطبخ لإرسال الطلبات.")}</p></section>;
   }
 
   return <>
     {w.demo && !correction && (
       <div className="bar hint">
-        <span>{t("Demo workspace — snap any food photo or load a sample banquet.","مساحة تجريبية — التقط صورة طعام أو حمّل المثال.")}</span>
+        <span/>
         <div className="actions" style={{margin: 0}}>
           <button type="button" onClick={() => setPosOpen(true)}><FileJson size={15}/>{t("POS import","نقاط البيع")}</button>
-          <button type="button" onClick={() => { set(makeSample(defaultKitchen)); setAnalysis(null); }}>{t("Load sample banquet","تحميل المثال")}</button>
+          <button type="button" onClick={() => { set(makeSample(defaultKitchen)); setAnalysis(null); }}>{t("Load sample","تحميل المثال")}</button>
         </div>
       </div>
     )}
@@ -348,8 +368,8 @@ export default function Intake({ctx, correction}) {
     <section className="capture-card">
       <div className="bar">
         <div>
-          <h2><Sparkles size={17} style={{verticalAlign: "-3px", marginInlineEnd: 6}}/>{t("Photo & AI Visual Analysis","تحليل الصورة بالذكاء الاصطناعي")}</h2>
-          <small>{t("Snap or drop a tray photo (plus optional voice/note) to identify dishes, containers, packaging, estimated weight, and safety checks.","التقط صورة للصواني لتحديد الأطباق والتغليف والوزن التقديري ومسببات الحساسية.")}</small>
+          <h2><Sparkles size={17} style={{verticalAlign: "-3px", marginInlineEnd: 6}}/>{t("Photo & AI Analysis","تحليل الصورة بالذكاء الاصطناعي")}</h2>
+          <small>{t("Upload a tray photo, voice memo, or note to auto-fill lots.","أضف صورة أو صوتاً أو ملاحظة لتعبئة الأصناف تلقائياً.")}</small>
         </div>
         {!w.demo && <button type="button" onClick={() => setPosOpen(true)}><FileJson size={15}/>{t("POS import","نقاط البيع")}</button>}
       </div>
@@ -364,7 +384,7 @@ export default function Intake({ctx, correction}) {
             <div className="photo-preview">
               <img src={previewUrl} alt={t("Uploaded surplus food","صورة الطعام الفائض")}/>
               <div className="photo-meta">
-                <span>{analysis?.exif_stripped ? t("EXIF stripped · Privacy safe","تمت إزالة بيانات الموقع") : (file?.name || t("Attached photo","صورة مرفقة"))}</span>
+                <span>{analysis?.exif_stripped ? t("EXIF GPS removed","تمت إزالة الموقع") : (file?.name || t("Photo","صورة"))}</span>
                 {analysis?.elapsed_ms && <span>{(analysis.elapsed_ms / 1000).toFixed(1)}s</span>}
               </div>
               <div className="actions">
@@ -381,7 +401,7 @@ export default function Intake({ctx, correction}) {
             >
               <Camera size={28}/>
               <b>{t("Drop a tray photo here","اسحب صورة الطعام هنا")}</b>
-              <small>{t("JPG, PNG or WEBP · GPS metadata stripped automatically","تُزال بيانات الموقع تلقائياً للخصوصية")}</small>
+              <small>{t("EXIF GPS stripped automatically","تُزال بيانات الموقع تلقائياً")}</small>
               <div className="actions">
                 <button type="button" className="button" onClick={() => cameraInput.current?.click()}><Camera size={15}/>{t("Take photo","التقاط صورة")}</button>
                 <button type="button" onClick={() => fileInput.current?.click()}><Upload size={15}/>{t("Choose file","اختيار ملف")}</button>
@@ -390,12 +410,12 @@ export default function Intake({ctx, correction}) {
           )}
 
           <div className="capture-note">
-            <label htmlFor="ai-note">{t("Optional quick note or voice memo","ملاحظة سريعة أو تسجيل صوتي (اختياري)")}</label>
+            <label htmlFor="ai-note">{t("Note or voice memo","ملاحظة أو صوت")}</label>
             <div className="note-row">
               <input
                 id="ai-note"
                 value={note}
-                placeholder={t("e.g. 2 pans chicken biryani at 66°C, held 1 hr","مثال: صينيتان برياني دجاج حرارة ٦٦° منذ ساعة")}
+                placeholder={t("e.g. 2 pans chicken biryani, 66°C, held 1h","مثال: صينيتان برياني دجاج، ٦٦°، منذ ساعة")}
                 onChange={e => setNote(e.target.value)}
               />
               <button type="button" className={recording ? "button danger" : ""} onClick={voice}>
@@ -406,7 +426,7 @@ export default function Intake({ctx, correction}) {
 
           <div className="actions">
             <button type="button" className="button" disabled={working || recording || (!file && !sound && !note.trim())} onClick={analyze}>
-              <Sparkles size={16}/>{working ? t("Analyzing image…","جارٍ التحليل…") : t("Analyze & show details","تحليل وعرض التفاصيل")}
+              <Sparkles size={16}/>{working ? t("Analyzing…","جارٍ التحليل…") : t("Analyze & show details","تحليل وعرض التفاصيل")}
             </button>
           </div>
         </div>
@@ -415,11 +435,11 @@ export default function Intake({ctx, correction}) {
         {analysis && (
           <div className="analysis-panel" aria-live="polite">
             <div className="bar">
-              <h3>{t("Visual analysis details","تفاصيل التحليل البصري")}</h3>
-              <button type="button" onClick={() => applyAnalysis(analysis)}>{t("Re-apply to lots","إعادة التطبيق")}</button>
+              <h3>{t("Visual analysis","التحليل البصري")}</h3>
+              <button type="button" onClick={() => applyAnalysis(analysis)}>{t("Re-apply","إعادة التطبيق")}</button>
             </div>
             {analysis.scene_summary && <p className="scene-summary">{analysis.scene_summary}</p>}
-            {analysis.transcript && <p className="scene-meta"><b>{t("Voice transcript:","النص الصوتي:")}</b> {analysis.transcript}</p>}
+            {analysis.transcript && <p className="scene-meta"><b>{t("Voice:","الصوت:")}</b> {analysis.transcript}</p>}
             {analysis.image_quality_notes && <small>{analysis.image_quality_notes}</small>}
 
             <div className="detected-list">
@@ -427,20 +447,20 @@ export default function Intake({ctx, correction}) {
                 <div className="detected-item" key={idx}>
                   <div className="bar">
                     <b>{item.name}</b>
-                    <span className="pill">{Math.round((item.confidence ?? 0.85) * 100)}% {t("match","ثقة")}</span>
+                    <span className="pill">{Math.round((item.confidence ?? 0.85) * 100)}%</span>
                   </div>
                   <div className="pill-row">
                     <span className="pill subtle">{item.category?.replace("_", " ")}</span>
                     {item.weight_kg != null
-                      ? <span className="pill ok">{item.weight_kg} kg ({t("stated","مقاس")})</span>
-                      : item.estimated_weight_kg != null && <span className="pill warn">~{item.estimated_weight_kg} kg ({t("AI estimate","تقدير")})</span>}
+                      ? <span className="pill ok">{item.weight_kg} kg</span>
+                      : item.estimated_weight_kg != null && <span className="pill warn">~{item.estimated_weight_kg} kg ({t("est.","تقدير")})</span>}
                     {item.estimated_portions != null && <span className="pill subtle">~{item.estimated_portions} {t("portions","وجبة")}</span>}
                     <span className="pill subtle">{item.packaging}{item.container_description && item.container_description.toLowerCase() !== "unknown" ? ` · ${item.container_description}` : ""}</span>
                     {item.halal_likely && <span className="pill ok">Halal</span>}
                     {item.vegetarian_likely && <span className="pill ok">Vegetarian</span>}
                   </div>
                   {item.allergens?.length > 0 && (
-                    <small><b>{t("Likely allergens (verify):","مسببات حساسية محتملة:")}</b> {item.allergens.join(", ")}</small>
+                    <small><b>{t("Allergens:","الحساسية:")}</b> {item.allergens.join(", ")}</small>
                   )}
                   {item.freshness_notes && <small>{item.freshness_notes}</small>}
                   {item.safety_flags?.length > 0 && (
@@ -451,7 +471,7 @@ export default function Intake({ctx, correction}) {
                 </div>
               ))}
             </div>
-            <small className="verify-note"><CheckCircle2 size={13}/> {t("AI estimates are pre-filled below. Confirm actual weight, temperature, and allergens before submitting.","تم تعبئة التقديرات أدناه — تأكد من الوزن والحرارة ومسببات الحساسية قبل الإرسال.")}</small>
+            <small className="verify-note"><CheckCircle2 size={13}/> {t("Pre-filled below — verify weight, °C, and packaging.","تم التعبئة أدناه — تحقق من الوزن والحرارة والتغليف.")}</small>
           </div>
         )}
       </div>
@@ -466,10 +486,10 @@ export default function Intake({ctx, correction}) {
             <label htmlFor="kitchen-select">{t("Kitchen","المطبخ")}</label>
             <select id="kitchen-select" value={kitchenId} onChange={e => pickKitchen(e.target.value)}>
               {kitchens.map(k => <option key={k.id} value={k.id}>{k.name}{k.address ? ` — ${k.address}` : ""}</option>)}
-              <option value="custom">{t("Other / custom kitchen…","مطبخ آخر…")}</option>
+              <option value="custom">{t("Other kitchen…","مطبخ آخر…")}</option>
             </select>
             {kitchenId !== "custom" && (
-              <small>{t("Location & default transport policy loaded automatically","تم تحميل الموقع والميزانية الافتراضية تلقائياً")} ({money(d.budget, cur)})</small>
+              <small>{t("Transport limit:","حد النقل:")} {money(d.budget, cur)}</small>
             )}
           </div>
           <div>
@@ -572,7 +592,7 @@ export default function Intake({ctx, correction}) {
 
           {/* Progressive Disclosure for Secondary Details */}
           <details className="more-details">
-            <summary><ChevronDown size={15}/> {t("More details (category, use-by, resale, custom allergen)","خيارات إضافية (الفئة، الصلاحية، البيع، حساسية أخرى)")}</summary>
+            <summary><ChevronDown size={15}/> {t("More options (category, expiry, resale)","خيارات إضافية (الفئة، الصلاحية، البيع)")}</summary>
             <div className="fields">
               <label>{t("Category","الفئة")}
                 <select value={l.category} onChange={e => edit(i, {category: e.target.value})}>
@@ -594,13 +614,25 @@ export default function Intake({ctx, correction}) {
                 </div>
               </div>
             </div>
-            <label className="tick"><input type="checkbox" checked={l.resale} onChange={e => edit(i, {resale: e.target.checked})}/>{t("Resale authorized (Tier 2 buyers)","السماح بالبيع المصرح")}</label>
+            <label className="tick"><input type="checkbox" checked={l.resale} onChange={e => edit(i, {resale: e.target.checked})}/>{t("Resale authorized","البيع مصرح")}</label>
           </details>
 
           <label className="tick confirm-check">
             <input type="checkbox" checked={l.checked} onChange={e => edit(i, {checked: e.target.checked})}/>
-            {t("Handling, temperature & allergens verified against kitchen records","تأكدت من سجلات الحفظ والحرارة ومسببات الحساسية")}
+            {t("Temperature, packaging & allergens verified","تم التحقق من الحرارة والتغليف والحساسية")}
           </label>
+
+          {(() => {
+            const issues = previewSafetyIssues(l);
+            return issues.length === 0 ? (
+              <div className="lot-gate ok"><CheckCircle2 size={15}/> {t("Eligible for human donation","مؤهل للتبرع البشري")}</div>
+            ) : (
+              <div className="lot-gate warn">
+                <ShieldAlert size={15}/>
+                <span><b>{t("Donation blocked until fixed:","التبرع متوقف حتى التصحيح:")}</b> {issues.join(" · ")}</span>
+              </div>
+            );
+          })()}
         </section>
       ))}
 

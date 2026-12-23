@@ -1,7 +1,7 @@
 "use client";
 import {useState, useEffect} from "react";
 import Link from "next/link";
-import {Copy, ExternalLink, QrCode, Camera, Check} from "lucide-react";
+import {Copy, ExternalLink, QrCode, Camera, Check, ShieldAlert, CheckCircle2, Sparkles, Cpu} from "lucide-react";
 import Intake from "./Intake";
 import {api, post, kg, time, money, terminal, Badge, status} from "./Workspace";
 import {Modal, PromptDialog} from "./Modal";
@@ -215,15 +215,15 @@ export default function Case({ctx}) {
       <p>{t("Deliver by","الموعد")} {time(b.deadline, tz)} · {kg(b.metrics.total)} kg · {money(b.metrics.cost, cur)} / {money(b.budget, cur)}</p>
       <Stepper b={b} t={t}/>
 
-      {b.status === "recalled" && <div className="alert">{t("Stop distribution. Notify each carrier and recipient directly and log the recall with the site coordinator.","أوقف التوزيع وأبلغ الناقلين والمستلمين مباشرة.")}</div>}
-      {b.status === "paused" && <div className="alert">{t("Dispatch suspended. Contact the site supervisor before taking further action.","تم تعليق النقل. تواصل مع المشرف.")}</div>}
+      {b.status === "recalled" && <div className="alert">{t("Recalled — stop distribution and notify carrier & recipient.","تم الاسترجاع — أوقف التوزيع وأبلغ الناقل والمستلم.")}</div>}
+      {b.status === "paused" && <div className="alert">{t("On hold — supervisor clearance required to resume.","معلّق — يتطلب موافقة المشرف للمتابعة.")}</div>}
       {b.remaining > 0 && active && (
         <div className="alert bar">
-          <span>{kg(b.remaining)} kg {t("still need a destination","تحتاج إلى وجهة")}</span>
+          <span>{kg(b.remaining)} kg {t("unassigned","غير مخصص")}</span>
           {can("replan") && b.status !== "paused" && (
             <button type="button" onClick={() => setDialog({
-              title: t("Replan with updated transport limit","إعادة التخطيط"),
-              label: t(`Maximum total (${cur})`,"ميزانية النقل"),
+              title: t("Replan with updated budget","إعادة التخطيط"),
+              label: t(`Transport limit (${cur})`,"ميزانية النقل"),
               type: "number",
               step: "0.01",
               min: String(b.metrics.cost / 100),
@@ -234,6 +234,14 @@ export default function Case({ctx}) {
           )}
         </div>
       )}
+
+      <div className="agent-strip">
+        <span className="pill subtle"><Sparkles size={13}/>{t("Perception:","التحليل:")} {b.analysis_summary || b.photo_url ? t("AI extracted","ذكاء اصطناعي") : t("Manual","يدوي")}</span>
+        <span className={"pill " + (b.eligible.every(Boolean) ? "ok" : "warn")}>
+          <ShieldAlert size={13}/>{t("Safety Gate:","السلامة:")} {b.eligible.filter(Boolean).length}/{b.lots.length} {t("eligible","مؤهل")}
+        </span>
+        <span className="pill subtle"><Cpu size={13}/>{t("Planner:","المخطط:")} {b.legs.length ? `${b.legs.filter(l => l.status !== "cancelled").length} ${t("active route(s)","مسار نشط")}` : t("Waiting for release","بانتظار الموافقة")}</span>
+      </div>
 
       <div className="actions">
         {b.status === "completed" && ["admin","demo","operations","supervisor","analyst"].includes(w.role) && (
@@ -259,12 +267,12 @@ export default function Case({ctx}) {
 
     {(b.photo_url || b.analysis_summary) && (
       <section className="case-photo-card">
-        <h2><Camera size={17} style={{verticalAlign: "-3px", marginInlineEnd: 6}}/>{t("Kitchen intake photo & AI visual summary","صورة المطبخ وملخص التحليل")}</h2>
+        <h2><Camera size={17} style={{verticalAlign: "-3px", marginInlineEnd: 6}}/>{t("Intake photo & AI summary","صورة المطبخ وملخص الذكاء الاصطناعي")}</h2>
         <div className={b.photo_url ? "analysis-grid" : ""}>
           {b.photo_url && <div className="photo-preview"><img src={b.photo_url} alt={b.site}/></div>}
           <div>
             {b.analysis_summary && <p className="scene-summary">{b.analysis_summary}</p>}
-            <small>{t("EXIF metadata removed at intake. Supervisors should verify physical temperature & allergen records before release.","تُزال بيانات الموقع عند الرفع. يجب على المشرف التحقق من سجلات الحرارة والحساسية.")}</small>
+            <small>{t("EXIF stripped · Verify physical readings before release.","تمت إزالة الموقع · تحقق من القراءات الفعلية قبل الإفراج.")}</small>
           </div>
         </div>
       </section>
@@ -274,26 +282,45 @@ export default function Case({ctx}) {
       <div>
         <section>
           <h2>{t("Food lots","الأصناف")}</h2>
-          {b.lots.map((l, i) => (
+          {b.lots.map((l, i) => {
+            const issues = b.lot_issues?.[i] || [];
+            return (
             <div className="route" key={i}>
-              <b>{l.name} · {kg(l.grams)} kg</b>
-              <p>{l.temp ?? "—"} °C · {l.hours ?? "—"} h · {status(l.packaging, t)} · {l.allergens.join(", ") || t("No allergens listed","لم تُدرج مسببات حساسية")}</p>
-              <small>{l.checked ? t("Records checked","تم التحقق") : t("Missing verification","بانتظار التحقق")} · {l.expired === true ? t("Expired","منتهي") : l.expired === false ? t("In date","صالح") : t("Expiry unknown","صلاحية مجهولة")} · {l.halal ? "Halal · " : ""}{l.vegetarian ? "Vegetarian · " : ""}{l.resale ? t("Resale allowed","البيع مسموح") : t("No resale","ممنوع البيع")}</small>
-              {!b.eligible[i] && <p className="alert">{t("Release blocked. Check temperature, packaging, expiry and handling records.","الإفراج محظور. راجع سجلات السلامة.")}</p>}
+              <div className="bar">
+                <b>{l.name} · {kg(l.grams)} kg</b>
+                <span className={"pill " + (b.eligible[i] ? "ok" : "warn")}>
+                  {b.eligible[i] ? <><CheckCircle2 size={13}/>{t("Eligible","مؤهل")}</> : <><ShieldAlert size={13}/>{t("Blocked","محظور")}</>}
+                </span>
+              </div>
+              <p>{l.temp ?? "—"} °C · {l.hours ?? "—"} h · {status(l.packaging, t)} · {l.category.replace("_", " ")} · {l.allergens.join(", ") || t("No allergens","بلا حساسية")}</p>
+              <small>{l.checked ? t("Verified","تم التحقق") : t("Unverified","غير مؤكد")} · {l.expired === true ? t("Expired","منتهي") : l.expired === false ? t("In date","صالح") : t("Expiry unknown","صلاحية مجهولة")}{l.halal ? " · Halal" : ""}{l.vegetarian ? " · Vegetarian" : ""}{l.resale ? ` · ${t("Resale OK","البيع مسموح")}` : ""}</small>
+              {!b.eligible[i] && (
+                <div className="alert" style={{marginTop: 10}}>
+                  <b>{t("Why donation is blocked:","سبب حظر التبرع:")}</b>
+                  {issues.length > 0 ? (
+                    <ul className="safety-flags">
+                      {issues.map((iss, j) => <li key={j}><ShieldAlert size={13}/><span><b>{iss.rule}</b> — {iss.message}</span></li>)}
+                    </ul>
+                  ) : (
+                    <p style={{margin: "4px 0 0"}}>{t("Check temperature, packaging, expiry, and verification.","راجع الحرارة والتغليف والصلاحية والتحقق.")}</p>
+                  )}
+                  {review && can("review") && <small>{t("Tip: Click Request correction below so the kitchen can update packaging or readings.","نصيحة: اضغط طلب تصحيح ليقوم المطبخ بتحديث التغليف أو القراءات.")}</small>}
+                </div>
+              )}
               {review && can("review") ? (
                 <select aria-label={l.name} value={choices[i] || ""} onChange={e => choose({...choices, [i]: e.target.value})}>
                   <option value="">{t("Choose a decision","اختر قراراً")}</option>
                   {b.eligible[i] && <option value="release">{t("Release for distribution","السماح بالتوزيع")}</option>}
-                  <option value="reject">{t("Exclude from dispatch","استبعاد")}</option>
-                  <option value="recycle">{t("Approved for processing only","للمعالجة فقط")}</option>
+                  <option value="reject">{t("Exclude","استبعاد")}</option>
+                  <option value="recycle">{t("Processing / compost only","للمعالجة فقط")}</option>
                 </select>
               ) : <small>{status(l.decision, t)}</small>}
             </div>
-          ))}
+          );})}
           {review && can("review") && (
             <>
-              <label>{t("Supervisor record or reason","مرجع المشرف أو السبب")}
-                <input value={note} placeholder={t("e.g. HACCP log #H-104 verified","مثال: سجل السلامة H-104")} onChange={e => setNote(e.target.value)}/>
+              <label>{t("Supervisor log / note","مرجع المشرف")}
+                <input value={note} placeholder={t("e.g. HACCP #H-104","مثال: H-104")} onChange={e => setNote(e.target.value)}/>
               </label>
               <div className="actions">
                 <button type="button" className="button" disabled={!note.trim() || b.lots.some((_, i) => !choices[i])} onClick={() => act("review", {note, decisions: b.lots.map((_, i) => choices[i])})}>{t("Confirm decisions","تأكيد")}</button>
@@ -312,15 +339,14 @@ export default function Case({ctx}) {
       </div>
       <div>
         <section>
-          <h2>{t("Planning details","تفاصيل التخطيط")}</h2>
-          <p>{t("Charities have priority. The planner checks fit, time and budget, then favors lower quotes for equal weight.","الأولوية للجمعيات مع مراعاة الوقت والميزانية.")}</p>
+          <div className="bar"><h2>{t("Planning","التخطيط")}</h2><span className="pill subtle">{t("Charity → Buyer → Processor","جمعية ← مشترٍ ← معالج")}</span></div>
           {b.alternatives?.length > 0 && <>
-            <h3>{t("Other options at planning time","خيارات أخرى عند التخطيط")}</h3>
+            <h3>{t("Backup options","خيارات بديلة")}</h3>
             {b.alternatives.map((n, i) => <article key={i}>{n.name}<small>{kg(n.grams)} kg · {money(n.price, cur)} · {n.eta} min</small></article>)}
           </>}
-          {b.reasons.length > 0 && <h3>{t("Excluded from this plan","خيارات مستبعدة")}</h3>}
+          {b.reasons.length > 0 && <h3>{t("Skipped partners","شركاء مستبعدون")}</h3>}
           {b.reasons.map(([n, r]) => <article key={n}>{n}<small>{status(r, t)}</small></article>)}
-          <p>{t("Confirmed receipts","الاستلام المؤكد")} · {kg(b.metrics.received)} kg</p>
+          <p>{t("Confirmed receipts:","الاستلام المؤكد:")} <b>{kg(b.metrics.received)} kg</b></p>
         </section>
         <section>
           <h2>{t("Activity","النشاط")}</h2>

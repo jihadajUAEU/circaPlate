@@ -156,13 +156,36 @@ def new_batch(w, offer, now, actor):
     return b
 
 
+def safety_issues(lot):
+    issues = []
+    if lot["temp"] is None:
+        issues.append(dict(code="missing_temp", rule="DM-FC-4.2.1",
+                           message="Missing measured temperature (°C)."))
+    if lot["hours"] is None:
+        issues.append(dict(code="missing_hours", rule="FDA-3-501.19",
+                           message="Missing holding time (hours)."))
+    if (lot["category"] in ("prepared_meals", "protein_meat", "seafood", "dairy")
+            and lot["temp"] is not None and 5 < lot["temp"] < 60):
+        cat = lot["category"].replace("_", " ")
+        issues.append(dict(code="danger_zone", rule="DM-FC-4.2.1",
+                           message=f"Temperature {lot['temp']:g} °C is in the 5–60 °C danger zone for {cat}."))
+    if lot["packaging"] not in ("sealed", "covered"):
+        issues.append(dict(code="packaging", rule="DM-FC-4.3.4",
+                           message=f"Packaging is {lot['packaging']} — must be covered or sealed for donation."))
+    if lot["expired"] is True:
+        issues.append(dict(code="expired", rule="DM-FC-4.2.1",
+                           message="Marked expired — exclude or route to processing only."))
+    elif lot["expired"] is None:
+        issues.append(dict(code="expiry_unknown", rule="DM-FC-4.2.1",
+                           message="Use-by check is unknown — confirm item is in date."))
+    if not lot["checked"]:
+        issues.append(dict(code="unchecked", rule="EU-1169-2011",
+                           message="Kitchen temperature, packaging & allergen check not confirmed."))
+    return issues
+
+
 def releaseable(lot):
-    if lot["temp"] is None or lot["hours"] is None:
-        return False
-    if lot["category"] in ("prepared_meals", "protein_meat", "seafood", "dairy") and 5 < lot["temp"] < 60:
-        return False
-    return (lot["checked"] and lot["expired"] is False and lot["temp"] is not None
-            and lot["hours"] is not None and lot["packaging"] in ("sealed", "covered"))
+    return not safety_issues(lot)
 
 
 def metrics(b):
@@ -305,7 +328,9 @@ def command(w, b, action, p, now, actor):
             check(isinstance(choices, list) and len(choices) == len(b["lots"]), "Review every lot")
             for lot, choice in zip(b["lots"], choices):
                 check(choice in ("release", "reject", "recycle"), "Select a decision")
-                check(choice != "release" or releaseable(lot), "Missing verified records or ineligible lot")
+                if choice == "release":
+                    issues = safety_issues(lot)
+                    check(not issues, f"{lot['name']}: " + " ".join(i["message"] for i in issues))
                 lot["decision"] = choice
             if all(c == "reject" for c in choices):
                 b["status"] = "rejected"
