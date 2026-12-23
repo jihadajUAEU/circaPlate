@@ -60,6 +60,7 @@ const labels = {
   picked:["Collected","تم الاستلام"],received:["Received","تم التسليم"],available:["Available","متاح"],
   full:["Full","ممتلئ"],closed:["Closed","مغلق"],unconfirmed:["Unconfirmed","غير مؤكد"],suspended:["Suspended","متوقف"],
   kitchen:["Kitchen updated","تحديث المطبخ"],settings:["Settings updated","تحديث الإعدادات"],
+  safety_agent_hold:["Safety Agent hold","توقف وكيل السلامة"],
 };
 
 export const terminal = ["recalled","completed","rejected","cancelled"];
@@ -273,6 +274,7 @@ function SettingsView({ctx, health, changeKey, onResetRequest}) {
         timezone: sForm.timezone,
         lat: Number(sForm.lat),
         lng: Number(sForm.lng),
+        auto_approve_eligible: sForm.auto_approve_eligible !== false,
       },
     });
   }
@@ -346,6 +348,7 @@ function SettingsView({ctx, health, changeKey, onResetRequest}) {
             <label>{t("Currency code","رمز العملة")}<select value={sForm.currency} onChange={e => setSForm({...sForm, currency: e.target.value})}>{["USD","EUR","GBP","AED","SAR","SGD","AUD","CAD","INR"].map(c => <option key={c} value={c}>{c}</option>)}</select></label>
             <label>{t("Timezone","المنطقة الزمنية")}<select value={sForm.timezone} onChange={e => setSForm({...sForm, timezone: e.target.value})}>{["UTC","Asia/Dubai","Europe/London","America/New_York","America/Los_Angeles","Europe/Berlin","Asia/Singapore","Asia/Riyadh"].map(z => <option key={z} value={z}>{z}</option>)}</select></label>
           </div>
+          <label className="tick"><input type="checkbox" checked={sForm.auto_approve_eligible !== false} onChange={e => setSForm({...sForm, auto_approve_eligible: e.target.checked})}/>{t("Allow Food Safety Agent auto-release for eligible batches (≤100 kg)","السماح بالإفراج التلقائي عبر وكيل السلامة للدفعات المؤهلة (≤١٠٠ كغ)")}</label>
           <button type="submit" className="button">{t("Save region settings","حفظ الإعدادات")}</button>
         </form>
       </section>

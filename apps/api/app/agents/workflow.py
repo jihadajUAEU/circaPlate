@@ -62,6 +62,7 @@ class WorkspaceSettings(Input):
     timezone: str = Field(min_length=2, max_length=64)
     lat: float = Field(ge=-90, le=90)
     lng: float = Field(ge=-180, le=180)
+    auto_approve_eligible: bool = True
 
 
 class Partner(Input):
@@ -111,8 +112,8 @@ def default_kitchens(demo):
 
 def default_settings(demo):
     if demo:
-        return dict(city="Dubai", currency="AED", timezone="Asia/Dubai", lat=25.2425, lng=55.3412)
-    return dict(city="Operations Hub", currency="USD", timezone="UTC", lat=25.2425, lng=55.3412)
+        return dict(city="Dubai", currency="AED", timezone="Asia/Dubai", lat=25.2425, lng=55.3412, auto_approve_eligible=True)
+    return dict(city="Operations Hub", currency="USD", timezone="UTC", lat=25.2425, lng=55.3412, auto_approve_eligible=True)
 
 
 def ensure_defaults(w):
@@ -120,6 +121,8 @@ def ensure_defaults(w):
         w["kitchens"] = default_kitchens(w.get("demo", False))
     if "settings" not in w or not isinstance(w["settings"], dict):
         w["settings"] = default_settings(w.get("demo", False))
+    else:
+        w["settings"].setdefault("auto_approve_eligible", True)
     return w
 
 
@@ -184,8 +187,36 @@ def safety_issues(lot):
     return issues
 
 
+AUTO_RELEASE_MAX_GRAMS = 100_000
+
+
 def releaseable(lot):
     return not safety_issues(lot)
+
+
+def can_agent_release(b):
+    if b["status"] != "review":
+        return False, "Batch is not awaiting review."
+    total_grams = sum(l["grams"] for l in b["lots"])
+    if total_grams > AUTO_RELEASE_MAX_GRAMS:
+        return False, f"Batch exceeds 100 kg ({total_grams/1000:g} kg) — human supervisor approval required."
+    for lot in b["lots"]:
+        issues = safety_issues(lot)
+        if issues:
+            return False, f"{lot['name']}: {issues[0]['message']}"
+    return True, "All lots passed HACCP checks (≤100 kg)."
+
+
+def run_safety_agent(w, b, now):
+    ok, reason = can_agent_release(b)
+    check(ok, reason)
+    check(now < b["deadline"], "Pickup window closed — return for correction.")
+    for lot in b["lots"]:
+        lot["decision"] = "release"
+    log(b, now, "decisions_recorded",
+        "Auto-released: all lots passed HACCP checks (DM-FC-4.2.1 · DM-FC-4.3.4 · EU-1169-2011)",
+        actor="Food Safety Agent")
+    allocate(w, b, now)
 
 
 def metrics(b):

@@ -170,6 +170,8 @@ input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:var(--accent);
 .lot-gate.ok{background:var(--tint);color:var(--accent);font-weight:600}
 .lot-gate.warn{background:var(--warm);color:var(--warn)}
 .agent-strip{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.agent-banner,.agent-auto-box{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 16px;border-radius:10px;background:var(--tint);border:1px solid var(--accent);margin:12px 0}
+.agent-auto-box{display:block;margin:0 0 18px}
 
 /* Photo Dropzone & Side-by-Side Image Analysis */
 .dropzone{margin-top:12px;border:2px dashed var(--line);border-radius:12px;padding:24px 16px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;background:var(--bg);transition:border-color .15s,background .15s}

@@ -10,7 +10,8 @@ from fastapi import FastAPI, Request, HTTPException, Response, UploadFile, Form
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from app.agents.workflow import (Offer, Partner, Kitchen, WorkspaceSettings, fresh, ensure_defaults,
-                                 check, uid, command, new_batch, metrics, releaseable, safety_issues, CLOSED, log)
+                                 check, uid, command, new_batch, metrics, releaseable, safety_issues,
+                                 can_agent_release, run_safety_agent, CLOSED, log)
 from app.ledger import ledger
 from app.config import get_settings
 from app.adapters.ai_client import transcribe_voice_note, analyze_surplus_multimodal, strip_exif_and_encode
@@ -28,7 +29,7 @@ async def lifespan(app):
 app = FastAPI(lifespan=lifespan, title="CircaPlate operations", version="2.0")
 ACCESS = {
     "chef": {"submit", "correct"},
-    "supervisor": {"review", "reject", "return", "resume", "recall", "resolve", "pause", "close_balance"},
+    "supervisor": {"review", "agent_review", "reject", "return", "resume", "recall", "resolve", "pause", "close_balance"},
     "operations": {"partner", "kitchen", "replan", "cancel", "pause", "delay", "driver_cancel", "book", "notify"},
     "courier": {"pickup", "driver_cancel", "delay", "pause"},
     "recipient": {"accept", "decline", "full", "receive", "pause"},
@@ -104,9 +105,12 @@ def snapshot(w, role, partner, actor, now, members=None):
             if role not in ("demo", "operations", "admin"):
                 l.pop("pickup", None)
                 l.pop("dropoff", None)
+        agent_ok, agent_msg = can_agent_release(b)
         row = dict(b, legs=legs, metrics=metrics(b),
                    eligible=[releaseable(t) for t in b["lots"]],
-                   lot_issues=[safety_issues(t) for t in b["lots"]])
+                   lot_issues=[safety_issues(t) for t in b["lots"]],
+                   agent_eligible=agent_ok and bool(w["settings"].get("auto_approve_eligible", True)),
+                   agent_reason=agent_msg if w["settings"].get("auto_approve_eligible", True) else "Auto-release disabled in workspace settings.")
         if limited:
             indexes = sorted({int(i) for l in legs for i, g in l["split"].items() if g})
             own = [dict(b["lots"][i], grams=sum(l["split"].get(str(i), 0) for l in legs)) for i in indexes]
@@ -229,14 +233,24 @@ async def actions(request: Request, data: dict):
                         [(t["name"].casefold(), t["grams"]) for t in old["lots"]] ==
                         [(t.name.casefold(), t.grams) for t in offer.lots] and not data.get("distinct")):
                     raise HTTPException(409, "Possible duplicate · "+old["id"])
-            bid = new_batch(w, offer, now, actor)["id"]
+            created = new_batch(w, offer, now, actor)
+            bid = created["id"]
+            if data.get("auto_release") and w["settings"].get("auto_approve_eligible", True):
+                ok, reason = can_agent_release(created)
+                if ok and now < created["deadline"]:
+                    run_safety_agent(w, created, now)
+                else:
+                    log(created, now, "safety_agent_hold", reason, actor="Food Safety Agent")
         else:
             b = w["batches"].get(bid)
             check(b, "Select an existing rescue")
             if role in ("recipient", "courier"):
                 check(any(l["partner"] == partner and l["id"] == data.get("leg") for l in b["legs"]),
                       "Wrong assignment")
-            if action == "notify":
+            if action == "agent_review":
+                check(w["settings"].get("auto_approve_eligible", True), "Safety Agent auto-release is disabled in settings.")
+                run_safety_agent(w, b, now)
+            elif action == "notify":
                 msg = next((m for m in w["messages"] if m["leg"] == data.get("leg") and m["batch"] == bid), None)
                 check(msg and msg["status"] in ("pending", "failed") and not w["demo"], "Check notification status")
                 check(b["status"] not in CLOSED | {"paused"}, "Case is on hold")
@@ -247,6 +261,12 @@ async def actions(request: Request, data: dict):
                 msg["status"] = "sending"
             else:
                 command(w, b, action, data, now, actor)
+                if action == "correct" and data.get("auto_release") and w["settings"].get("auto_approve_eligible", True):
+                    ok, reason = can_agent_release(b)
+                    if ok and now < b["deadline"]:
+                        run_safety_agent(w, b, now)
+                    else:
+                        log(b, now, "safety_agent_hold", reason, actor="Food Safety Agent")
         w["version"] += 1
         result = dict(id=bid, version=w["version"])
         w["requests"][rid] = result

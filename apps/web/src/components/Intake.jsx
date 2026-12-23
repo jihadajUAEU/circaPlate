@@ -111,6 +111,7 @@ export default function Intake({ctx, correction}) {
   const [posOpen, setPosOpen] = useState(false);
   const [posText, setPosText] = useState("");
   const [customAllergen, setCustomAllergen] = useState({});
+  const [autoRelease, setAutoRelease] = useState(w.settings?.auto_approve_eligible !== false);
 
   const fileInput = useRef(null);
   const cameraInput = useRef(null);
@@ -345,7 +346,10 @@ export default function Intake({ctx, correction}) {
         resale: Boolean(l.resale),
       })),
     };
-    const result = await act(correction ? "correct" : "submit", {offer});
+    const result = await act(correction ? "correct" : "submit", {
+      offer,
+      auto_release: Boolean(autoRelease && w.settings?.auto_approve_eligible !== false),
+    });
     if (result) sessionStorage.removeItem(key);
   }
 
@@ -636,12 +640,39 @@ export default function Intake({ctx, correction}) {
         </section>
       ))}
 
+      {w.settings?.auto_approve_eligible !== false && (() => {
+        const totalGrams = d.lots.reduce((sum, l) => sum + (Number(l.grams) || 0), 0);
+        const allEligible = d.lots.every(l => previewSafetyIssues(l).length === 0) && totalGrams > 0 && totalGrams <= 100000;
+        return (
+          <section className="agent-auto-box">
+            <label className="tick" style={{margin: 0}}>
+              <input type="checkbox" checked={autoRelease} onChange={e => setAutoRelease(e.target.checked)}/>
+              <b>{t("Food Safety Agent: Auto-release & match if eligible (≤100 kg)","وكيل سلامة الغذاء: الإفراج التلقائي والتخصيص عند الأهلية (≤١٠٠ كغ)")}</b>
+            </label>
+            <small>
+              {!autoRelease
+                ? t("Manual supervisor review required.","سيتم إرساله لمراجعة المشرف يدوياً.")
+                : allEligible
+                  ? t("All lots pass HACCP checks — Safety Agent will release and match recipients immediately.","جميع الأصناف مطابقة — سيفرج عنها الوكيل ويخصص الشركاء فوراً.")
+                  : totalGrams > 100000
+                    ? t("Batch exceeds 100 kg — will pause for human supervisor approval.","تتجاوز الدفعة ١٠٠ كغ — ستتوقف لموافقة المشرف.")
+                    : t("Some lots have pending checks — will pause for supervisor review.","بعض الأصناف غير مكتملة — ستتوقف لمراجعة المشرف.")}
+            </small>
+          </section>
+        );
+      })()}
+
       <div className="bar">
         <button type="button" onClick={() => patch({lots: [...d.lots, makeLot(kitchens.find(k => k.id === kitchenId) || defaultKitchen)]})}>
           <Plus size={16}/>{t("Add lot","إضافة صنف")}
         </button>
         <button type="submit" className="button" disabled={working || recording}>
-          {correction ? t("Resubmit corrected batch","إعادة إرسال الطلب المصحح") : t("Submit for safety review","إرسال لمراجعة السلامة")}
+          {(() => {
+            const totalGrams = d.lots.reduce((sum, l) => sum + (Number(l.grams) || 0), 0);
+            const willAuto = autoRelease && w.settings?.auto_approve_eligible !== false && d.lots.every(l => previewSafetyIssues(l).length === 0) && totalGrams > 0 && totalGrams <= 100000;
+            if (correction) return willAuto ? t("Resubmit & auto-release","إعادة إرسال وإفراج تلقائي") : t("Resubmit for review","إعادة إرسال للمراجعة");
+            return willAuto ? t("Submit & auto-release","إرسال وإفراج تلقائي") : t("Submit for safety review","إرسال لمراجعة السلامة");
+          })()}
         </button>
       </div>
     </form>

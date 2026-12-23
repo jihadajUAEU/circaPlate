@@ -235,13 +235,18 @@ export default function Case({ctx}) {
         </div>
       )}
 
-      <div className="agent-strip">
-        <span className="pill subtle"><Sparkles size={13}/>{t("Perception:","التحليل:")} {b.analysis_summary || b.photo_url ? t("AI extracted","ذكاء اصطناعي") : t("Manual","يدوي")}</span>
-        <span className={"pill " + (b.eligible.every(Boolean) ? "ok" : "warn")}>
-          <ShieldAlert size={13}/>{t("Safety Gate:","السلامة:")} {b.eligible.filter(Boolean).length}/{b.lots.length} {t("eligible","مؤهل")}
-        </span>
-        <span className="pill subtle"><Cpu size={13}/>{t("Planner:","المخطط:")} {b.legs.length ? `${b.legs.filter(l => l.status !== "cancelled").length} ${t("active route(s)","مسار نشط")}` : t("Waiting for release","بانتظار الموافقة")}</span>
-      </div>
+      {(() => {
+        const autoReleased = (b.events || []).some(e => e.action === "decisions_recorded" && e.actor === "Food Safety Agent");
+        return (
+          <div className="agent-strip">
+            <span className="pill subtle"><Sparkles size={13}/>{t("Perception:","التحليل:")} {b.analysis_summary || b.photo_url ? t("AI extracted","ذكاء اصطناعي") : t("Manual","يدوي")}</span>
+            <span className={"pill " + (b.eligible.every(Boolean) ? "ok" : "warn")}>
+              <ShieldAlert size={13}/>{t("Safety Agent:","السلامة:")} {autoReleased ? t("Auto-released","إفراج تلقائي") : `${b.eligible.filter(Boolean).length}/${b.lots.length} ${t("eligible","مؤهل")}`}
+            </span>
+            <span className="pill subtle"><Cpu size={13}/>{t("Planner:","المخطط:")} {b.legs.length ? `${b.legs.filter(l => l.status !== "cancelled").length} ${t("active route(s)","مسار نشط")}` : t("Waiting for release","بانتظار الموافقة")}</span>
+          </div>
+        );
+      })()}
 
       <div className="actions">
         {b.status === "completed" && ["admin","demo","operations","supervisor","analyst"].includes(w.role) && (
@@ -282,6 +287,17 @@ export default function Case({ctx}) {
       <div>
         <section>
           <h2>{t("Food lots","الأصناف")}</h2>
+          {review && b.agent_eligible && (can("agent_review") || can("review")) && (
+            <div className="agent-banner">
+              <div>
+                <b><CheckCircle2 size={15} style={{verticalAlign: "-2px", marginInlineEnd: 5}}/>{t("Food Safety Agent ready","وكيل سلامة الغذاء جاهز")}</b>
+                <small>{b.agent_reason}</small>
+              </div>
+              <button type="button" className="button" onClick={() => act("agent_review")}>
+                <Sparkles size={15}/>{t("Auto-release & match","إفراج تلقائي وتخصيص")}
+              </button>
+            </div>
+          )}
           {b.lots.map((l, i) => {
             const issues = b.lot_issues?.[i] || [];
             return (

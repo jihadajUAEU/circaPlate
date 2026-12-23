@@ -260,6 +260,31 @@ class TestOperations(unittest.TestCase):
         self.assertEqual([i["code"] for i in b["lot_issues"][1]], ["danger_zone"])
         self.assertEqual(b["lot_issues"][1][0]["rule"], "DM-FC-4.2.1")
 
+    def test_safety_agent_auto_release_and_hitl_guards(self):
+        # 1. Eligible batch <= 100 kg with auto_release advances straight to partner matching
+        r = self.send("submit", offer=OFFER, auto_release=True)
+        b = next(x for x in self.state()["batches"] if x["id"] == r["id"])
+        self.assertEqual(b["status"], "awaiting_recipient")
+        self.assertTrue(any(e["actor"] == "Food Safety Agent" and e["action"] == "decisions_recorded" for e in b["events"]))
+        # 2. Ineligible batch (open packaging) stays in review even with auto_release=True
+        r2 = self.send("submit", offer={**OFFER, "lots": [dict(LOT, name="Open salad", packaging="open")]}, auto_release=True)
+        b2 = next(x for x in self.state()["batches"] if x["id"] == r2["id"])
+        self.assertEqual(b2["status"], "review")
+        self.assertFalse(b2["agent_eligible"])
+        # 3. Large batch (> 100 kg) stays in review for human supervisor HITL
+        r3 = self.send("submit", offer={**OFFER, "lots": [dict(LOT, name="Big banquet", grams=105000)]}, auto_release=True)
+        b3 = next(x for x in self.state()["batches"] if x["id"] == r3["id"])
+        self.assertEqual(b3["status"], "review")
+        self.assertFalse(b3["agent_eligible"])
+        # 4. Existing eligible review batch advances via 1-click agent_review
+        r4 = self.send("submit", offer={**OFFER, "lots": [dict(LOT, name="Pasta", grams=10000)]})
+        b4 = next(x for x in self.state()["batches"] if x["id"] == r4["id"])
+        self.assertEqual(b4["status"], "review")
+        self.assertTrue(b4["agent_eligible"])
+        self.send("agent_review", batch=r4["id"])
+        b4_after = next(x for x in self.state()["batches"] if x["id"] == r4["id"])
+        self.assertEqual(b4_after["status"], "awaiting_recipient")
+
 
 class TestPlanner(unittest.TestCase):
     def test_expiry(self):
