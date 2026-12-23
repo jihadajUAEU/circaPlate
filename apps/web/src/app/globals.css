@@ -1,9 +1,42 @@
 @import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
 
 :root {
+  color-scheme: light;
+  --bg-canvas: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f1f5f9;
+  --border-hairline: #e2e8f0;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --brand: #047857;
+  --brand-soft: #ecfdf5;
+  accent-color: #059669;
+  scrollbar-color: #cbd5e1 #f1f5f9;
+}
+
+html.dark {
   color-scheme: dark;
-  accent-color: #10b981;
-  scrollbar-color: #334155 #0b1116;
+  --bg-canvas: #090d11;
+  --bg-surface: #0f151c;
+  --bg-subtle: #161f29;
+  --border-hairline: #1f2b38;
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --brand: #10b981;
+  --brand-soft: rgba(16, 185, 129, 0.12);
+  scrollbar-color: #334155 #0f151c;
+}
+
+body {
+  font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+.font-mono {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
 }
 
 dialog:modal {
@@ -11,22 +44,14 @@ dialog:modal {
 }
 
 dialog::backdrop {
-  background: rgb(2 6 23 / 0.78);
+  background: rgb(15 23 42 / 0.55);
   backdrop-filter: blur(4px);
   overflow: hidden;
   overscroll-behavior: contain;
 }
 
-@keyframes routePulse {
-  0% {
-    stroke-dashoffset: 24;
-  }
-  100% {
-    stroke-dashoffset: 0;
-  }
-}
-
-.route-animated {
-  stroke-dasharray: 6 6;
-  animation: routePulse 1.1s linear infinite;
+/* Clean Leaflet overrides */
+.leaflet-container {
+  font-family: var(--font-sans), system-ui, sans-serif !important;
+  z-index: 1;
 }
