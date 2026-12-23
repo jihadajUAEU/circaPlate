@@ -28,7 +28,7 @@ function Route({ctx:{w,t,can,act,setError},l,b}){
     if(note!==null)act(a,{leg:l.id,grams:Math.round(weight*1000),note})
   }}>{t(en,ar)}</button>;
   return <div className="route"><div className="bar"><b>{l.name} · {kg(total)} kg</b><Badge s={l.status} t={t}/></div>
-    <p>{Object.entries(l.split).filter(([,v])=>v).map(([i,v])=>b.lots[i].name+" "+kg(v)+" kg").join(", ")} · AED {money(l.price)} · {l.eta} min</p>
+    <p>{Object.entries(l.split).filter(([,v])=>v).map(([i,v])=>b.lots[i].name+" "+kg(v)+" kg").join(", ")} · AED {money(l.price)} · {l.eta} min · {l.distance} {t("km straight line","كم مباشرة")}</p>
     {l.delivered&&<p>{t("Received","المستلم")} {kg(l.received)} kg · {time(l.delivered)}</p>}
     {active&&<div className="actions">
       {((l.status==="offered"&&can("accept"))||(l.status==="picked"&&can("receive")))&&<label>kg<input type="number" step=".001" min="0" max={kg(total)} value={weight} onChange={e=>set(e.target.value)}/></label>}
@@ -58,17 +58,20 @@ export default function Case({ctx}){
   return <>
     <section><div className="bar"><h2>{b.site}</h2><Badge t={t} s={b.status}/></div>
     <p>{t("Deliver by","الموعد")} {time(b.deadline)} GST · {kg(b.metrics.total)} kg · AED {money(b.metrics.cost)} / {money(b.budget)}</p>
+    {b.status==="recalled"&&<div className="alert">{t("Stop distribution. Notify each carrier and recipient directly and log the recall with the site coordinator.","أوقف التوزيع وأبلغ الناقلين والمستلمين مباشرة.")}</div>}
+    {b.status==="paused"&&<div className="alert">{t("Dispatch suspended. Contact the site supervisor before taking further action.","تم تعليق النقل. تواصل مع المشرف.")}</div>}
     {b.remaining>0&&active&&<div className="alert">{kg(b.remaining)} kg {t("still need a destination","تحتاج إلى وجهة")} {can("replan")&&b.status!=="paused"&&<button onClick={()=>{const v=prompt(t("Maximum total AED","ميزانية النقل"),b.budget/100);if(v)act("replan",{budget:Math.round(v*100)})}}>{t("Replan","أعد التخطيط")}</button>}</div>}
-    {b.status==="completed"&&<button className="button" onClick={pdf}>{t("Download receipt report","تحميل التقرير")}</button>}
+    {b.status==="completed"&&["admin","demo","operations","supervisor","analyst"].includes(w.role)&&<button className="button" onClick={pdf}>{t("Download receipt report","تحميل التقرير")}</button>}
     <div className="actions">
-    {active&&can("pause")&&b.status!=="paused"&&<button onClick={()=>reason("pause")}>{t("Put on hold","تعليق")}</button>}
+    {["partial","unplaced"].includes(b.status)&&can("close_balance")&&<button onClick={()=>reason("close_balance")}>{t("Document unplaced balance","توثيق الكمية المتبقية")}</button>}
+    {active&&can("pause")&&b.status!=="correction"&&b.status!=="paused"&&<button onClick={()=>reason("pause")}>{t("Put on hold","تعليق")}</button>}
     {b.status==="paused"&&can("resume")&&<button onClick={()=>reason("resume")}>{t("Resume after review","متابعة")}</button>}
-    {active&&can("cancel")&&<button onClick={()=>reason("cancel")}>{t("Cancel rescue","إلغاء الطلب")}</button>}
+    {active&&b.legs.every(l=>["accepted","offered","cancelled"].includes(l.status))&&can("cancel")&&<button onClick={()=>reason("cancel")}>{t("Cancel rescue","إلغاء الطلب")}</button>}
     {(active||b.status==="completed")&&can("recall")&&<button onClick={()=>reason("recall")}>{t("Recall and stop","استرجاع وإيقاف")}</button>}</div>
     </section>
     <div className="split"><div><section><h2>{t("Food lots","الأصناف")}</h2>
     {b.lots.map((l,i)=><div className="route" key={i}><b>{l.name} · {kg(l.grams)} kg</b>
-    <p>{l.temp??"—"} °C · {l.hours??"—"} h · {l.packaging} · {l.allergens.join(", ")||t("No allergens listed","لم تُدرج مسببات حساسية")}</p>
+    <p>{l.temp??"—"} °C · {l.hours??"—"} h · {status(l.packaging,t)} · {l.allergens.join(", ")||t("No allergens listed","لم تُدرج مسببات حساسية")}</p>
     <small>{l.checked?t("Records checked","تم التحقق"):t("Missing verification","بانتظار التحقق")} · {l.expired===true?t("Expired","منتهي"):l.expired===false?t("In date","صالح"):t("Expiry unknown","صلاحية مجهولة")} · {l.resale?t("Resale allowed","البيع مسموح"):t("No resale","ممنوع البيع")}</small>
     {!b.eligible[i]&&<p className="alert">{t("Release blocked. Check temperature, packaging, expiry and handling records.","الإفراج محظور. راجع سجلات السلامة.")}</p>}
     {review&&can("review")?<select aria-label={l.name} value={choices[i]||""} onChange={e=>choose({...choices,[i]:e.target.value})}>
@@ -81,6 +84,8 @@ export default function Case({ctx}){
     </section>
     {b.legs.length>0&&<section><h2>{t("Routes","المسارات")}</h2>{b.legs.map(l=><Route key={l.id} ctx={ctx} l={l} b={b}/>)}</section>}</div>
     <div><section><h2>{t("Planning details","تفاصيل التخطيط")}</h2><p>{t("Charities have priority. The planner checks fit, time and budget, then favors lower quotes for equal weight.","الأولوية للجمعيات مع مراعاة الوقت والميزانية.")}</p>
+      {b.alternatives?.length>0&&<><h3>{t("Other options at planning time","خيارات أخرى عند التخطيط")}</h3>{b.alternatives.map((n,i)=><article key={i}>{n.name}<small>{kg(n.grams)} kg · AED {money(n.price)} · {n.eta} min</small></article>)}</>}
+      {b.reasons.length>0&&<h3>{t("Excluded from this plan","خيارات مستبعدة")}</h3>}
       {b.reasons.map(([n,r])=><article key={n}>{n}<small>{status(r,t)}</small></article>)}
       <p>{t("Confirmed receipts","الاستلام المؤكد")} · {kg(b.metrics.received)} kg</p></section>
     <section><h2>{t("Activity","النشاط")}</h2>{[...b.events].reverse().map((e,i)=><div className="event" key={i}><b>{status(e.action,t)}</b> {e.note}<small>{e.actor} · {time(e.at)}</small></div>)}</section></div></div>

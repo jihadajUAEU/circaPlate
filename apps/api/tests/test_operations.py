@@ -117,7 +117,7 @@ class TestOperations(unittest.TestCase):
         self.send("review",403,batch=self.bid)
         self.c.headers["Authorization"]="Bearer manager"
         self.send("reset",422)
-        self.send("partner",partner=dict(name="Hub",tier=1,state="available",free=10000,
+        self.send("partner",partner=dict(name="Hub",origin="Kitchen",tier=1,state="available",free=10000,
                                          price=1200,eta=15,lat=25,lng=55,phone="+971500000000"))
         l=self.release()["legs"][0]
         self.send("notify",batch=self.bid,leg=l["id"])
@@ -157,6 +157,56 @@ class TestOperations(unittest.TestCase):
         b=self.state()["batches"][0]
         self.assertEqual(b["remaining"]+sum(sum(x["split"].values()) for x in b["legs"]),38000)
         self.assertEqual(b["metrics"]["donated"],0)
+
+
+
+    def test_donation_sale_recycling_and_notes(self):
+        self.submit(lots=[dict(LOT,grams=60000,resale=True),
+                          dict(LOT,grams=4000,expired=True)],budget=15000)
+        self.send("review",batch=self.bid,decisions=["release","recycle"],note="Record 2")
+        b=self.state()["batches"][0]
+        self.assertEqual(b["metrics"]["received"],0)
+        self.assertEqual({l["tier"] for l in b["legs"]},{1,2,3})
+        for l in b["legs"]:
+            g=sum(l["split"].values())
+            for action in ["accept","book","pickup","receive"]:
+                self.send(action,batch=self.bid,leg=l["id"],note=l["id"],grams=g)
+        b=self.state()["batches"][0]
+        m=b["metrics"]
+        self.assertEqual((b["status"],m["donated"],m["sold"],m["recycled"],m["meals"]),
+                         ("completed",52000,8000,4000,130))
+
+    def test_one_partner_cannot_reserve_twice(self):
+        self.submit()
+        self.release()
+        self.submit(site="Other kitchen")
+        b=self.release()
+        self.assertEqual(b["remaining"],24000)
+        self.assertEqual(sum(l["allocated"] if "allocated" in l else sum(l["split"].values())
+                             for l in b["legs"]),14000)
+
+    def test_resume_cannot_bypass_review(self):
+        self.submit()
+        self.send("pause",batch=self.bid,note="check")
+        self.send("resume",batch=self.bid,note="resume")
+        self.assertEqual(self.state()["batches"][0]["status"],"review")
+
+    def test_no_destination_can_close_without_credit(self):
+        self.submit(minutes=1)
+        self.release()
+        self.send("close_balance",batch=self.bid,note="Disposal recorded")
+        b=self.state()["batches"][0]
+        self.assertEqual((b["status"], b["metrics"]["received"]),("cancelled",0))
+
+    def test_driver_change_keeps_capacity_consistent(self):
+        self.submit(lots=[dict(LOT,grams=8000)])
+        l=self.release()["legs"][0]
+        for action in ["accept","book","driver_cancel"]:
+            self.send(action,batch=self.bid,leg=l["id"],note="old ref")
+        b=self.state()["batches"][0]
+        self.assertEqual([x["status"] for x in b["legs"]],["cancelled","offered"])
+        self.send("pickup",422,batch=self.bid,leg=l["id"])
+        self.assertEqual(b["metrics"]["cost"],2000)
 
 
 class TestPlanner(unittest.TestCase):

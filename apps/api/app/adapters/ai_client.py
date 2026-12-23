@@ -67,7 +67,10 @@ async def transcribe_voice_note(
     Returns (transcript, detected_lang, duration_ms, cost_usd).
     """
     t0 = time.perf_counter()
-    client = _get_azure_client()
+    try:
+        client = _get_azure_client()
+    except Exception as exc:
+        raise ValueError("AI unavailable. Use manual entry.") from exc
     settings = get_settings()
 
     if client:
@@ -112,7 +115,7 @@ async def analyze_surplus_multimodal(
     image_bytes: Optional[bytes] = None,
     transcript_or_text: str = "",
     detected_language: str = "en",
-    donor_site_name: str = "Jumeirah Creekside Hotel — Main Banquet Kitchen",
+    donor_site_name: str = "",
 
 ) -> Draft:
     """
@@ -120,7 +123,10 @@ async def analyze_surplus_multimodal(
     Draft only. An operator must confirm each field.
     """
     t0 = time.perf_counter()
-    client = _get_azure_client()
+    try:
+        client = _get_azure_client()
+    except Exception as exc:
+        raise ValueError("AI unavailable. Use manual entry.") from exc
     settings = get_settings()
 
     # If real Azure OpenAI is configured and we have actual photo or user text (or live AI mode)

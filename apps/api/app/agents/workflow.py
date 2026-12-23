@@ -3,7 +3,7 @@ import secrets
 from typing import Literal
 from pydantic import BaseModel, Field, ConfigDict, field_validator
 from app.agents.planner import plan
-from app.seed.dubai_network import DEFAULT_DUBAI_RECIPIENTS
+from app.seed.dubai_network import DEFAULT_DUBAI_RECIPIENTS, haversine_km
 
 
 def uid():
@@ -55,6 +55,7 @@ class Partner(Input):
     excludes: list[str] = []
     vegetarian: bool = False
     halal: bool = False
+    origin: str = Field(default="", max_length=120)
     phone: str = Field("", pattern=r"^(?:\+[1-9][0-9]{6,14})?$")
 
 
@@ -136,7 +137,7 @@ def cancel(w, b, leg, now, full=False):
     check(leg["status"] in ("offered", "accepted", "booked"), "Cannot cancel this route")
     node = w["partners"][leg["partner"]]
     node["free"] += sum(leg["split"].values())
-    if full:
+    if full or node["state"] == "full":
         node.update(state="full", free=0)
     for i, grams in leg["split"].items():
         b["lots"][int(i)]["left"] += grams
@@ -148,6 +149,9 @@ def allocate(w, b, now):
     balance = b["budget"] - metrics(b)["cost"]
     nodes = [dict(n, state="unconfirmed") if now >= n["until"] else n
              for n in w["partners"].values()]
+    if not w["demo"]:
+        nodes = [dict(n, state="different_origin") if n["origin"].casefold() != b["site"].casefold() else n
+                 for n in nodes]
     choices, b["reasons"] = plan(b["lots"], nodes, balance, (b["deadline"]-now)//60, b["excluded"])
     for n, split in choices:
         w["partners"][n["id"]]["free"] -= sum(split.values())
@@ -157,12 +161,18 @@ def allocate(w, b, now):
                    price=n["price"], eta=n["eta"], status="offered", received=0,
                    expires=min(now+600, b["deadline"]-n["eta"]*60+1, n["until"]),
                    pickup=secrets.token_urlsafe(24), dropoff=secrets.token_urlsafe(24))
+        leg["distance"] = haversine_km(b["lat"], b["lng"], n["lat"], n["lng"])
         b["legs"].append(leg)
         w["messages"].append(dict(batch=b["id"], leg=leg["id"], partner=n["id"], at=now,
                                   status="simulation" if w["demo"] else "pending",
                                   body=f'{b["id"]} {leg["id"]} • {sum(split.values())/1000:g} kg'))
     b["status"] = "planning"
     refresh(b)
+    selected = {n["id"] for n, split in choices}
+    omitted = {name for name, reason in b["reasons"]}
+    b["alternatives"] = [dict(name=n["name"], price=n["price"], eta=n["eta"],
+                              grams=n["free"]) for n in nodes
+                         if n["id"] not in selected and n["name"] not in omitted]
     log(b, now, "plan_updated", f'{b["remaining"]/1000:g} kg · AED {metrics(b)["cost"]/100:g}')
 
 
@@ -183,16 +193,27 @@ def expire(w, now):
             elif leg["status"] in ("booked", "picked") and now >= b["deadline"]:
                 b["status"] = "paused"
                 log(b, now, "deadline_elapsed")
+        if changed or b["status"] == "paused":
+            w["version"] += 1
         if changed and b["status"] != "paused":
             allocate(w, b, now)
 
 
 def command(w, b, action, p, now, actor):
-    note = str(p.get("note", "")).strip()[:500]
+    note = p.get("note", "")
+    check(isinstance(note, str), "Record a valid reference")
+    note = note.strip()[:500]
     status = b["status"]
     check(status not in CLOSED or (action == "recall" and status == "completed"), "Case closed")
-    if action in ("cancel", "recall", "pause"):
+    if action == "close_balance":
+        check(status in ("partial", "unplaced") and note, "Document the unresolved balance")
+        check(all(l["status"] in ("received","cancelled") for l in b["legs"]), "Finish active routes first")
+        b["status"] = "completed" if metrics(b)["received"] else "cancelled"
+    elif action in ("cancel", "recall", "pause"):
         check(note, "Record a reason")
+        if action == "pause":
+            check(status not in ("paused", "correction"), "Already on hold")
+            b["prior_status"] = status
         if action == "cancel":
             check(all(l["status"] in ("offered", "accepted", "cancelled") for l in b["legs"]),
                   "Reconcile active bookings first")
@@ -215,7 +236,7 @@ def command(w, b, action, p, now, actor):
         else:
             check(now < b["deadline"], "Window closed. Return for correction")
             choices = p.get("decisions", [])
-            check(len(choices) == len(b["lots"]), "Review every lot")
+            check(isinstance(choices, list) and len(choices) == len(b["lots"]), "Review every lot")
             for lot, choice in zip(b["lots"], choices):
                 check(choice in ("release", "reject", "recycle"), "Select a decision")
                 check(choice != "release" or releaseable(lot), "Missing verified records or ineligible lot")
@@ -225,8 +246,10 @@ def command(w, b, action, p, now, actor):
             else:
                 allocate(w, b, now)
     elif action == "resume":
-        check(status == "paused" and note and now < b["deadline"], "Supervisor review required")
-        if not any(l["decision"] != "pending" for l in b["lots"]):
+        check(status == "paused" and note, "Supervisor review required")
+        if now >= b["deadline"]:
+            check(b.get("prior_status") == "review", "Deadline passed. Resolve the incident or recall.")
+        if b.get("prior_status") == "review":
             b["status"] = "review"
         else:
             b["status"] = "planning"
@@ -236,7 +259,8 @@ def command(w, b, action, p, now, actor):
         check(status not in WAITING, "Resolve the hold first")
         if action == "replan":
             check(b["remaining"] > 0 and now < b["deadline"], "No open planning window")
-            limit = int(p.get("budget", b["budget"]))
+            limit = p.get("budget", b["budget"])
+            check(type(limit) is int, "Enter the authorized budget")
             check(metrics(b)["cost"] <= limit <= 10000000, "Invalid budget")
             b["budget"] = limit
             allocate(w, b, now)
@@ -247,6 +271,8 @@ def command(w, b, action, p, now, actor):
             n = w["partners"][leg["partner"]]
             amount = sum(leg["split"].values())
             if action in ("full", "decline", "driver_cancel", "delay"):
+                if action == "driver_cancel":
+                    check(ls in ("booked", "picked"), "No carrier booking to cancel")
                 if ls == "picked":
                     b["status"] = "paused"
                 else:
@@ -257,7 +283,8 @@ def command(w, b, action, p, now, actor):
                     allocate(w, b, now)
             elif action == "accept":
                 check(ls == "offered", "Offer no longer open")
-                accepted = int(p.get("grams", amount))
+                accepted = p.get("grams", amount)
+                check(type(accepted) is int, "Enter a quantity")
                 check(0 < accepted <= amount, "Invalid accepted quantity")
                 leg["status"] = "accepted"
                 if accepted < amount:
@@ -291,4 +318,4 @@ def command(w, b, action, p, now, actor):
             else:
                 raise ValueError("Unknown action")
             refresh(b)
-    log(b, now, action, note, actor)
+    log(b, now, "decisions_recorded" if action == "review" else action, note, actor)

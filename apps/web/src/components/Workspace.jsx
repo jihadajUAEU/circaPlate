@@ -15,6 +15,19 @@ const nav=[
   ["settings","Settings","الإعدادات",Settings]
 ];
 const labels={
+  decisions_recorded:["Review completed","اكتملت المراجعة"],driver_cancel:["Driver cancelled","ألغى السائق"],
+  replan:["Replanned","إعادة التخطيط"],pause:["Paused","معلّق"],resume:["Resumed","استئناف"],
+  correct:["Corrected","تم التصحيح"],return:["Returned to kitchen","إعادة للمطبخ"],resolve:["Reconciled","تمت التسوية"],
+  close_balance:["Unplaced balance documented","توثيق الرصيد"],failed:["Failed","فشل"],
+  sending:["Sending","جارٍ الإرسال"],recall:["Recalled","مسترجع"],cancel:["Cancelled","ملغى"],
+  simulation:["Simulation","محاكاة"],clarification_required:["Clarification needed","يتطلب توضيحاً"],
+  over_budget:["Over budget","فوق الميزانية"],different_origin:["Quote for another kitchen","سعر لمطبخ آخر"],
+  late:["Outside window","خارج المهلة"],incompatible:["No compatible lot","لا يوجد صنف متوافق"],
+  pending:["Pending","قيد الانتظار"],release:["Released","مسموح"],reject:["Excluded","مستبعد"],recycle:["Processing only","معالجة فقط"],
+  sealed:["Sealed","محكم"],open:["Open","مفتوح"],covered:["Covered","مغطى"],unknown:["Unknown","غير معروف"],
+  submitted:["Submitted","تم الإرسال"],plan_updated:["Unallocated weight and route cost","الكمية المتبقية والتكلفة"],
+  reservation_released:["Reservation released","إلغاء الحجز"],accept:["Accepted","تم القبول"],receive:["Receipt","استلام"],
+  pickup:["Pickup","جمع"],book:["Booking recorded","تسجيل الحجز"],decline:["Declined","تم الرفض"],
   review:["Needs review","للمراجعة"],correction:["Needs correction","للتصحيح"],paused:["On hold","معلّق"],
   unplaced:["No route","لا يوجد مسار"],partial:["Partly allocated","تخصيص جزئي"],
   awaiting_recipient:["Awaiting reply","بانتظار الرد"],booking_required:["Book transport","احجز النقل"],
@@ -52,7 +65,7 @@ function Dashboard({ctx}){
   const rows=w.batches;
   const sum=k=>rows.reduce((n,b)=>n+b.metrics[k],0);
   const pending=rows.filter(b=>!terminal.includes(b.status)).sort((a,b)=>a.deadline-b.deadline);
-  const queue=pending.filter(b=>["review","paused","correction","partial","discrepancy","unplaced","booking_required"].includes(b.status));
+  const queue=pending.filter(b=>b.deadline-w.now<900||["review","paused","correction","partial","discrepancy","unplaced","booking_required"].includes(b.status));
   const diversion=sum("total")?(100*sum("received")/sum("total")).toFixed(1)+"%":"—";
   const stats=[[t("Surplus offered","الفائض المعروض"),kg(sum("total")),"kg"],[t("Donation receipts","التبرعات المستلمة"),kg(sum("donated")),"kg"],[t("Meal equivalents","ما يعادل وجبات"),Math.floor(sum("donated")/400),""],[t("Confirmed diversion","نسبة التحويل المؤكدة"),diversion,""]];
   const list=section==="dispatch"?pending.filter(b=>b.legs.some(l=>!["cancelled","received"].includes(l.status))):section==="approvals"?pending.filter(b=>["review","paused","correction","discrepancy"].includes(b.status)):rows;
@@ -65,7 +78,7 @@ function Dashboard({ctx}){
       {[[t("Donations","التبرعات"),sum("donated")],[t("Commercial sales","المبيعات"),sum("sold")],[t("Organic recovery","إعادة التدوير"),sum("recycled")],[t("Without receipt","بدون إيصال"),sum("total")-sum("received")]].map(([label,v])=><article key={label}>{label}<progress value={v} max={sum("total")||1}/><b>{kg(v)} kg</b></article>)}<p>{t("One meal equivalent represents 400 g received by a charity. Recalled receipts are excluded. Carbon estimates require a verified baseline.","تعادل الوجبة ٤٠٠ غرام من التبرعات المستلمة. نستبعد الطلبات المسترجعة.")}</p></section>:
     <div className="split"><section><h2>{t("Needs attention","بحاجة إلى متابعة")} <em>{queue.length}</em></h2>
       {!queue.length&&<div className="blank"><Check/><h3>{t("No decisions waiting","لا قرارات معلقة")}</h3><p>{t("Requests for review and unplaced food appear here.","ستظهر طلبات المراجعة والكميات المتبقية هنا.")}</p>{w.demo&&!rows.length&&<Link className="button" href="/intake?sample=1">{t("Try a sample banquet","جرّب مثالاً")} <ArrowRight size={16}/></Link>}</div>}
-      {queue.slice(0,4).map(b=><Link className="task" key={b.id} href={"/rescues/"+b.id}><div><b>{b.site}</b><small>{b.remaining?kg(b.remaining)+" kg · ":""}{time(b.deadline)} · {b.id}</small></div><Badge s={b.status} t={t}/><ChevronRight size={17}/></Link>)}</section>
+      {queue.slice(0,4).map(b=><Link className="task" key={b.id} href={"/rescues/"+b.id}><div><b>{b.site}</b><small>{b.deadline<=w.now?t("Window closed · ","انتهت المهلة · "):b.deadline-w.now<900?t("Due soon · ","عاجل · "):""}{b.remaining?kg(b.remaining)+" kg · ":""}{time(b.deadline)} · {b.id}</small></div><Badge s={b.status} t={t}/><ChevronRight size={17}/></Link>)}</section>
       <section><div className="bar"><h2>{t("Receiving capacity","سعة الاستقبال")}</h2><Link href="/network"><ArrowUpRight size={18}/></Link></div>
       {w.partners.filter(n=>n.tier===1).map(n=><div className="capacity" key={n.id}><div className="bar"><span>{n.name}</span><b>{n.state==="available"?kg(n.free)+" kg":status(n.state,t)}</b></div><progress value={n.state==="available"?n.free:0} max={Math.max(1,...w.partners.filter(x=>x.tier===1).map(x=>x.free))}/></div>)}
       {!w.partners.length&&<Link href="/network">{t("Set up recipients","أضف المستلمين")}</Link>}</section></div>}
@@ -84,6 +97,17 @@ export default function Workspace(){
   }
   useEffect(()=>{setAr(localStorage.lang==="ar");setDark(localStorage.theme==="dark")},[]);
   useEffect(()=>{setOpen(false);load()},[path]);
+  useEffect(()=>{
+    if(section==="intake"||section==="settings")return;
+    const timer=setInterval(async()=>{
+      if(lock.current||document.hidden)return;
+      try{
+        const next=await api("workspace");
+        if(!lock.current)setW(old=>old&&next.version>=old.version?next:old)
+      }catch{setError(t("Connection interrupted. Refresh to check current status.","انقطع الاتصال. قم بالتحديث."))}
+    },30000);
+    return ()=>clearInterval(timer)
+  },[section,ar]);
   useEffect(()=>{document.documentElement.lang=ar?"ar":"en";document.documentElement.dir=ar?"rtl":"ltr";document.documentElement.classList.toggle("dark",dark)},[ar,dark]);
   async function act(action,fields={}){
     if(lock.current)return;
@@ -96,13 +120,18 @@ export default function Workspace(){
       await load();
       if(["submit","correct"].includes(action))router.push("/rescues/"+result.id);
       return result
-    }catch(e){setError(e.message);window.scrollTo(0,0)}
+    }catch(e){
+      if(action==="submit"&&!fields.distinct&&e.message.startsWith("Possible duplicate")&&confirm(e.message+"\n"+t("Submit as a separate batch?","إرسال كطلب مستقل؟"))){
+        lock.current=false;return await act(action,{...fields,distinct:true})
+      }
+      setError(e.message);window.scrollTo(0,0)
+    }
     finally{lock.current=false;setBusy(false)}
   }
   const can=a=>["demo","admin"].includes(w?.role)||w?.permissions.includes(a);
   const ctx={w,t,ar,can,section,id,act,router,setError,load};
   const title=section==="handoff"?t("Handoff","التسليم"):id||t(...(nav.find(n=>n[0]===section)?.slice(1,3)||["New rescue","طلب جديد"]));
-  function changeKey(key){sessionStorage.setItem("operator",key);location.assign("/")}
+  function changeKey(key){Object.keys(sessionStorage).filter(k=>k.startsWith("draft:")).forEach(k=>sessionStorage.removeItem(k));sessionStorage.setItem("operator",key);location.assign("/")}
   return <div className="workspace">
     <aside className={open?"open":""}><div className="brand"><Leaf/>CircaPlate<button className="mobile" onClick={()=>setOpen(false)}><X/></button></div>
       <nav>{nav.map(([url,en,arabic,Icon])=><Link key={url} href={"/"+url} className={url===section?"current":""}><Icon size={18}/>{t(en,arabic)}{url==="approvals"&&w?.batches.some(b=>b.status==="review")&&<i/>}</Link>)}</nav>

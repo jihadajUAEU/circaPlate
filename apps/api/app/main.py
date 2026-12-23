@@ -27,7 +27,7 @@ async def lifespan(app):
 app = FastAPI(lifespan=lifespan, title="CircaPlate operations", version="2.0")
 ACCESS = {
     "chef": {"submit", "correct"},
-    "supervisor": {"review", "reject", "return", "resume", "recall", "resolve", "pause"},
+    "supervisor": {"review", "reject", "return", "resume", "recall", "resolve", "pause", "close_balance"},
     "operations": {"partner", "replan", "cancel", "pause", "delay", "driver_cancel", "book", "notify"},
     "courier": {"pickup", "driver_cancel", "delay", "pause"},
     "recipient": {"accept", "decline", "full", "receive", "pause"},
@@ -85,7 +85,14 @@ def snapshot(w, role, partner, now):
                 l.pop("dropoff")
         row = dict(b, legs=legs, metrics=metrics(b), eligible=[releaseable(t) for t in b["lots"]])
         if limited:
-            row.update(events=[], reasons=[])
+            indexes = sorted({int(i) for l in legs for i,g in l["split"].items() if g})
+            own = [dict(b["lots"][i], grams=sum(l["split"].get(str(i),0) for l in legs)) for i in indexes]
+            for l in legs:
+                l["split"] = {str(j): l["split"].get(str(i), 0) for j,i in enumerate(indexes)}
+            row.update(events=[], reasons=[], alternatives=[], lots=own, eligible=[releaseable(t) for t in own],
+                       budget=0, remaining=0, excluded=[])
+            row["metrics"] = metrics(row)
+            row["budget"] = row["metrics"]["cost"]
         cases.append(row)
     nodes = [dict(n, state="unconfirmed") if n["until"] <= now else n.copy()
              for n in w["partners"].values() if not limited or n["id"] == partner]
@@ -101,7 +108,7 @@ def snapshot(w, role, partner, now):
 async def workspace(request: Request, response: Response):
     key, role, partner, _ = identity(request)
     now = int(time.time())
-    if role == "gateway":
+    if role not in {"admin", "demo", *ACCESS}:
         raise HTTPException(403)
     response.headers["Cache-Control"] = "private, no-store"
     async with ledger.lock(key, now) as w:
@@ -110,6 +117,7 @@ async def workspace(request: Request, response: Response):
 
 def edit_partner(w, data, now):
     node = Partner.model_validate(data.get("partner", {})).model_dump()
+    check(w["demo"] or node["origin"], "Specify which kitchen this quote covers")
     pid = data.get("id") or uid()
     old = w["partners"].get(pid)
     check(old or len(w["partners"]) < 10, "Maximum ten partners per area")
@@ -158,6 +166,7 @@ async def actions(request: Request, data: dict):
             if action == "notify":
                 msg = next((m for m in w["messages"] if m["leg"] == data.get("leg") and m["batch"] == bid), None)
                 check(msg and msg["status"] in ("pending", "failed") and not w["demo"], "Check notification status")
+                check(b["status"] not in CLOSED | {"paused"}, "Case is on hold")
                 check(any(l["id"] == msg["leg"] and l["status"] == "offered" for l in b["legs"]),
                       "Offer no longer active")
                 phone = w["partners"][msg["partner"]]["phone"]
@@ -187,6 +196,8 @@ async def extract(request: Request, note: str = Form(""), photo: UploadFile | No
     sound = await audio.read(8000001) if audio else None
     check(len(image or b"") <= 8000000 and len(sound or b"") <= 8000000 and len(note) <= 8000,
           "File or note too large")
+    check(not audio or sound, "Empty recording. Record again.")
+    check(not photo or image, "Empty photo. Retry.")
     if sound:
         words, _, _, _ = await transcribe_voice_note(sound, audio.filename or "voice.webm")
         note = words+" "+note
@@ -213,7 +224,7 @@ async def reply(request: Request, data: dict):
             action = {"FULL":"full", "ACCEPT":"accept", "DECLINE":"decline",
                       "ممتلئة":"full", "قبول":"accept", "رفض":"decline"}.get(verb.upper())
             b = w["batches"].get(bid)
-            if action and b and b["status"] in ("awaiting_recipient", "partial", "in_transit"):
+            if action and b and b["status"] not in CLOSED | {"paused", "review", "correction"}:
                 match = next((l for l in b["legs"] if l["id"] == lid and l["status"] == "offered"
                               and data.get("phone") and w["partners"][l["partner"]]["phone"] == data["phone"]), None)
         if match:
@@ -284,8 +295,9 @@ async def scan(token: str, request: Request, data: dict):
                 action = "pickup" if token == l["pickup"] else "receive"
                 permit(role, action)
                 check(role in ("demo","admin") or partner == l["partner"], "Wrong assignment")
+                check(l["status"] != "cancelled" and b["status"] not in ("recalled","cancelled"), "Handoff cancelled")
                 info = dict(batch=b["id"], name=l["name"], action=action, grams=sum(l["split"].values()))
-                if data.get("confirm") and token not in w["requests"]:
+                if data.get("confirm") is True and token not in w["requests"]:
                     command(w, b, action, dict(leg=l["id"], grams=data.get("grams")), now, actor)
                     w["requests"][token] = info
                     w["version"] += 1
