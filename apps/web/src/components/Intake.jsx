@@ -95,7 +95,7 @@ export default function Intake({ctx, correction}) {
   const fileInput = useRef(null);
   const cameraInput = useRef(null);
   const rec = useRef(null);
-  const key = "draft:" + localStorage.getItem("demo") + ":" + w.demo + ":" + (correction?.id || "");
+  const key = "draft_v2:" + localStorage.getItem("demo") + ":" + w.demo + ":" + (correction?.id || "");
 
   useEffect(() => {
     const saved = sessionStorage.getItem(key);
@@ -113,9 +113,20 @@ export default function Intake({ctx, correction}) {
     } else if (saved) {
       try {
         const old = JSON.parse(saved);
-        if (old?.d) set(old.d);
+        const savedKid = old?.kitchenId || (defaultKitchen?.id || "custom");
+        setKitchenId(savedKid);
+        if (old?.d) {
+          const k = kitchens.find(x => x.id === savedKid) || defaultKitchen;
+          const merged = {...old.d};
+          if (savedKid !== "custom" && k) {
+            merged.site = merged.site || k.name;
+            if (merged.lat === "" || merged.lat == null) merged.lat = k.lat;
+            if (merged.lng === "" || merged.lng == null) merged.lng = k.lng;
+            if (merged.budget === "" || merged.budget == null) merged.budget = k.budget;
+          }
+          set(merged);
+        }
         if (old?.note) setNote(old.note);
-        if (old?.kitchenId) setKitchenId(old.kitchenId);
       } catch {}
     }
     setReady(true);
@@ -284,19 +295,34 @@ export default function Intake({ctx, correction}) {
 
   async function submit(e) {
     e.preventDefault();
+    const selectedKitchen = kitchenId !== "custom" ? (kitchens.find(k => k.id === kitchenId) || defaultKitchen) : null;
+    const site = (selectedKitchen ? selectedKitchen.name : d.site || "").trim().slice(0, 120);
+    const lat = Number(selectedKitchen ? selectedKitchen.lat : d.lat);
+    const lng = Number(selectedKitchen ? selectedKitchen.lng : d.lng);
+    const budget = Math.max(0, Math.round(Number(selectedKitchen ? selectedKitchen.budget : d.budget)));
+    const minutes = Math.max(1, Math.min(1440, Math.round(Number(d.minutes) || selectedKitchen?.minutes || 45)));
+
     const offer = {
-      site: d.site,
-      lat: Number(d.lat),
-      lng: Number(d.lng),
-      minutes: Number(d.minutes),
-      budget: Number(d.budget),
-      photo_url: d.photo_url || "",
-      analysis_summary: d.analysis_summary || "",
-      lots: d.lots.map(({_aiWeight, ...l}) => ({
-        ...l,
-        temp: l.temp === "" ? null : Number(l.temp),
-        hours: l.hours === "" ? null : Number(l.hours),
-        grams: Number(l.grams),
+      site,
+      lat,
+      lng,
+      minutes,
+      budget,
+      photo_url: String(d.photo_url || "").slice(0, 1100),
+      analysis_summary: String(d.analysis_summary || "").slice(0, 950),
+      lots: d.lots.map(l => ({
+        name: String(l.name || "").trim().slice(0, 100),
+        category: CATEGORIES.some(([c]) => c === l.category) ? l.category : "prepared_meals",
+        grams: Math.max(1, Math.round(Number(l.grams))),
+        temp: l.temp === "" || l.temp == null ? null : Number(l.temp),
+        hours: l.hours === "" || l.hours == null ? null : Number(l.hours),
+        packaging: ["sealed", "covered", "open", "unknown"].includes(l.packaging) ? l.packaging : "unknown",
+        expired: l.expired === true ? true : l.expired === false ? false : null,
+        allergens: Array.isArray(l.allergens) ? l.allergens.map(a => String(a).trim()).filter(Boolean) : [],
+        checked: Boolean(l.checked),
+        halal: Boolean(l.halal),
+        vegetarian: Boolean(l.vegetarian),
+        resale: Boolean(l.resale),
       })),
     };
     const result = await act(correction ? "correct" : "submit", {offer});

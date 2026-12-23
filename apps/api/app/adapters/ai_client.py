@@ -178,6 +178,8 @@ def _clean_lot(lot: DraftLot) -> DraftLot:
     if lot.packaging == "open" and not any("open" in f.lower() for f in flags):
         flags.append("Open container — cover/seal before release")
     return lot.model_copy(update={
+        "name": lot.name.strip()[:100] or "Surplus food lot",
+        "container_description": "" if lot.container_description.strip().lower() == "unknown" else lot.container_description.strip(),
         "allergens": cleaned_allergens,
         "halal_likely": halal,
         "vegetarian_likely": veg,

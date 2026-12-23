@@ -438,10 +438,12 @@ export default function Workspace() {
     document.documentElement.classList.toggle("dark", dark);
   }, [ar, dark]);
 
-  async function act(action, fields = {}) {
+  async function act(action, fields = {}, _retried = false) {
     if (lock.current) return;
     lock.current = true; setBusy(true); setError("");
-    const data = {version: w.version, batch: id, action, ...fields};
+    const currentVersion = fields._version ?? w.version;
+    const { _version, ...cleanFields } = fields;
+    const data = {version: currentVersion, batch: id, action, ...cleanFields};
     const fingerprint = JSON.stringify(data);
     retry.current[fingerprint] ||= crypto.randomUUID();
     try {
@@ -450,8 +452,16 @@ export default function Workspace() {
       if (["submit","correct"].includes(action)) router.push("/rescues/" + result.id);
       return result;
     } catch (e) {
-      if (action === "submit" && !fields.distinct && e.message.startsWith("Possible duplicate")) {
-        setDupPrompt({message: e.message, fields});
+      if (!_retried && e.message.startsWith("Updates available")) {
+        try {
+          const freshWs = await api("workspace");
+          setW(freshWs);
+          lock.current = false; setBusy(false);
+          return await act(action, {...cleanFields, _version: freshWs.version}, true);
+        } catch {}
+      }
+      if (action === "submit" && !cleanFields.distinct && e.message.startsWith("Possible duplicate")) {
+        setDupPrompt({message: e.message, fields: cleanFields});
         return null;
       }
       setError(e.message); window.scrollTo(0, 0);
@@ -483,7 +493,7 @@ export default function Workspace() {
   const cityLabel = w?.settings?.city || "Global Hub";
 
   function changeKey(key) {
-    Object.keys(sessionStorage).filter(k => k.startsWith("draft:")).forEach(k => sessionStorage.removeItem(k));
+    Object.keys(sessionStorage).filter(k => k.startsWith("draft")).forEach(k => sessionStorage.removeItem(k));
     if (key) sessionStorage.setItem("operator", key);
     else sessionStorage.removeItem("operator");
     location.assign("/");
