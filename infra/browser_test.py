@@ -1,6 +1,15 @@
 """Exercise the actual Next.js build against a disposable SQLite ledger."""
+import os
+import sys
 from playwright.sync_api import sync_playwright, expect
 
+def annotate(kind, exc, tb):
+    if os.getenv("GITHUB_ACTIONS"):
+        print("::error::"+str(exc)[:1000].replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+    sys.__excepthook__(kind, exc, tb)
+
+
+sys.excepthook = annotate
 with sync_playwright() as p:
     browser = p.chromium.launch()
     for width in [1440, 390]:

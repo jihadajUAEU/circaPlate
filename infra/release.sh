@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Update existing Azure Container Apps. No registry passwords or .env required.
-set -euo pipefail
+set -Eeuo pipefail
 cd "$(dirname "$0")/.."
 rg=${RG_NAME:-rg-circaplate-prod}
 api=ca-circaplate-api
@@ -39,11 +39,18 @@ check_api(){
   done
   return 1
 }
+check_web(){
+  for _ in {1..30}; do
+    if curl -fsS --max-time 10 "$web_url/" | grep -F 'CircaPlate · Food rescue' >/dev/null; then return 0; fi
+    sleep 5
+  done
+  return 1
+}
 trap rollback ERR
 update "$api" "$server/circaplate-api:$tag"
 check_api "$api_url"
 update "$web" "$server/circaplate-web:$tag"
 check_api "$web_url"
-curl -fsS "$web_url/" | grep -q 'CircaPlate · Food rescue'
+check_web
 trap - ERR
 echo "Verified $tag on $web_url"

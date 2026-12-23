@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+cd "$(dirname "$0")/.."
+set -eu
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+export PATH="$dir:$PATH" LOG="$dir/az-log"
+cat >"$dir/az" <<'AZ'
+#!/bin/bash
+echo "$@" >>"$LOG"
+case "$*" in
+  "account show"*) echo "mock";;
+  "containerapp show"*image*) echo "mock.azurecr.io/old:tag";;
+  "containerapp show"*) echo 'example.invalid';;
+  "acr build"*) test -f "${!#}/Dockerfile" || exit 1;;
+  "containerapp update"*) if [[ "$*" == *circaplate-web:* && "$FAIL" == yes ]];then exit 1;fi;;
+  *) exit 2;;
+esac
+AZ
+cat >"$dir/curl" <<'CURL'
+#!/bin/bash
+case "$*" in
+  *api/health*) echo '{"version":2}';;
+  *) echo 'CircaPlate · Food rescue';;
+esac
+CURL
+chmod +x "$dir"/{curl,az}
+FAIL=no bash infra/release.sh
+if FAIL=yes bash infra/release.sh;then exit 1;fi
+test "$(grep -c 'update.*old:tag' "$LOG")" = 2
+echo "Rollback verified"

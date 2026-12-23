@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export DATABASE_URL=sqlite:// REDIS_URL='' AZURE_OPENAI_API_KEY='' WHATSAPP_PROVIDER=simulator
 export INTERNAL_API_URL=http://127.0.0.1:8000 NEXT_TELEMETRY_DISABLED=1
+bash infra/test-release.sh
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install ./apps/api playwright
@@ -13,6 +14,7 @@ python -m playwright install --with-deps chromium
 temp=$(mktemp -d)
 root=$PWD
 cd "$temp"
+export DATABASE_URL="${BROWSER_TEST_DB:-sqlite://}"
 python -m uvicorn app.main:app --port 8000 &
 api=$!
 cd "$root/apps/web"

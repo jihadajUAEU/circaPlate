@@ -29,10 +29,13 @@ class Ledger:
         if self.pool:
             async with self.pool.acquire() as db, db.transaction():
                 await db.execute("INSERT INTO operations_v2 VALUES($1,$2) ON CONFLICT DO NOTHING", key, initial)
-                w = json.loads(await db.fetchval("SELECT data FROM operations_v2 WHERE id=$1 FOR UPDATE", key))
+                raw = await db.fetchval("SELECT data FROM operations_v2 WHERE id=$1 FOR UPDATE", key)
+                w = json.loads(raw)
                 expire(w, now)
                 yield w
-                await db.execute("UPDATE operations_v2 SET data=$1 WHERE id=$2", json.dumps(w), key)
+                data = json.dumps(w)
+                if data != raw:
+                    await db.execute("UPDATE operations_v2 SET data=$1 WHERE id=$2", data, key)
         else:
             if get_settings().is_postgres:
                 raise RuntimeError("Database unavailable")
@@ -44,7 +47,9 @@ class Ledger:
                     w = json.loads(row[0] if row else initial)
                     expire(w, now)
                     yield w
-                    db.execute("INSERT OR REPLACE INTO operations_v2 VALUES(?,?)", (key, json.dumps(w)))
+                    data = json.dumps(w)
+                    if not row or row[0] != data:
+                        db.execute("INSERT OR REPLACE INTO operations_v2 VALUES(?,?)", (key, data))
             finally:
                 db.close()
 
