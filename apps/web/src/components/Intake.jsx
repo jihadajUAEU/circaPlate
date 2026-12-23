@@ -409,7 +409,7 @@ export default function Intake({ctx, correction}) {
                       ? <span className="pill ok">{item.weight_kg} kg ({t("stated","مقاس")})</span>
                       : item.estimated_weight_kg != null && <span className="pill warn">~{item.estimated_weight_kg} kg ({t("AI estimate","تقدير")})</span>}
                     {item.estimated_portions != null && <span className="pill subtle">~{item.estimated_portions} {t("portions","وجبة")}</span>}
-                    <span className="pill subtle">{item.packaging}{item.container_description ? ` · ${item.container_description}` : ""}</span>
+                    <span className="pill subtle">{item.packaging}{item.container_description && item.container_description.toLowerCase() !== "unknown" ? ` · ${item.container_description}` : ""}</span>
                     {item.halal_likely && <span className="pill ok">Halal</span>}
                     {item.vegetarian_likely && <span className="pill ok">Vegetarian</span>}
                   </div>

@@ -466,7 +466,9 @@ export default function Workspace() {
       sessionStorage.setItem("demoPartner", nextPartner);
     }
     load();
-    if (section && section !== "rescues" && section !== "settings") {
+    if (section === "intake") {
+      if (!["demo","admin","chef"].includes(nextRole)) router.push("/");
+    } else if (section && section !== "rescues" && section !== "settings") {
       const allowed = NAV_ITEMS.find(n => n.url === section)?.roles.includes(nextRole);
       if (!allowed) router.push("/");
     }
