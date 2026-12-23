@@ -240,9 +240,10 @@ async def advise_haccp_case(batch: dict, question: str = "") -> tuple[dict, int]
         safe_guidance.append(g.model_dump())
 
     elapsed_ms = int((time.perf_counter() - t0) * 1000)
+    payload = parsed.model_dump()
+    payload["lot_guidance"] = safe_guidance
     return dict(
-        **parsed.model_copy(update={"lot_guidance": []}).model_dump(),
-        lot_guidance=safe_guidance,
+        **payload,
         retrieval_mode=retrieval_mode,
         model=settings.azure_openai_deployment_fast,
         elapsed_ms=elapsed_ms,
