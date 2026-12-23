@@ -41,6 +41,27 @@ class Offer(Input):
     minutes: int = Field(gt=0, le=1440)
     budget: int = Field(ge=0, le=10000000)
     lots: list[Lot] = Field(min_length=1, max_length=30)
+    photo_url: str = Field(default="", max_length=1200)
+    analysis_summary: str = Field(default="", max_length=1000)
+
+
+class Kitchen(Input):
+    name: str = Field(min_length=1, max_length=120)
+    address: str = Field(default="", max_length=200)
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+    budget: int = Field(default=6500, ge=0, le=10000000)
+    minutes: int = Field(default=45, gt=0, le=1440)
+    halal_default: bool = False
+    resale_default: bool = False
+
+
+class WorkspaceSettings(Input):
+    city: str = Field(min_length=1, max_length=80)
+    currency: str = Field(min_length=3, max_length=6)
+    timezone: str = Field(min_length=2, max_length=64)
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
 
 
 class Partner(Input):
@@ -59,6 +80,49 @@ class Partner(Input):
     phone: str = Field("", pattern=r"^(?:\+[1-9][0-9]{6,14})?$")
 
 
+def default_kitchens(demo):
+    if not demo:
+        return {}
+    return {
+        "kitchen-creekside": dict(
+            id="kitchen-creekside",
+            name="Creekside banquet kitchen",
+            address="Main Banquet Hall, Wing A",
+            lat=25.2425,
+            lng=55.3412,
+            budget=6500,
+            minutes=40,
+            halal_default=True,
+            resale_default=False,
+        ),
+        "kitchen-marina": dict(
+            id="kitchen-marina",
+            name="Marina Grand Kitchen",
+            address="Conference Tower Level 2",
+            lat=25.0805,
+            lng=55.1403,
+            budget=8000,
+            minutes=60,
+            halal_default=True,
+            resale_default=True,
+        ),
+    }
+
+
+def default_settings(demo):
+    if demo:
+        return dict(city="Dubai", currency="AED", timezone="Asia/Dubai", lat=25.2425, lng=55.3412)
+    return dict(city="Operations Hub", currency="USD", timezone="UTC", lat=25.2425, lng=55.3412)
+
+
+def ensure_defaults(w):
+    if "kitchens" not in w or not isinstance(w["kitchens"], dict):
+        w["kitchens"] = default_kitchens(w.get("demo", False))
+    if "settings" not in w or not isinstance(w["settings"], dict):
+        w["settings"] = default_settings(w.get("demo", False))
+    return w
+
+
 def fresh(demo, now):
     partners = {}
     if demo:
@@ -68,7 +132,8 @@ def fresh(demo, now):
                                   lat=n.lat, lng=n.lng, excludes=n.excluded_allergens,
                                   vegetarian=n.vegetarian_only, halal=n.halal_required,
                                   phone="", until=now+3600)
-    return dict(demo=demo, partners=partners, batches={}, requests={}, messages=[], version=0)
+    return dict(demo=demo, partners=partners, kitchens=default_kitchens(demo),
+                settings=default_settings(demo), batches={}, requests={}, messages=[], version=0)
 
 
 def check(condition, message):
@@ -173,7 +238,8 @@ def allocate(w, b, now):
     b["alternatives"] = [dict(name=n["name"], price=n["price"], eta=n["eta"],
                               grams=n["free"]) for n in nodes
                          if n["id"] not in selected and n["name"] not in omitted]
-    log(b, now, "plan_updated", f'{b["remaining"]/1000:g} kg · AED {metrics(b)["cost"]/100:g}')
+    currency = w.get("settings", {}).get("currency", "AED")
+    log(b, now, "plan_updated", f'{b["remaining"]/1000:g} kg · {currency} {metrics(b)["cost"]/100:g}')
 
 
 CLOSED = {"recalled", "rejected", "cancelled", "completed"}

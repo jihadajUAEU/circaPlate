@@ -9,11 +9,12 @@ from io import BytesIO
 from fastapi import FastAPI, Request, HTTPException, Response, UploadFile, Form
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
-from app.agents.workflow import (Offer, Partner, fresh, check, uid, command, new_batch, metrics,
-                                 releaseable, CLOSED, log)
+from app.agents.workflow import (Offer, Partner, Kitchen, WorkspaceSettings, fresh, ensure_defaults,
+                                 check, uid, command, new_batch, metrics, releaseable, CLOSED, log)
 from app.ledger import ledger
 from app.config import get_settings
-from app.adapters.ai_client import transcribe_voice_note, analyze_surplus_multimodal
+from app.adapters.ai_client import transcribe_voice_note, analyze_surplus_multimodal, strip_exif_and_encode
+from app.adapters.blob_storage import upload_rescue_photo
 
 
 @asynccontextmanager
@@ -28,23 +29,42 @@ app = FastAPI(lifespan=lifespan, title="CircaPlate operations", version="2.0")
 ACCESS = {
     "chef": {"submit", "correct"},
     "supervisor": {"review", "reject", "return", "resume", "recall", "resolve", "pause", "close_balance"},
-    "operations": {"partner", "replan", "cancel", "pause", "delay", "driver_cancel", "book", "notify"},
+    "operations": {"partner", "kitchen", "replan", "cancel", "pause", "delay", "driver_cancel", "book", "notify"},
     "courier": {"pickup", "driver_cancel", "delay", "pause"},
     "recipient": {"accept", "decline", "full", "receive", "pause"},
     "analyst": set(),
 }
+VALID_ROLES = {"admin", *ACCESS}
+DEMO_NAMES = {
+    "demo": "demo",
+    "admin": "Operations Admin (Demo)",
+    "chef": "Banquet Chef (Demo)",
+    "supervisor": "Food Safety Supervisor (Demo)",
+    "operations": "Dispatch Coordinator (Demo)",
+    "recipient": "Recipient Partner (Demo)",
+    "courier": "Fleet Courier (Demo)",
+    "analyst": "ESG Analyst (Demo)",
+}
 
 
-def identity(req):
-    key = req.headers.get("authorization", "").removeprefix("Bearer ")
+async def identity(req):
+    key = req.headers.get("authorization", "").removeprefix("Bearer ").strip()
     if key:
         profile = json.loads(os.getenv("OPERATIONS_KEYS", "{}")).get(key)
+        if not profile:
+            profile = await ledger.lookup_key(key)
         if not profile:
             raise HTTPException(403, "Invalid workspace key")
         return "org:"+profile["org"], profile["role"], profile.get("partner"), profile["name"]
     demo = req.headers.get("x-demo", "")
     if not re.fullmatch(r"[a-f0-9-]{32,40}", demo):
         raise HTTPException(401, "Choose a workspace")
+    demo_role = req.headers.get("x-demo-role", "").strip().lower()
+    if demo_role and demo_role in VALID_ROLES:
+        partner = req.headers.get("x-demo-partner", "").strip() or None
+        if demo_role in ("recipient", "courier") and not partner:
+            partner = "shelter-a"
+        return "demo:"+demo, demo_role, partner if demo_role in ("recipient", "courier") else None, DEMO_NAMES[demo_role]
     return "demo:"+demo, "demo", None, "demo"
 
 
@@ -72,7 +92,8 @@ async def health():
                 extraction=s.has_azure_openai, messaging=s.whatsapp_provider)
 
 
-def snapshot(w, role, partner, now):
+def snapshot(w, role, partner, actor, now, members=None):
+    ensure_defaults(w)
     limited = role in ("courier", "recipient")
     cases = []
     for b in reversed(list(w["batches"].values())):
@@ -81,14 +102,14 @@ def snapshot(w, role, partner, now):
             continue
         for l in legs:
             if role not in ("demo", "operations", "admin"):
-                l.pop("pickup")
-                l.pop("dropoff")
+                l.pop("pickup", None)
+                l.pop("dropoff", None)
         row = dict(b, legs=legs, metrics=metrics(b), eligible=[releaseable(t) for t in b["lots"]])
         if limited:
-            indexes = sorted({int(i) for l in legs for i,g in l["split"].items() if g})
-            own = [dict(b["lots"][i], grams=sum(l["split"].get(str(i),0) for l in legs)) for i in indexes]
+            indexes = sorted({int(i) for l in legs for i, g in l["split"].items() if g})
+            own = [dict(b["lots"][i], grams=sum(l["split"].get(str(i), 0) for l in legs)) for i in indexes]
             for l in legs:
-                l["split"] = {str(j): l["split"].get(str(i), 0) for j,i in enumerate(indexes)}
+                l["split"] = {str(j): l["split"].get(str(i), 0) for j, i in enumerate(indexes)}
             row.update(events=[], reasons=[], alternatives=[], lots=own, eligible=[releaseable(t) for t in own],
                        budget=0, remaining=0, excluded=[])
             row["metrics"] = metrics(row)
@@ -99,20 +120,36 @@ def snapshot(w, role, partner, now):
     for n in nodes:
         if role not in ("admin", "operations"):
             n.pop("phone", None)
-    return dict(demo=w["demo"], role=role, batches=cases, partners=nodes,
-                messages=[m for m in w["messages"] if not limited or m["partner"] == partner],
-                version=w["version"], now=now, permissions=sorted(ACCESS.get(role, set())))
+    all_perms = sorted({a for perms in ACCESS.values() for a in perms} | {"settings", "member", "kitchen"})
+    perms = all_perms if role in ("demo", "admin") else sorted(ACCESS.get(role, set()))
+    payload = dict(
+        demo=w["demo"], role=role, actor=actor, partner=partner,
+        batches=cases, partners=nodes,
+        kitchens=list(w["kitchens"].values()) if not limited else [],
+        settings=w["settings"],
+        messages=[m for m in w["messages"] if not limited or m["partner"] == partner],
+        version=w["version"], now=now, permissions=perms,
+    )
+    if w["demo"]:
+        payload["demo_partners"] = [dict(id=p["id"], name=p["name"], tier=p["tier"]) for p in w["partners"].values()]
+    if members is not None:
+        payload["members"] = members
+    return payload
 
 
 @app.get("/api/workspace")
 async def workspace(request: Request, response: Response):
-    key, role, partner, _ = identity(request)
+    key, role, partner, actor = await identity(request)
     now = int(time.time())
     if role not in {"admin", "demo", *ACCESS}:
         raise HTTPException(403)
     response.headers["Cache-Control"] = "private, no-store"
+    members = None
+    if role in ("admin", "demo"):
+        org_id = key.split(":", 1)[1]
+        members = await ledger.list_members(org_id)
     async with ledger.lock(key, now) as w:
-        return snapshot(w, role, partner, now)
+        return snapshot(w, role, partner, actor, now, members=members)
 
 
 def edit_partner(w, data, now):
@@ -130,25 +167,57 @@ def edit_partner(w, data, now):
     w["partners"][pid] = dict(node, id=pid, until=now+3600)
 
 
+def edit_kitchen(w, data):
+    ensure_defaults(w)
+    if data.get("delete") and data.get("id"):
+        w["kitchens"].pop(data["id"], None)
+        return
+    k = Kitchen.model_validate(data.get("kitchen", {})).model_dump()
+    kid = data.get("id") or ("kitchen-" + uid()[:8])
+    check(kid in w["kitchens"] or len(w["kitchens"]) < 20, "Maximum 20 saved kitchens")
+    w["kitchens"][kid] = dict(k, id=kid)
+
+
 @app.post("/api/actions")
 async def actions(request: Request, data: dict):
-    key, role, partner, actor = identity(request)
+    key, role, partner, actor = await identity(request)
     action, rid = data.get("action"), data.get("request")
     check(isinstance(action, str) and isinstance(rid, str) and 8 <= len(rid) <= 100, "Missing request ID")
-    permit(role, action)
+    if action == "member":
+        check(role in ("admin", "demo"), "Admin access required")
+        org_id = key.split(":", 1)[1]
+        if data.get("revoke"):
+            await ledger.revoke_member(org_id, str(data["revoke"]))
+            return dict(ok=True)
+        m_role = str(data.get("role", "")).strip().lower()
+        m_name = str(data.get("name", "")).strip()[:80]
+        m_partner = str(data.get("partner", "") or "").strip() or None
+        check(m_role in VALID_ROLES and m_name, "Provide member name and valid role")
+        check(m_role not in ("recipient", "courier") or m_partner, "Select a partner for recipient or courier roles")
+        member, api_key = await ledger.create_member(org_id, m_name, m_role, m_partner)
+        return dict(member=member, api_key=api_key)
+    if action == "settings":
+        check(role in ("admin", "demo"), "Admin access required")
+    elif action != "reset":
+        permit(role, action)
     now = int(time.time())
     async with ledger.lock(key, now) as w:
+        ensure_defaults(w)
         if rid in w["requests"]:
             return w["requests"][rid]
         if data.get("version") != w["version"]:
             raise HTTPException(409, "Updates available. Refresh before confirming.")
         bid = data.get("batch")
         if action == "reset":
-            check(w["demo"], "Reset is demo only")
+            check(w["demo"] and role in ("demo", "admin"), "Reset is demo only")
             w.update(fresh(True, now))
             w["version"] = data["version"]
         elif action == "partner":
             edit_partner(w, data, now)
+        elif action == "kitchen":
+            edit_kitchen(w, data)
+        elif action == "settings":
+            w["settings"] = WorkspaceSettings.model_validate(data.get("settings", {})).model_dump()
         elif action == "submit":
             offer = Offer.model_validate(data.get("offer", {}))
             for old in w["batches"].values():
@@ -188,8 +257,8 @@ async def actions(request: Request, data: dict):
 
 @app.post("/api/extract")
 async def extract(request: Request, note: str = Form(""), photo: UploadFile | None = None,
-                  audio: UploadFile | None = None):
-    _, role, _, _ = identity(request)
+                  audio: UploadFile | None = None, site: str = Form("")):
+    _, role, _, _ = await identity(request)
     permit(role, "submit")
     check(note.strip() or photo or audio, "Provide a note, photo or audio")
     image = await photo.read(8000001) if photo else None
@@ -198,16 +267,38 @@ async def extract(request: Request, note: str = Form(""), photo: UploadFile | No
           "File or note too large")
     check(not audio or sound, "Empty recording. Record again.")
     check(not photo or image, "Empty photo. Retry.")
+    t0 = time.perf_counter()
+    transcript = ""
     if sound:
-        words, _, _, _ = await transcribe_voice_note(sound, audio.filename or "voice.webm")
-        note = words+" "+note
-    return await analyze_surplus_multimodal(image, note)
+        transcript, _, _, _ = await transcribe_voice_note(sound, audio.filename or "voice.webm")
+        note = (transcript + " " + note).strip()
+    clean_bytes = None
+    clean_b64 = None
+    if image:
+        clean_bytes, clean_b64 = strip_exif_and_encode(image)
+    draft = await analyze_surplus_multimodal(
+        image_bytes=clean_bytes,
+        transcript_or_text=note,
+        donor_site_name=site,
+        clean_b64=clean_b64,
+    )
+    photo_url = ""
+    if clean_bytes:
+        photo_url = await upload_rescue_photo(f"intake-{uid()[:10]}", clean_bytes) or ""
+    elapsed_ms = int((time.perf_counter() - t0) * 1000)
+    return dict(
+        **draft.model_dump(),
+        photo_url=photo_url,
+        exif_stripped=bool(clean_bytes),
+        transcript=transcript,
+        elapsed_ms=elapsed_ms,
+    )
 
 
 @app.post("/api/webhooks/whatsapp/inbound")
 async def reply(request: Request, data: dict):
     """Authenticated provider gateway normalizes messages. Never use a latest-case shortcut."""
-    key, role, _, actor = identity(request)
+    key, role, _, actor = await identity(request)
     if role != "gateway":
         raise HTTPException(403, "Provider gateway required")
     now = int(time.time())
@@ -239,7 +330,7 @@ async def reply(request: Request, data: dict):
 
 @app.get("/api/report/{bid}")
 async def report(bid: str, request: Request):
-    key, role, _, _ = identity(request)
+    key, role, _, _ = await identity(request)
     if role not in ("demo", "admin", "analyst", "operations", "supervisor"):
         raise HTTPException(403)
     async with ledger.lock(key, int(time.time())) as w:
@@ -269,7 +360,7 @@ async def report(bid: str, request: Request):
 
 @app.get("/api/qr/{bid}/{lid}/{phase}")
 async def qr(bid: str, lid: str, phase: str, request: Request):
-    key, role, _, _ = identity(request)
+    key, role, _, _ = await identity(request)
     if role not in ("demo", "operations", "admin"):
         raise HTTPException(403)
     async with ledger.lock(key, int(time.time())) as w:
@@ -285,7 +376,7 @@ async def qr(bid: str, lid: str, phase: str, request: Request):
 
 @app.post("/api/scan/{token}")
 async def scan(token: str, request: Request, data: dict):
-    key, role, partner, actor = identity(request)
+    key, role, partner, actor = await identity(request)
     now = int(time.time())
     async with ledger.lock(key, now) as w:
         for b in w["batches"].values():

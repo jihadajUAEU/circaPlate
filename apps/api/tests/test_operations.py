@@ -208,6 +208,46 @@ class TestOperations(unittest.TestCase):
         self.send("pickup",422,batch=self.bid,leg=l["id"])
         self.assertEqual(b["metrics"]["cost"],2000)
 
+    def test_demo_role_switching_kitchens_settings_and_team_keys(self):
+        # Default demo workspace includes saved kitchens and settings
+        s = self.state()
+        self.assertTrue(len(s["kitchens"]) >= 1)
+        self.assertIn("currency", s["settings"])
+        # Switch to chef role in demo mode: can submit, cannot review
+        self.c.headers["X-Demo-Role"] = "chef"
+        self.assertEqual(self.state()["role"], "chef")
+        self.submit()
+        self.send("review", 403, batch=self.bid, decisions=["release"], note="nope")
+        # Switch to supervisor role: can review, cannot submit
+        self.c.headers["X-Demo-Role"] = "supervisor"
+        self.assertEqual(self.state()["role"], "supervisor")
+        self.send("submit", 403, offer=OFFER)
+        b = self.release()
+        self.assertEqual(b["status"], "awaiting_recipient")
+        # Switch to admin: create kitchen, update global settings, issue live member key
+        self.c.headers["X-Demo-Role"] = "admin"
+        self.send("kitchen", kitchen=dict(name="Skyline Kitchen", address="Floor 3", lat=40.7, lng=-74.0,
+                                          budget=5000, minutes=45, halal_default=True, resale_default=False))
+        self.assertTrue(any(k["name"] == "Skyline Kitchen" for k in self.state()["kitchens"]))
+        self.send("settings", settings=dict(city="London", currency="GBP", timezone="Europe/London", lat=51.5, lng=-0.12))
+        self.assertEqual(self.state()["settings"]["currency"], "GBP")
+        created = self.send("member", name="Nadia", role="supervisor")
+        self.assertIn("api_key", created)
+        # Verify created key authenticates directly without OPERATIONS_KEYS env var
+        self.c.headers.pop("X-Demo-Role", None)
+        self.c.headers["Authorization"] = "Bearer " + created["api_key"]
+        ws = self.state()
+        self.assertEqual(ws["role"], "supervisor")
+        self.assertEqual(ws["actor"], "Nadia")
+
+    def test_vision_clean_lot_separates_dietary_and_allergens(self):
+        from app.adapters.ai_client import DraftLot, _clean_lot
+        cleaned = _clean_lot(DraftLot(name="Vegetable biryani", allergens=["Halal", "Vegetarian", "Milk", "milk"]))
+        self.assertEqual(cleaned.allergens, ["milk"])
+        self.assertTrue(cleaned.halal_likely)
+        self.assertTrue(cleaned.vegetarian_likely)
+        self.assertTrue(any("temp" in f.lower() for f in cleaned.safety_flags))
+
 
 class TestPlanner(unittest.TestCase):
     def test_expiry(self):

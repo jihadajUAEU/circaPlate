@@ -2,19 +2,42 @@
 import {useEffect, useState, useRef} from "react";
 import {usePathname, useRouter} from "next/navigation";
 import Link from "next/link";
-import {LayoutDashboard, Truck, Inbox, ClipboardList, Users, Settings, ChartNoAxesCombined, FileText, ClipboardCheck, Plus, ArrowRight, RefreshCw, Moon, Sun, Menu, X, Leaf, Globe, Check, ChevronRight, MapPin, Clock, ArrowUpRight} from "lucide-react";
+import {
+  LayoutDashboard, Truck, Inbox, ClipboardList, Users, Settings,
+  ChartNoAxesCombined, FileText, ClipboardCheck, Plus, ArrowRight,
+  RefreshCw, Moon, Sun, Menu, X, Leaf, Globe, Check, ChevronRight,
+  MapPin, ArrowUpRight, ShieldCheck, Eye, EyeOff, KeyRound, Copy, Trash2, ChefHat
+} from "lucide-react";
 import Intake from "./Intake";
 import {Network} from "./Network";
 import Case from "./Case";
+import {ConfirmDialog} from "./Modal";
 
-const nav=[
-  ["","Overview","نظرة عامة",LayoutDashboard],["rescues","Rescues","الطلبات",ClipboardList],
-  ["approvals","Approvals","الموافقات",ClipboardCheck],["dispatch","Dispatch","النقل",Truck],
-  ["network","Recipients","المستلمون",Users],["messages","Inbox","الرسائل",Inbox],
-  ["esg","Impact","الأثر",ChartNoAxesCombined],["reports","Reports","التقارير",FileText],
-  ["settings","Settings","الإعدادات",Settings]
+const NAV_ITEMS = [
+  {url: "", en: "Overview", ar: "نظرة عامة", icon: LayoutDashboard, roles: ["demo","admin","chef","supervisor","operations","recipient","courier","analyst"]},
+  {url: "intake", en: "New rescue", ar: "طلب جديد", icon: Plus, roles: ["chef"]},
+  {url: "rescues", en: "Rescues", ar: "الطلبات", icon: ClipboardList, roles: ["demo","admin","chef","supervisor","operations","recipient","courier","analyst"]},
+  {url: "approvals", en: "Approvals", ar: "الموافقات", icon: ClipboardCheck, roles: ["demo","admin","supervisor"]},
+  {url: "dispatch", en: "Dispatch", ar: "النقل", icon: Truck, roles: ["demo","admin","operations","courier"]},
+  {url: "network", en: "Recipients", ar: "المستلمون", icon: Users, roles: ["demo","admin","operations"]},
+  {url: "messages", en: "Inbox", ar: "الرسائل", icon: Inbox, roles: ["demo","admin","operations","recipient"]},
+  {url: "esg", en: "Impact", ar: "الأثر", icon: ChartNoAxesCombined, roles: ["demo","admin","analyst","supervisor"]},
+  {url: "reports", en: "Reports", ar: "التقارير", icon: FileText, roles: ["demo","admin","analyst","supervisor","operations"]},
+  {url: "settings", en: "Settings", ar: "الإعدادات", icon: Settings, roles: ["demo","admin","chef","supervisor","operations","recipient","courier","analyst"]},
 ];
-const labels={
+
+export const ROLE_META = {
+  demo: {en: "All Roles (Demo)", ar: "كل الصلاحيات (تجريبي)", desc: "Full end-to-end simulation view across all teams."},
+  admin: {en: "Admin", ar: "مدير النظام", desc: "Full operations, saved kitchens, global settings, and team role keys."},
+  chef: {en: "Kitchen / Chef", ar: "المطبخ / الطاهي", desc: "Capture food photos, log surplus lots quickly, and fix returned items."},
+  supervisor: {en: "Food Safety Supervisor", ar: "مشرف سلامة الغذاء", desc: "Inspect food photos & safety logs, approve release, or place holds/recalls."},
+  operations: {en: "Operations / Dispatch", ar: "العمليات والنقل", desc: "Manage recipients, replan transport budgets, record carrier bookings, and show QR handoffs."},
+  recipient: {en: "Recipient Partner", ar: "جهة الاستلام", desc: "Accept or adjust incoming food offers and confirm received weights."},
+  courier: {en: "Courier / Driver", ar: "السائق / الناقل", desc: "View assigned runs, confirm pickups, and report delays or cancellations."},
+  analyst: {en: "ESG Analyst", ar: "محلل الأثر", desc: "Read-only diversion metrics, donation breakdowns, and audited receipt reports."},
+};
+
+const labels = {
   decisions_recorded:["Review completed","اكتملت المراجعة"],driver_cancel:["Driver cancelled","ألغى السائق"],
   replan:["Replanned","إعادة التخطيط"],pause:["Paused","معلّق"],resume:["Resumed","استئناف"],
   correct:["Corrected","تم التصحيح"],return:["Returned to kitchen","إعادة للمطبخ"],resolve:["Reconciled","تمت التسوية"],
@@ -25,7 +48,7 @@ const labels={
   late:["Outside window","خارج المهلة"],incompatible:["No compatible lot","لا يوجد صنف متوافق"],
   pending:["Pending","قيد الانتظار"],release:["Released","مسموح"],reject:["Excluded","مستبعد"],recycle:["Processing only","معالجة فقط"],
   sealed:["Sealed","محكم"],open:["Open","مفتوح"],covered:["Covered","مغطى"],unknown:["Unknown","غير معروف"],
-  submitted:["Submitted","تم الإرسال"],plan_updated:["Unallocated weight and route cost","الكمية المتبقية والتكلفة"],
+  submitted:["Submitted","تم الإرسال"],plan_updated:["Route plan updated","تحديث المسار"],
   reservation_released:["Reservation released","إلغاء الحجز"],accept:["Accepted","تم القبول"],receive:["Receipt","استلام"],
   pickup:["Pickup","جمع"],book:["Booking recorded","تسجيل الحجز"],decline:["Declined","تم الرفض"],
   review:["Needs review","للمراجعة"],correction:["Needs correction","للتصحيح"],paused:["On hold","معلّق"],
@@ -35,119 +58,514 @@ const labels={
   completed:["Completed","مكتمل"],rejected:["Rejected","مرفوض"],recalled:["Recalled","تم الاسترجاع"],
   cancelled:["Cancelled","ملغى"],accepted:["Accepted","مقبول"],offered:["Offered","عرض مرسل"],
   picked:["Collected","تم الاستلام"],received:["Received","تم التسليم"],available:["Available","متاح"],
-  full:["Full","ممتلئ"],closed:["Closed","مغلق"],unconfirmed:["Unconfirmed","غير مؤكد"],suspended:["Suspended","متوقف"]
+  full:["Full","ممتلئ"],closed:["Closed","مغلق"],unconfirmed:["Unconfirmed","غير مؤكد"],suspended:["Suspended","متوقف"],
+  kitchen:["Kitchen updated","تحديث المطبخ"],settings:["Settings updated","تحديث الإعدادات"],
 };
-export const terminal=["recalled","completed","rejected","cancelled"];
-export const kg=g=>Number((g/1000).toFixed(3));
-export const money=v=>(v/100).toLocaleString("en-AE",{maximumFractionDigits:2});
-export function status(s,t){return labels[s]?t(...labels[s]):s.replaceAll("_"," ")}
-export function time(ts){return new Date(ts*1000).toLocaleString("en-GB",{timeZone:"Asia/Dubai",hour:"2-digit",minute:"2-digit",day:"numeric",month:"short"})}
-export function Badge({s,t}){return <span className={"badge "+s}>{status(s,t)}</span>}
-export async function api(path,options={}){
-  const key=sessionStorage.getItem("operator");
-  const demo=localStorage.getItem("demo")||crypto.randomUUID();
-  localStorage.setItem("demo",demo);
-  const headers=key?{Authorization:"Bearer "+key}:{"X-Demo":demo};
-  const r=await fetch("/api/"+path,{cache:"no-store",signal:AbortSignal.timeout(45000),...options,headers:{...headers,...options.headers}});
-  if(!r.ok){const err=await r.json().catch(()=>null);throw new Error(typeof err?.detail==="string"?err.detail:"Request failed ("+r.status+")")}
-  return r.headers.get("Content-Type")?.includes("json")?r.json():r.blob()
+
+export const terminal = ["recalled","completed","rejected","cancelled"];
+export const kg = g => Number((g/1000).toFixed(3));
+export const money = (v, currency) => {
+  const num = (v/100).toLocaleString("en-US",{maximumFractionDigits:2});
+  return currency ? `${currency} ${num}` : num;
+};
+export function status(s, t) { return labels[s] ? t(...labels[s]) : String(s || "").replaceAll("_"," "); }
+export function time(ts, tz = "Asia/Dubai") {
+  try {
+    return new Date(ts*1000).toLocaleString("en-GB",{timeZone:tz,hour:"2-digit",minute:"2-digit",day:"numeric",month:"short"});
+  } catch {
+    return new Date(ts*1000).toLocaleString("en-GB",{hour:"2-digit",minute:"2-digit",day:"numeric",month:"short"});
+  }
 }
-export const post=(path,body)=>api(path,{method:"POST",body:JSON.stringify(body),headers:{"Content-Type":"application/json"}});
-function Ledger({rows,t,empty}){
-  return !rows.length?<p className="empty">{empty||t("No matching collections.","لا توجد طلبات مطابقة.")}</p>:
+export function Badge({s, t}) { return <span className={"badge "+s}>{status(s, t)}</span>; }
+
+export async function api(path, options = {}) {
+  const key = sessionStorage.getItem("operator");
+  const demo = localStorage.getItem("demo") || crypto.randomUUID();
+  localStorage.setItem("demo", demo);
+  const headers = key ? {Authorization: "Bearer " + key} : {"X-Demo": demo};
+  if (!key) {
+    const demoRole = sessionStorage.getItem("demoRole") || "";
+    const demoPartner = sessionStorage.getItem("demoPartner") || "";
+    if (demoRole && demoRole !== "demo") headers["X-Demo-Role"] = demoRole;
+    if (demoPartner) headers["X-Demo-Partner"] = demoPartner;
+  }
+  const r = await fetch("/api/" + path, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(45000),
+    ...options,
+    headers: {...headers, ...options.headers},
+  });
+  if (!r.ok) {
+    const err = await r.json().catch(() => null);
+    throw new Error(typeof err?.detail === "string" ? err.detail : "Request failed (" + r.status + ")");
+  }
+  return r.headers.get("Content-Type")?.includes("json") ? r.json() : r.blob();
+}
+export const post = (path, body) => api(path, {method:"POST", body:JSON.stringify(body), headers:{"Content-Type":"application/json"}});
+
+function Ledger({rows, t, tz, empty}) {
+  return !rows.length ? <p className="empty">{empty || t("No matching collections.","لا توجد طلبات مطابقة.")}</p> :
     <div className="scroll"><table><thead><tr>{[t("Kitchen / rescue","المطبخ والطلب"),t("Deadline","الموعد"),t("Offered","المعروض"),t("Received","المستلم"),t("Status","الحالة"),""].map(x=><th key={x}>{x}</th>)}</tr></thead>
     <tbody>{rows.map(b=><tr key={b.id}><td><Link href={"/rescues/"+b.id}>{b.site}<small>{b.id} · {b.lots.map(l=>l.name).join(", ")}</small></Link></td>
-    <td>{time(b.deadline)}</td><td>{kg(b.metrics.total)} kg</td><td>{kg(b.metrics.received)} kg</td><td><Badge s={b.status} t={t}/></td><td><Link aria-label={b.id} href={"/rescues/"+b.id}><ChevronRight size={17}/></Link></td></tr>)}</tbody></table></div>
+    <td>{time(b.deadline, tz)}</td><td>{kg(b.metrics.total)} kg</td><td>{kg(b.metrics.received)} kg</td><td><Badge s={b.status} t={t}/></td><td><Link aria-label={b.id} href={"/rescues/"+b.id}><ChevronRight size={17}/></Link></td></tr>)}</tbody></table></div>;
 }
-function Dashboard({ctx}){
-  const {w,t,section,can}=ctx;
-  const [filter,setFilter]=useState(""),[search,setSearch]=useState("");
-  const rows=w.batches;
-  const sum=k=>rows.reduce((n,b)=>n+b.metrics[k],0);
-  const pending=rows.filter(b=>!terminal.includes(b.status)).sort((a,b)=>a.deadline-b.deadline);
-  const queue=pending.filter(b=>b.deadline-w.now<900||["review","paused","correction","partial","discrepancy","unplaced","booking_required"].includes(b.status));
-  const diversion=sum("total")?(100*sum("received")/sum("total")).toFixed(1)+"%":"—";
-  const stats=[[t("Surplus offered","الفائض المعروض"),kg(sum("total")),"kg"],[t("Donation receipts","التبرعات المستلمة"),kg(sum("donated")),"kg"],[t("Meal equivalents","ما يعادل وجبات"),Math.floor(sum("donated")/400),""],[t("Confirmed diversion","نسبة التحويل المؤكدة"),diversion,""]];
-  const list=section==="dispatch"?pending.filter(b=>b.legs.some(l=>!["cancelled","received"].includes(l.status))):section==="approvals"?pending.filter(b=>["review","paused","correction","discrepancy"].includes(b.status)):rows;
-  if(section==="reports")return <section><h2>{t("Reconciled collections","الطلبات المكتملة")}</h2><Ledger rows={rows.filter(b=>b.status==="completed")} t={t}/></section>;
-  if(section==="messages")return <section><h2>{t("Partner messages","رسائل الشركاء")}</h2>{!w.messages.length&&<p className="empty">{t("No messages yet.","لا توجد رسائل.")}</p>}{[...w.messages].reverse().map((m,i)=><article key={i}><div>{m.batch?<Link href={"/rescues/"+m.batch}>{m.body}</Link>:m.body}<small>{time(m.at)} · {status(m.status,t)}</small></div>{can("notify")&&["pending","failed"].includes(m.status)&&rows.some(b=>b.id===m.batch&&b.legs.some(l=>l.id===m.leg&&l.status==="offered"))&&<button onClick={()=>ctx.act("notify",{batch:m.batch,leg:m.leg})}>{t("Send offer","إرسال العرض")}</button>}</article>)}</section>;
-  if(section&&section!=="esg")return <section><div className="bar"><input type="search" placeholder={t("Find kitchen, food or ID","البحث بالمطبخ أو الطعام")} value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="Status" value={filter} onChange={e=>setFilter(e.target.value)}><option value="">{t("All statuses","كل الحالات")}</option>{[...new Set(list.map(b=>b.status))].map(s=><option value={s} key={s}>{status(s,t)}</option>)}</select></div><Ledger t={t} rows={list.filter(b=>(!filter||filter===b.status)&&[b.site,b.id,...b.lots.map(l=>l.name)].join(" ").toLowerCase().includes(search.toLowerCase()))}/></section>;
+
+function Dashboard({ctx}) {
+  const {w, t, section, can} = ctx;
+  const tz = w.settings?.timezone || "Asia/Dubai";
+  const cur = w.settings?.currency || "AED";
+  const [filter, setFilter] = useState(""), [search, setSearch] = useState("");
+  const rows = w.batches;
+  const sum = k => rows.reduce((n, b) => n + b.metrics[k], 0);
+  const pending = rows.filter(b => !terminal.includes(b.status)).sort((a, b) => a.deadline - b.deadline);
+
+  // Role-specific attention queue
+  const queue = pending.filter(b => {
+    if (w.role === "chef") return ["correction", "review", "booked", "in_transit"].includes(b.status);
+    if (w.role === "supervisor") return ["review", "paused", "discrepancy"].includes(b.status);
+    if (w.role === "operations") return ["booking_required", "partial", "unplaced", "awaiting_recipient"].includes(b.status);
+    if (w.role === "recipient") return b.legs.some(l => ["offered", "picked", "discrepancy"].includes(l.status));
+    if (w.role === "courier") return b.legs.some(l => ["booked", "picked"].includes(l.status));
+    return b.deadline - w.now < 900 || ["review","paused","correction","partial","discrepancy","unplaced","booking_required"].includes(b.status);
+  });
+
+  const diversion = sum("total") ? (100 * sum("received") / sum("total")).toFixed(1) + "%" : "—";
+  const stats = [
+    [t("Surplus offered","الفائض المعروض"), kg(sum("total")), "kg"],
+    [t("Donation receipts","التبرعات المستلمة"), kg(sum("donated")), "kg"],
+    [t("Meal equivalents","ما يعادل وجبات"), Math.floor(sum("donated") / 400), ""],
+    [t("Confirmed diversion","نسبة التحويل المؤكدة"), diversion, ""],
+  ];
+
+  const list = section === "dispatch"
+    ? pending.filter(b => b.legs.some(l => !["cancelled","received"].includes(l.status)))
+    : section === "approvals"
+      ? pending.filter(b => ["review","paused","correction","discrepancy"].includes(b.status))
+      : rows;
+
+  if (section === "reports") {
+    return <section><h2>{t("Reconciled collections","الطلبات المكتملة")}</h2><Ledger rows={rows.filter(b => b.status === "completed")} t={t} tz={tz}/></section>;
+  }
+  if (section === "messages") {
+    return <section><h2>{t("Partner messages","رسائل الشركاء")}</h2>
+      {!w.messages.length && <p className="empty">{t("No messages yet.","لا توجد رسائل.")}</p>}
+      {[...w.messages].reverse().map((m, i) => <article key={i}>
+        <div>{m.batch ? <Link href={"/rescues/" + m.batch}>{m.body}</Link> : m.body}<small>{time(m.at, tz)} · {status(m.status, t)}</small></div>
+        {can("notify") && ["pending","failed"].includes(m.status) && rows.some(b => b.id === m.batch && b.legs.some(l => l.id === m.leg && l.status === "offered")) &&
+          <button type="button" onClick={() => ctx.act("notify", {batch: m.batch, leg: m.leg})}>{t("Send offer","إرسال العرض")}</button>}
+      </article>)}
+    </section>;
+  }
+  if (section && section !== "esg") {
+    return <section>
+      <search>
+        <div className="bar filter-bar">
+          <input type="search" placeholder={t("Find kitchen, food or ID","البحث بالمطبخ أو الطعام")} value={search} onChange={e => setSearch(e.target.value)}/>
+          <select aria-label="Status" value={filter} onChange={e => setFilter(e.target.value)}>
+            <option value="">{t("All statuses","كل الحالات")}</option>
+            {[...new Set(list.map(b => b.status))].map(s => <option value={s} key={s}>{status(s, t)}</option>)}
+          </select>
+        </div>
+      </search>
+      <Ledger t={t} tz={tz} rows={list.filter(b => (!filter || filter === b.status) && [b.site, b.id, ...b.lots.map(l => l.name)].join(" ").toLowerCase().includes(search.toLowerCase()))}/>
+    </section>;
+  }
+
+  const roleMeta = ROLE_META[w.role] || ROLE_META.demo;
+  const queueHeading = w.role === "chef" ? t("My kitchen submissions","طلبات مطبخي")
+    : w.role === "supervisor" ? t("Safety approval queue","قائمة مراجعة السلامة")
+    : w.role === "operations" ? t("Dispatch queue","قائمة النقل")
+    : w.role === "recipient" ? t("Incoming offers & deliveries","العروض والتسليمات")
+    : w.role === "courier" ? t("Assigned pickups & runs","مهام التوصيل")
+    : t("Needs attention","بحاجة إلى متابعة");
+
+  const showCapacity = ["demo","admin","operations"].includes(w.role);
+
   return <>
-    <div className="stats">{stats.map(([title,num,unit])=><div key={title}><span>{title}</span><strong>{num} <em>{unit}</em></strong></div>)}</div>
-    {section==="esg"?<section><h2>{t("Receipt breakdown","تفاصيل الاستلام")}</h2>
-      {[[t("Donations","التبرعات"),sum("donated")],[t("Commercial sales","المبيعات"),sum("sold")],[t("Organic recovery","إعادة التدوير"),sum("recycled")],[t("Without receipt","بدون إيصال"),sum("total")-sum("received")]].map(([label,v])=><article key={label}>{label}<progress value={v} max={sum("total")||1}/><b>{kg(v)} kg</b></article>)}<p>{t("One meal equivalent represents 400 g received by a charity. Recalled receipts are excluded. Carbon estimates require a verified baseline.","تعادل الوجبة ٤٠٠ غرام من التبرعات المستلمة. نستبعد الطلبات المسترجعة.")}</p></section>:
-    <div className="split"><section><h2>{t("Needs attention","بحاجة إلى متابعة")} <em>{queue.length}</em></h2>
-      {!queue.length&&<div className="blank"><Check/><h3>{t("No decisions waiting","لا قرارات معلقة")}</h3><p>{t("Requests for review and unplaced food appear here.","ستظهر طلبات المراجعة والكميات المتبقية هنا.")}</p>{w.demo&&!rows.length&&<Link className="button" href="/intake?sample=1">{t("Try a sample banquet","جرّب مثالاً")} <ArrowRight size={16}/></Link>}</div>}
-      {queue.slice(0,4).map(b=><Link className="task" key={b.id} href={"/rescues/"+b.id}><div><b>{b.site}</b><small>{b.deadline<=w.now?t("Window closed · ","انتهت المهلة · "):b.deadline-w.now<900?t("Due soon · ","عاجل · "):""}{b.remaining?kg(b.remaining)+" kg · ":""}{time(b.deadline)} · {b.id}</small></div><Badge s={b.status} t={t}/><ChevronRight size={17}/></Link>)}</section>
-      <section><div className="bar"><h2>{t("Receiving capacity","سعة الاستقبال")}</h2><Link href="/network"><ArrowUpRight size={18}/></Link></div>
-      {w.partners.filter(n=>n.tier===1).map(n=><div className="capacity" key={n.id}><div className="bar"><span>{n.name}</span><b>{n.state==="available"?kg(n.free)+" kg":status(n.state,t)}</b></div><progress value={n.state==="available"?n.free:0} max={Math.max(1,...w.partners.filter(x=>x.tier===1).map(x=>x.free))}/></div>)}
-      {!w.partners.length&&<Link href="/network">{t("Set up recipients","أضف المستلمين")}</Link>}</section></div>}
-    <section><div className="bar"><h2>{t("Recent collections","أحدث الطلبات")}</h2><Link href="/rescues">{t("View all","عرض الكل")}</Link></div><Ledger t={t} rows={rows.slice(0,6)}/></section>
-  </>
+    <div className="role-banner">
+      <div>
+        <span className="pill accent"><ShieldCheck size={14}/> {t(roleMeta.en, roleMeta.ar)}{w.partner ? ` · ${w.partners.find(p => p.id === w.partner)?.name || w.partner}` : ""}</span>
+        <p>{roleMeta.desc}</p>
+      </div>
+      {can("submit") && <Link className="button" href="/intake"><Plus size={16}/>{t("Snap photo & log surplus","تصوير وتسجيل فائض")}</Link>}
+    </div>
+
+    {(["demo","admin","analyst","supervisor","operations"].includes(w.role) || section === "esg") && (
+      <div className="stats">{stats.map(([title, num, unit]) => <div key={title}><span>{title}</span><strong>{num} <em>{unit}</em></strong></div>)}</div>
+    )}
+
+    {section === "esg" ? (
+      <section><h2>{t("Receipt breakdown","تفاصيل الاستلام")}</h2>
+        {[[t("Donations","التبرعات"), sum("donated")],[t("Commercial sales","المبيعات"), sum("sold")],[t("Organic recovery","إعادة التدوير"), sum("recycled")],[t("Without receipt","بدون إيصال"), sum("total") - sum("received")]].map(([label, v]) =>
+          <article key={label}>{label}<progress value={v} max={sum("total") || 1}/><b>{kg(v)} kg</b></article>)}
+        <p>{t("One meal equivalent represents 400 g received by a charity. Recalled receipts are excluded. Carbon estimates require a verified baseline.","تعادل الوجبة ٤٠٠ غرام من التبرعات المستلمة. نستبعد الطلبات المسترجعة.")}</p>
+      </section>
+    ) : (
+      <div className={showCapacity ? "split" : ""}>
+        <section>
+          <h2>{queueHeading} <em>{queue.length}</em></h2>
+          {!queue.length && <div className="blank"><Check/><h3>{t("All clear for this role","لا توجد مهام معلقة")}</h3>
+            <p>{w.role === "recipient" || w.role === "courier"
+              ? t("Assigned routes will appear here once a batch is approved and matched to your partner.","ستظهر الطلبات المخصصة هنا بعد الموافقة والتخصيص.")
+              : t("Requests requiring your decision appear here.","ستظهر الطلبات التي تحتاج لقرارك هنا.")}</p>
+            {w.demo && can("submit") && !rows.length && <Link className="button" href="/intake?sample=1">{t("Try a sample banquet","جرّب مثالاً")} <ArrowRight size={16}/></Link>}
+          </div>}
+          {queue.slice(0, 6).map(b => <Link className="task" key={b.id} href={"/rescues/" + b.id}>
+            <div><b>{b.site}</b><small>{b.deadline <= w.now ? t("Window closed · ","انتهت المهلة · ") : b.deadline - w.now < 900 ? t("Due soon · ","عاجل · ") : ""}{b.remaining ? kg(b.remaining) + " kg · " : ""}{time(b.deadline, tz)} · {b.id}</small></div>
+            <Badge s={b.status} t={t}/><ChevronRight size={17}/>
+          </Link>)}
+        </section>
+
+        {showCapacity && (
+          <section>
+            <div className="bar"><h2>{t("Receiving capacity","سعة الاستقبال")}</h2><Link href="/network"><ArrowUpRight size={18}/></Link></div>
+            {w.partners.filter(n => n.tier === 1).map(n => <div className="capacity" key={n.id}>
+              <div className="bar"><span>{n.name}</span><b>{n.state === "available" ? kg(n.free) + " kg · " + money(n.price, cur) : status(n.state, t)}</b></div>
+              <progress value={n.state === "available" ? n.free : 0} max={Math.max(1, ...w.partners.filter(x => x.tier === 1).map(x => x.free))}/>
+            </div>)}
+            {!w.partners.length && <Link href="/network">{t("Set up recipients","أضف المستلمين")}</Link>}
+          </section>
+        )}
+      </div>
+    )}
+    <section><div className="bar"><h2>{t("Recent collections","أحدث الطلبات")}</h2><Link href="/rescues">{t("View all","عرض الكل")}</Link></div><Ledger t={t} tz={tz} rows={rows.slice(0, 6)}/></section>
+  </>;
 }
-export default function Workspace(){
-  const path=usePathname(),router=useRouter();
-  const [,section,id]=path.split("/");
-  const [w,setW]=useState(null),[error,setError]=useState(""),[busy,setBusy]=useState(false),[open,setOpen]=useState(false),[ar,setAr]=useState(false),[dark,setDark]=useState(false),[health,setHealth]=useState(null);
-  const lock=useRef(false), retry=useRef({});
-  const t=(en,arabic)=>ar?arabic:en;
-  async function load(){
-    try{setW(await api("workspace"));setError("")}catch(e){setError(e.message)}
-    api("health").then(setHealth).catch(()=>setHealth(null))
+
+function SettingsView({ctx, health, changeKey, onResetRequest}) {
+  const {w, t, act} = ctx;
+  const isAdmin = ["admin","demo"].includes(w.role);
+  const canKitchen = isAdmin || w.role === "operations";
+  const [showKey, setShowKey] = useState(false);
+  const [newKeyResult, setNewKeyResult] = useState(null);
+  const [memberRole, setMemberRole] = useState("chef");
+  const [memberPartner, setMemberPartner] = useState("");
+  const [memberName, setMemberName] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [kForm, setKForm] = useState({name:"", address:"", lat:w.settings?.lat ?? 25.2425, lng:w.settings?.lng ?? 55.3412, budget:65, minutes:45, halal_default:true, resale_default:false});
+  const [sForm, setSForm] = useState(w.settings || {city:"Dubai", currency:"AED", timezone:"Asia/Dubai", lat:25.2425, lng:55.3412});
+
+  useEffect(() => { if (w.settings) setSForm(w.settings); }, [w.settings]);
+
+  async function addKitchen(e) {
+    e.preventDefault();
+    const res = await act("kitchen", {
+      kitchen: {
+        name: kForm.name,
+        address: kForm.address,
+        lat: Number(kForm.lat),
+        lng: Number(kForm.lng),
+        budget: Math.round(Number(kForm.budget) * 100),
+        minutes: Number(kForm.minutes),
+        halal_default: !!kForm.halal_default,
+        resale_default: !!kForm.resale_default,
+      },
+    });
+    if (res) setKForm({...kForm, name:"", address:""});
   }
-  useEffect(()=>{setAr(localStorage.lang==="ar");setDark(localStorage.theme==="dark")},[]);
-  useEffect(()=>{setOpen(false);load()},[path]);
-  useEffect(()=>{
-    if(section==="intake"||section==="settings")return;
-    const timer=setInterval(async()=>{
-      if(lock.current||document.hidden)return;
-      try{
-        const next=await api("workspace");
-        if(!lock.current)setW(old=>old&&next.version>=old.version?next:old)
-      }catch{setError(t("Connection interrupted. Refresh to check current status.","انقطع الاتصال. قم بالتحديث."))}
-    },30000);
-    return ()=>clearInterval(timer)
-  },[section,ar]);
-  useEffect(()=>{document.documentElement.lang=ar?"ar":"en";document.documentElement.dir=ar?"rtl":"ltr";document.documentElement.classList.toggle("dark",dark)},[ar,dark]);
-  async function act(action,fields={}){
-    if(lock.current)return;
-    lock.current=true;setBusy(true);setError("");
-    const data={version:w.version,batch:id,action,...fields};
-    const fingerprint=JSON.stringify(data);
-    retry.current[fingerprint] ||= crypto.randomUUID();
-    try{
-      const result=await post("actions",{...data,request:retry.current[fingerprint]});
-      await load();
-      if(["submit","correct"].includes(action))router.push("/rescues/"+result.id);
-      return result
-    }catch(e){
-      if(action==="submit"&&!fields.distinct&&e.message.startsWith("Possible duplicate")&&confirm(e.message+"\n"+t("Submit as a separate batch?","إرسال كطلب مستقل؟"))){
-        lock.current=false;return await act(action,{...fields,distinct:true})
-      }
-      setError(e.message);window.scrollTo(0,0)
+
+  async function saveSettings(e) {
+    e.preventDefault();
+    await act("settings", {
+      settings: {
+        city: sForm.city,
+        currency: sForm.currency.toUpperCase(),
+        timezone: sForm.timezone,
+        lat: Number(sForm.lat),
+        lng: Number(sForm.lng),
+      },
+    });
+  }
+
+  async function createMember(e) {
+    e.preventDefault();
+    const res = await act("member", {name: memberName, role: memberRole, partner: ["recipient","courier"].includes(memberRole) ? memberPartner : ""});
+    if (res?.api_key) {
+      setNewKeyResult(res);
+      setMemberName("");
+      setCopied(false);
     }
-    finally{lock.current=false;setBusy(false)}
   }
-  const can=a=>["demo","admin"].includes(w?.role)||w?.permissions.includes(a);
-  const ctx={w,t,ar,can,section,id,act,router,setError,load};
-  const title=section==="handoff"?t("Handoff","التسليم"):id||t(...(nav.find(n=>n[0]===section)?.slice(1,3)||["New rescue","طلب جديد"]));
-  function changeKey(key){Object.keys(sessionStorage).filter(k=>k.startsWith("draft:")).forEach(k=>sessionStorage.removeItem(k));sessionStorage.setItem("operator",key);location.assign("/")}
+
+  return <>
+    <section>
+      <h2>{t("Workspace access","الدخول")}</h2>
+      <form className="inline-form" onSubmit={e => { e.preventDefault(); changeKey(e.currentTarget.elements.key.value); }}>
+        <label htmlFor="op-key">{t("Operator key","مفتاح الدخول")}</label>
+        <div className="password-wrap">
+          <input id="op-key" required name="key" type={showKey ? "text" : "password"} autoComplete="current-password" placeholder={t("Paste role access key…","ألصق مفتاح الدخول…")}/>
+          <button type="button" aria-pressed={showKey} aria-label={showKey ? "Hide key" : "Show key"} onClick={() => setShowKey(s => !s)}>
+            {showKey ? <EyeOff size={16}/> : <Eye size={16}/>}
+          </button>
+        </div>
+        <div className="actions">
+          <button type="submit" className="button">{t("Sign in","دخول")}</button>
+          {w.demo && isAdmin && <button type="button" onClick={onResetRequest}>{t("Reset demo","إعادة ضبط التجربة")}</button>}
+          {!w.demo && <button type="button" onClick={() => changeKey("")}>{t("Sign out","خروج")}</button>}
+        </div>
+      </form>
+      <h3>{t("Service configuration","إعدادات الخدمة")}</h3>
+      <p>{health ? `${health.database} · ${health.extraction ? t("AI Vision configured","الذكاء الاصطناعي مهيأ") : t("Manual intake","إدخال يدوي")} · ${health.messaging}` : t("Status unknown","الحالة غير معروفة")}</p>
+    </section>
+
+    {canKitchen && (
+      <section>
+        <h2><ChefHat size={18} style={{verticalAlign:"-3px", marginInlineEnd:6}}/>{t("Saved kitchens","المطابخ المحفوظة")}</h2>
+        <p>{t("Pre-configure kitchen locations and default transport limits so chefs never type coordinates or budgets during intake.","أضف مواقع المطابخ والميزانية الافتراضية مرة واحدة لتقليل خطوات الإدخال على الطهاة.")}</p>
+        {(w.kitchens || []).map(k => (
+          <article key={k.id}>
+            <div><b>{k.name}</b><small>{k.address || `${k.lat}, ${k.lng}`} · {k.minutes} min · {money(k.budget, w.settings?.currency)}{k.halal_default ? " · Halal" : ""}{k.resale_default ? " · Resale" : ""}</small></div>
+            <button type="button" aria-label={"Delete " + k.name} onClick={() => act("kitchen", {id: k.id, delete: true})}><Trash2 size={15}/></button>
+          </article>
+        ))}
+        <form onSubmit={addKitchen} className="subform">
+          <h3>{t("Add saved kitchen","إضافة مطبخ")}</h3>
+          <div className="fields">
+            <label>{t("Kitchen name","اسم المطبخ")}<input required value={kForm.name} onChange={e => setKForm({...kForm, name: e.target.value})} placeholder="Main Banquet Kitchen"/></label>
+            <label>{t("Address / Wing","العنوان")}<input value={kForm.address} onChange={e => setKForm({...kForm, address: e.target.value})} placeholder="Level 2, East Wing"/></label>
+            <label>{t("Default window (min)","المهلة الافتراضية")}<input type="number" required min={5} max={1440} value={kForm.minutes} onChange={e => setKForm({...kForm, minutes: e.target.value})}/></label>
+            <label>{t(`Default budget (${w.settings?.currency || "AED"})`,"الميزانية الافتراضية")}<input type="number" required min={0} step="0.01" value={kForm.budget} onChange={e => setKForm({...kForm, budget: e.target.value})}/></label>
+            <label>{t("Latitude","خط العرض")}<input type="number" required step="any" value={kForm.lat} onChange={e => setKForm({...kForm, lat: e.target.value})}/></label>
+            <label>{t("Longitude","خط الطول")}<input type="number" required step="any" value={kForm.lng} onChange={e => setKForm({...kForm, lng: e.target.value})}/></label>
+          </div>
+          <div className="actions">
+            <label className="tick"><input type="checkbox" checked={kForm.halal_default} onChange={e => setKForm({...kForm, halal_default: e.target.checked})}/>{t("Halal by default","حلال افتراضياً")}</label>
+            <label className="tick"><input type="checkbox" checked={kForm.resale_default} onChange={e => setKForm({...kForm, resale_default: e.target.checked})}/>{t("Allow resale by default","السماح بالبيع افتراضياً")}</label>
+          </div>
+          <button type="submit" className="button">{t("Save kitchen","حفظ المطبخ")}</button>
+        </form>
+      </section>
+    )}
+
+    {isAdmin && (
+      <section>
+        <h2><Globe size={18} style={{verticalAlign:"-3px", marginInlineEnd:6}}/>{t("Region, currency & timezone","المنطقة والعملة والتوقيت")}</h2>
+        <form onSubmit={saveSettings}>
+          <div className="fields">
+            <label>{t("City / Hub label","المدينة / المركز")}<input required value={sForm.city} onChange={e => setSForm({...sForm, city: e.target.value})}/></label>
+            <label>{t("Currency code","رمز العملة")}<select value={sForm.currency} onChange={e => setSForm({...sForm, currency: e.target.value})}>{["USD","EUR","GBP","AED","SAR","SGD","AUD","CAD","INR"].map(c => <option key={c} value={c}>{c}</option>)}</select></label>
+            <label>{t("Timezone","المنطقة الزمنية")}<select value={sForm.timezone} onChange={e => setSForm({...sForm, timezone: e.target.value})}>{["UTC","Asia/Dubai","Europe/London","America/New_York","America/Los_Angeles","Europe/Berlin","Asia/Singapore","Asia/Riyadh"].map(z => <option key={z} value={z}>{z}</option>)}</select></label>
+          </div>
+          <button type="submit" className="button">{t("Save region settings","حفظ الإعدادات")}</button>
+        </form>
+      </section>
+    )}
+
+    {isAdmin && (
+      <section>
+        <h2><KeyRound size={18} style={{verticalAlign:"-3px", marginInlineEnd:6}}/>{t("Team & role access keys","مفاتيح صلاحيات الفريق")}</h2>
+        <p>{t("Issue role-scoped keys so each team member sees only their own workflow.","أنشئ مفاتيح مخصصة لكل دور ليرى كل عضو شاشاته فقط.")}</p>
+        {newKeyResult && (
+          <div className="key-reveal" role="status">
+            <b>{t("New access key for","مفتاح جديد لـ")} {newKeyResult.member.name} ({newKeyResult.member.role})</b>
+            <small>{t("Copy now — this key is stored hashed and will not be shown again.","انسخه الآن — لن يظهر مرة أخرى.")}</small>
+            <div className="bar">
+              <code>{newKeyResult.api_key}</code>
+              <button type="button" className="button" onClick={() => { navigator.clipboard?.writeText(newKeyResult.api_key); setCopied(true); }}>
+                <Copy size={14}/>{copied ? t("Copied","تم النسخ") : t("Copy key","نسخ")}
+              </button>
+            </div>
+          </div>
+        )}
+        <form onSubmit={createMember} className="subform">
+          <div className="fields">
+            <label>{t("Member name","الاسم")}<input required value={memberName} onChange={e => setMemberName(e.target.value)} placeholder="Chef Tariq"/></label>
+            <label>{t("Role","الدور")}<select value={memberRole} onChange={e => setMemberRole(e.target.value)}>
+              {["chef","supervisor","operations","recipient","courier","analyst","admin"].map(r => <option key={r} value={r}>{t(ROLE_META[r].en, ROLE_META[r].ar)}</option>)}
+            </select></label>
+            {["recipient","courier"].includes(memberRole) && (
+              <label>{t("Assigned partner","الشريك المخصص")}<select required value={memberPartner} onChange={e => setMemberPartner(e.target.value)}>
+                <option value="">{t("Choose partner…","اختر شريكاً…")}</option>
+                {w.partners.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select></label>
+            )}
+          </div>
+          <button type="submit" className="button">{t("Generate role key","إنشاء مفتاح دور")}</button>
+        </form>
+        {(w.members || []).length > 0 && (
+          <div className="subform">
+            <h3>{t("Issued keys","المفاتيح الصادرة")}</h3>
+            {w.members.map(m => (
+              <article key={m.id}>
+                <div><b>{m.name}</b><small>{m.role}{m.partner ? ` · ${m.partner}` : ""} · <code>{m.prefix}</code></small></div>
+                {m.active ? <button type="button" onClick={() => act("member", {revoke: m.id})}>{t("Revoke","إلغاء")}</button> : <span className="badge cancelled">{t("Revoked","ملغى")}</span>}
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+    )}
+  </>;
+}
+
+export default function Workspace() {
+  const path = usePathname(), router = useRouter();
+  const [, section, id] = path.split("/");
+  const [w, setW] = useState(null), [error, setError] = useState(""), [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false), [ar, setAr] = useState(false), [dark, setDark] = useState(false), [health, setHealth] = useState(null);
+  const [demoRole, setDemoRole] = useState("demo"), [demoPartner, setDemoPartner] = useState("shelter-a");
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [dupPrompt, setDupPrompt] = useState(null);
+  const lock = useRef(false), retry = useRef({});
+  const t = (en, arabic) => ar ? arabic : en;
+
+  async function load() {
+    try { setW(await api("workspace")); setError(""); } catch (e) { setError(e.message); }
+    api("health").then(setHealth).catch(() => setHealth(null));
+  }
+
+  useEffect(() => {
+    setAr(localStorage.lang === "ar");
+    setDark(localStorage.theme === "dark");
+    setDemoRole(sessionStorage.getItem("demoRole") || "demo");
+    setDemoPartner(sessionStorage.getItem("demoPartner") || "shelter-a");
+  }, []);
+  useEffect(() => { setOpen(false); load(); }, [path]);
+  useEffect(() => {
+    if (section === "intake" || section === "settings") return;
+    const timer = setInterval(async () => {
+      if (lock.current || document.hidden) return;
+      try {
+        const next = await api("workspace");
+        if (!lock.current) setW(old => old && next.version >= old.version ? next : old);
+      } catch { setError(t("Connection interrupted. Refresh to check current status.","انقطع الاتصال. قم بالتحديث.")); }
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [section, ar]);
+  useEffect(() => {
+    document.documentElement.lang = ar ? "ar" : "en";
+    document.documentElement.dir = ar ? "rtl" : "ltr";
+    document.documentElement.classList.toggle("dark", dark);
+  }, [ar, dark]);
+
+  async function act(action, fields = {}) {
+    if (lock.current) return;
+    lock.current = true; setBusy(true); setError("");
+    const data = {version: w.version, batch: id, action, ...fields};
+    const fingerprint = JSON.stringify(data);
+    retry.current[fingerprint] ||= crypto.randomUUID();
+    try {
+      const result = await post("actions", {...data, request: retry.current[fingerprint]});
+      await load();
+      if (["submit","correct"].includes(action)) router.push("/rescues/" + result.id);
+      return result;
+    } catch (e) {
+      if (action === "submit" && !fields.distinct && e.message.startsWith("Possible duplicate")) {
+        setDupPrompt({message: e.message, fields});
+        return null;
+      }
+      setError(e.message); window.scrollTo(0, 0);
+    } finally { lock.current = false; setBusy(false); }
+  }
+
+  function switchDemoRole(nextRole, nextPartner) {
+    setDemoRole(nextRole);
+    sessionStorage.setItem("demoRole", nextRole);
+    if (nextPartner !== undefined) {
+      setDemoPartner(nextPartner);
+      sessionStorage.setItem("demoPartner", nextPartner);
+    }
+    load();
+    if (section && section !== "rescues" && section !== "settings") {
+      const allowed = NAV_ITEMS.find(n => n.url === section)?.roles.includes(nextRole);
+      if (!allowed) router.push("/");
+    }
+  }
+
+  const can = a => ["demo","admin"].includes(w?.role) || w?.permissions?.includes(a);
+  const ctx = {w, t, ar, can, section, id, act, router, setError, load};
+  const visibleNav = NAV_ITEMS.filter(item => !w || item.roles.includes(w.role));
+  const navMatch = NAV_ITEMS.find(n => n.url === (section || ""));
+  const title = section === "handoff" ? t("Handoff","التسليم") : id || (navMatch ? t(navMatch.en, navMatch.ar) : t("New rescue","طلب جديد"));
+  const tz = w?.settings?.timezone || "Asia/Dubai";
+  const cityLabel = w?.settings?.city || "Global Hub";
+
+  function changeKey(key) {
+    Object.keys(sessionStorage).filter(k => k.startsWith("draft:")).forEach(k => sessionStorage.removeItem(k));
+    if (key) sessionStorage.setItem("operator", key);
+    else sessionStorage.removeItem("operator");
+    location.assign("/");
+  }
+
+  const reviewCount = w?.batches.filter(b => b.status === "review").length || 0;
+  const dispatchCount = w?.batches.filter(b => ["booking_required","partial","unplaced"].includes(b.status)).length || 0;
+
   return <div className="workspace">
-    <aside className={open?"open":""}><div className="brand"><Leaf/>CircaPlate<button className="mobile" onClick={()=>setOpen(false)}><X/></button></div>
-      <nav>{nav.map(([url,en,arabic,Icon])=><Link key={url} href={"/"+url} className={url===section?"current":""}><Icon size={18}/>{t(en,arabic)}{url==="approvals"&&w?.batches.some(b=>b.status==="review")&&<i/>}</Link>)}</nav>
-      <footer><MapPin size={16}/> Dubai · GST <small>{w?.role}</small></footer>
+    <aside className={open ? "open" : ""}>
+      <div className="brand"><Leaf/>CircaPlate<button type="button" className="mobile" onClick={() => setOpen(false)}><X/></button></div>
+      <nav aria-label="Primary">
+        {visibleNav.map(item => {
+          const Icon = item.icon;
+          const badge = item.url === "approvals" ? reviewCount : item.url === "dispatch" ? dispatchCount : 0;
+          return <Link key={item.url} href={"/" + item.url} className={item.url === (section || "") ? "current" : ""}>
+            <Icon size={18}/>{t(item.en, item.ar)}
+            {badge > 0 && <span className="nav-count">{badge}</span>}
+          </Link>;
+        })}
+      </nav>
+      <footer>
+        <MapPin size={16}/> {cityLabel} · {w?.settings?.currency || "AED"}
+        <small>{w?.actor || w?.role}</small>
+      </footer>
     </aside>
-    <main><header><button className="mobile" onClick={()=>setOpen(!open)}><Menu/></button>
-      <span className="mode">{w?.demo?t("Demo workspace","مساحة تجريبية"):w?t("Operations","العمليات"):"…"}</span>
-      <span className="spacer"/><button onClick={load} title="Refresh"><RefreshCw size={17}/></button><button onClick={()=>{setDark(!dark);localStorage.theme=dark?"light":"dark"}} title="Theme">{dark?<Sun size={18}/>:<Moon size={18}/>}</button><button onClick={()=>{setAr(!ar);localStorage.lang=ar?"en":"ar"}}><Globe size={16}/>{ar?"EN":"عربي"}</button></header>
-      <div className="content"><div className="bar heading"><div><h1>{title}</h1><small>{w&&time(w.now)+" GST"} {w?.demo&&t(" · Simulated operations"," · محاكاة العمليات")}</small></div>
-        {w&&can("submit")&&section!=="intake"&&<Link className="button" href="/intake"><Plus size={17}/>{t("New rescue","طلب جديد")}</Link>}</div>
-        {error&&<div className="alert" role="alert">{error} <button onClick={load}>{t("Refresh","تحديث")}</button>{!w&&<button onClick={()=>changeKey("")}>Demo</button>}</div>}
-        {w?<fieldset disabled={busy}>
-          {section==="settings"?<section><h2>{t("Workspace access","الدخول")}</h2><form onSubmit={e=>{e.preventDefault();changeKey(e.currentTarget.elements.key.value)}}><label>{t("Operator key","مفتاح الدخول")}<input required name="key" type="password" autoComplete="off"/></label><button className="button">{t("Sign in","دخول")}</button></form>
-          {w.demo?<button onClick={()=>confirm(t("Clear this demo?","مسح التجربة؟"))&&act("reset")}>{t("Reset demo","إعادة ضبط التجربة")}</button>:<button onClick={()=>changeKey("")}>{t("Sign out","خروج")}</button>}
-          <h3>{t("Service configuration","إعدادات الخدمة")}</h3><p>{health?health.database+" · "+(health.extraction?t("AI configured","الذكاء الاصطناعي مهيأ"):t("Manual intake","إدخال يدوي"))+" · "+health.messaging:t("Status unknown","الحالة غير معروفة")}</p></section>:
-          section==="network"?<Network ctx={ctx}/>:section==="intake"?<Intake ctx={ctx}/>:id?<Case ctx={ctx}/>:<Dashboard ctx={ctx}/>}
-        </fieldset>:!error&&<p>{t("Opening workspace…","جار التحميل…")}</p>}
-      </div></main></div>
+    <main>
+      <header>
+        <button type="button" className="mobile" aria-label="Menu" onClick={() => setOpen(!open)}><Menu/></button>
+        <span className="mode">{w?.demo ? t("Demo","تجريبي") : w ? t("Live Ops","عمليات حية") : "…"}</span>
+        {w?.demo && (
+          <div className="role-switcher">
+            <label htmlFor="demo-role-select" className="visually-hidden">{t("Active role","الدور النشط")}</label>
+            <select id="demo-role-select" value={demoRole} onChange={e => switchDemoRole(e.target.value)}>
+              {Object.entries(ROLE_META).map(([k, v]) => <option key={k} value={k}>{t(v.en, v.ar)}</option>)}
+            </select>
+            {["recipient","courier"].includes(demoRole) && (w.demo_partners?.length > 0) && (
+              <select aria-label="Partner" value={demoPartner} onChange={e => switchDemoRole(demoRole, e.target.value)}>
+                {w.demo_partners.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            )}
+          </div>
+        )}
+        <span className="spacer"/>
+        <button type="button" onClick={load} title="Refresh" aria-label="Refresh"><RefreshCw size={17}/></button>
+        <button type="button" onClick={() => { setDark(!dark); localStorage.theme = dark ? "light" : "dark"; }} title="Theme" aria-label="Toggle theme">{dark ? <Sun size={18}/> : <Moon size={18}/>}</button>
+        <button type="button" onClick={() => { setAr(!ar); localStorage.lang = ar ? "en" : "ar"; }}><Globe size={16}/>{ar ? "EN" : "عربي"}</button>
+      </header>
+      <div className="content">
+        <div className="bar heading">
+          <div>
+            <h1>{title}</h1>
+            <small>{w && time(w.now, tz)} · {w?.settings?.timezone || "UTC"}{w?.demo && t(" · Simulated operations"," · محاكاة العمليات")}</small>
+          </div>
+          {w && can("submit") && section !== "intake" && <Link className="button" href="/intake"><Plus size={17}/>{t("New rescue","طلب جديد")}</Link>}
+        </div>
+        {error && <div className="alert" role="alert">{error} <button type="button" onClick={load}>{t("Refresh","تحديث")}</button>{!w && <button type="button" onClick={() => changeKey("")}>Demo</button>}</div>}
+        {w ? <fieldset disabled={busy}>
+          {section === "settings" ? <SettingsView ctx={ctx} health={health} changeKey={changeKey} onResetRequest={() => setConfirmReset(true)}/>
+            : section === "network" ? <Network ctx={ctx}/>
+            : section === "intake" ? <Intake ctx={ctx}/>
+            : id ? <Case ctx={ctx}/>
+            : <Dashboard ctx={ctx}/>}
+        </fieldset> : !error && <p>{t("Opening workspace…","جار التحميل…")}</p>}
+      </div>
+    </main>
+    <ConfirmDialog
+      open={confirmReset}
+      onClose={() => setConfirmReset(false)}
+      onConfirm={() => act("reset")}
+      title={t("Reset demo workspace?","إعادة ضبط المساحة التجريبية؟")}
+      message={t("This clears all simulated rescues and restores the default partners and saved kitchens.","سيتم مسح جميع الطلبات التجريبية واستعادة الإعدادات الافتراضية.")}
+      confirmLabel={t("Reset demo","إعادة ضبط")}
+      cancelLabel={t("Cancel","إلغاء")}
+      danger
+    />
+    <ConfirmDialog
+      open={!!dupPrompt}
+      onClose={() => setDupPrompt(null)}
+      onConfirm={() => dupPrompt && act("submit", {...dupPrompt.fields, distinct: true})}
+      title={t("Possible duplicate batch","احتمال تكرار الطلب")}
+      message={(dupPrompt?.message || "") + " — " + t("Submit as a separate batch anyway?","هل تريد إرساله كطلب مستقل؟")}
+      confirmLabel={t("Submit separate batch","إرسال كطلب مستقل")}
+      cancelLabel={t("Cancel","إلغاء")}
+    />
+  </div>;
 }

@@ -1,47 +1,168 @@
 "use client";
-import {useState,useEffect,useRef} from "react";
-import {Badge,kg,money,status} from "./Workspace";
-function Locations({nodes}){
-  const root=useRef();
-  useEffect(()=>{
-    let map,closed=false;
-    import("leaflet").then(({default:L})=>{
-      if(closed)return;
-      map=L.map(root.current,{scrollWheelZoom:false}).setView([25.2,55.3],10);
-      L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",{attribution:"© OpenStreetMap contributors © CARTO"}).addTo(map);
-      for(const n of nodes){
-        const label=document.createElement("span");label.textContent=n.name;
-        L.circleMarker([n.lat,n.lng],{color:n.state==="available"?"#087f5b":"#aa5a20",fillOpacity:.65,radius:8}).bindTooltip(label).addTo(map)
+import {useState, useEffect, useRef} from "react";
+import {MapPin} from "lucide-react";
+import {Badge, kg, money, status} from "./Workspace";
+
+const COMMON_ALLERGENS = ["milk", "gluten", "nuts", "eggs", "soy", "fish", "shellfish", "sesame"];
+
+function Locations({nodes, center, picking, pin, onPick}) {
+  const root = useRef();
+  const pinRef = useRef(null);
+  const mapRef = useRef(null);
+
+  useEffect(() => {
+    let closed = false;
+    import("leaflet").then(({default: L}) => {
+      if (closed || !root.current) return;
+      const map = L.map(root.current, {scrollWheelZoom: false}).setView(center, 11);
+      mapRef.current = map;
+      L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+        attribution: "© OpenStreetMap contributors © CARTO",
+      }).addTo(map);
+      for (const n of nodes) {
+        const label = document.createElement("span");
+        label.textContent = n.name;
+        L.circleMarker([n.lat, n.lng], {
+          color: n.state === "available" ? "#087f5b" : "#aa5a20",
+          fillOpacity: 0.65,
+          radius: 8,
+        }).bindTooltip(label).addTo(map);
       }
-      if(nodes.length)map.fitBounds(nodes.map(n=>[n.lat,n.lng]),{maxZoom:13,padding:[30,30]})
-    }).catch(()=>{if(!closed)root.current.hidden=true});
-    return ()=>{closed=true;map?.remove()}
-  },[nodes]);
-  return <div className="map" ref={root}/>
+      if (pin && Number.isFinite(pin[0]) && Number.isFinite(pin[1])) {
+        pinRef.current = L.circleMarker(pin, {color: "#d97706", fillColor: "#f59e0b", fillOpacity: 0.9, radius: 10}).addTo(map);
+      }
+      if (nodes.length) {
+        map.fitBounds(nodes.map(n => [n.lat, n.lng]), {maxZoom: 13, padding: [30, 30]});
+      }
+      map.on("click", e => {
+        if (!onPick) return;
+        const {lat, lng} = e.latlng;
+        onPick(Number(lat.toFixed(5)), Number(lng.toFixed(5)));
+      });
+    }).catch(() => {
+      if (!closed && root.current) root.current.hidden = true;
+    });
+    return () => { closed = true; mapRef.current?.remove(); mapRef.current = null; };
+  }, [nodes, center[0], center[1], !!onPick]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    import("leaflet").then(({default: L}) => {
+      if (pinRef.current) { map.removeLayer(pinRef.current); pinRef.current = null; }
+      if (picking && pin && Number.isFinite(pin[0]) && Number.isFinite(pin[1])) {
+        pinRef.current = L.circleMarker(pin, {color: "#d97706", fillColor: "#f59e0b", fillOpacity: 0.9, radius: 10}).addTo(map);
+      }
+    }).catch(() => {});
+  }, [picking, pin?.[0], pin?.[1]]);
+
+  return <div className={"map" + (picking ? " picking" : "")} ref={root}/>;
 }
-export function Network({ctx:{w,t,act,can}}){
-  const [edit,set]=useState(null);
-  const tiers=[t("Charity","جمعية"),t("Buyer","مشترٍ"),t("Processor","معالج")];
-  async function save(e){
-    e.preventDefault();
-    const f=Object.fromEntries(new FormData(e.target));
-    const partner={...f,tier:+f.tier,lat:+f.lat,lng:+f.lng,free:Math.round(f.free*1000),price:Math.round(f.price*100),eta:+f.eta,halal:!!f.halal,vegetarian:!!f.vegetarian,excludes:f.excludes.split(",")};
-    if(await act("partner",{partner,id:edit.id}))set(null)
+
+export function Network({ctx: {w, t, act, can}}) {
+  const cur = w.settings?.currency || "AED";
+  const center = [w.settings?.lat ?? 25.2425, w.settings?.lng ?? 55.3412];
+  const kitchens = w.kitchens || [];
+  const [edit, set] = useState(null);
+  const [excludes, setExcludes] = useState([]);
+  const [coords, setCoords] = useState(center);
+  const tiers = [t("Charity","جمعية"), t("Buyer","مشترٍ"), t("Processor","معالج")];
+
+  function startEdit(node) {
+    set(node);
+    setExcludes(node.excludes || []);
+    setCoords([node.lat ?? center[0], node.lng ?? center[1]]);
   }
+
+  async function save(e) {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    const partner = {
+      name: f.name,
+      tier: +f.tier,
+      state: f.state,
+      origin: f.origin || "",
+      phone: f.phone || "",
+      lat: Number(coords[0]),
+      lng: Number(coords[1]),
+      free: Math.round(Number(f.free) * 1000),
+      price: Math.round(Number(f.price) * 100),
+      eta: Number(f.eta),
+      halal: !!f.halal,
+      vegetarian: !!f.vegetarian,
+      excludes,
+    };
+    if (await act("partner", {partner, id: edit.id})) set(null);
+  }
+
   return <>
-  <section><div className="bar"><h2>{t("Receiving sites","مواقع الاستلام")}</h2>{can("partner")&&<button onClick={()=>set({})}>{t("Add recipient","إضافة مستلم")}</button>}</div>
-  <p>{t("Available space and journey quotes expire after one hour. Confirm the origin and receiving window before planning.","تنتهي السعة والأسعار بعد ساعة. تحقق من نقطة الانطلاق والوقت.")}</p>
-  {edit&&<form key={edit.id||"new"} onSubmit={save}><div className="fields">
-    <label>{t("Type","النوع")}<select defaultValue={edit.tier} name="tier">{tiers.map((v,i)=><option key={v} value={i+1}>{v}</option>)}</select></label>
-    <label>{t("Status","الحالة")}<select name="state" defaultValue={edit.state}>{["available","full","closed","suspended","unconfirmed"].map(s=><option key={s} value={s}>{status(s,t)}</option>)}</select></label>
-    <label>{t("Name","الاسم")}<input name="name" defaultValue={edit.name} required/></label>
-    <label>{t("Quote for kitchen","المطبخ المحدد")}<input name="origin" defaultValue={edit.origin} required={!w.demo}/></label>
-    <label>WhatsApp<input name="phone" defaultValue={edit.phone} placeholder="+971…"/></label>
-    {[["free","Available kg","الكيلوغرامات المتاحة",1000],["price","Quote AED","السعر",100],["eta","Minutes","الدقائق",1],["lat","Latitude","خط العرض",1],["lng","Longitude","خط الطول",1]].map(([k,en,ar,n])=><label key={k}>{t(en,ar)}<input required name={k} type="number" step="any" defaultValue={edit[k]!=null?edit[k]/n:""}/></label>)}
-    <label>{t("Excluded allergens","الحساسية")}<input name="excludes" defaultValue={edit.excludes?.join(",")}/></label>
-    <label className="tick"><input name="halal" type="checkbox" defaultChecked={edit.halal}/>{t("Halal only","حلال فقط")}</label>
-    <label className="tick"><input name="vegetarian" type="checkbox" defaultChecked={edit.vegetarian}/>{t("Vegetarian only","نباتي فقط")}</label>
-    </div><button className="button">{t("Confirm","تأكيد")}</button><button type="button" onClick={()=>set(null)}>{t("Cancel","إلغاء")}</button></form>}
-  {w.partners.map(n=><article key={n.id}><div><b>{n.name}</b><small>{tiers[n.tier-1]} · {n.id} · {n.origin}</small></div><Badge s={n.state} t={t}/><span>{kg(n.free)} kg</span><span>AED {money(n.price)} · {n.eta} min</span>{can("partner")&&<button onClick={()=>set(n)}>{t("Update","تحديث")}</button>}</article>)}
-  </section><Locations nodes={w.partners}/></>
+    <section>
+      <div className="bar">
+        <h2>{t("Receiving sites","مواقع الاستلام")}</h2>
+        {can("partner") && <button type="button" className="button" onClick={() => startEdit({tier: 1, state: "available", free: 20000, price: 2500, eta: 25})}>{t("Add recipient","إضافة مستلم")}</button>}
+      </div>
+      <p>{t("Available space and journey quotes expire after one hour. Confirm the origin and receiving window before planning.","تنتهي السعة والأسعار بعد ساعة. تحقق من نقطة الانطلاق والوقت.")}</p>
+
+      {edit && (
+        <form key={edit.id || "new"} onSubmit={save} className="subform">
+          <div className="bar">
+            <h3>{edit.id ? t("Update recipient","تحديث مستلم") : t("New recipient","مستلم جديد")}</h3>
+            <span className="pill accent"><MapPin size={13}/> {t("Click map below to set pin:","انقر على الخريطة لتحديد الموقع:")} {coords[0]}, {coords[1]}</span>
+          </div>
+          <div className="fields">
+            <label>{t("Name","الاسم")}<input name="name" defaultValue={edit.name} required/></label>
+            <label>{t("Type","النوع")}<select defaultValue={edit.tier || 1} name="tier">{tiers.map((v, i) => <option key={v} value={i + 1}>{v}</option>)}</select></label>
+            <label>{t("Status","الحالة")}<select name="state" defaultValue={edit.state || "available"}>{["available","full","closed","suspended","unconfirmed"].map(s => <option key={s} value={s}>{status(s, t)}</option>)}</select></label>
+            <label>{t("Available kg","الكيلوغرامات المتاحة")}<input required name="free" type="number" step="any" defaultValue={edit.free != null ? edit.free / 1000 : ""}/></label>
+            <label>{t(`Quote (${cur})`,"السعر")}<input required name="price" type="number" step="any" defaultValue={edit.price != null ? edit.price / 100 : ""}/></label>
+            <label>{t("ETA (min)","الدقائق")}<input required name="eta" type="number" step="1" defaultValue={edit.eta ?? ""}/></label>
+            <label>{t("Quote for kitchen","المطبخ المحدد")}
+              <input name="origin" list="saved-kitchens-list" defaultValue={edit.origin || kitchens[0]?.name || ""} required={!w.demo}/>
+              <datalist id="saved-kitchens-list">{kitchens.map(k => <option key={k.id} value={k.name}/>)}</datalist>
+            </label>
+            <label>WhatsApp<input name="phone" defaultValue={edit.phone} placeholder="+971…"/></label>
+          </div>
+          <div className="quick-strip" style={{marginTop: 8}}>
+            <div>
+              <span className="strip-label">{t("Excluded allergens","مسببات الحساسية المستبعدة")}</span>
+              <div className="chip-row">
+                {COMMON_ALLERGENS.map(a => (
+                  <button type="button" key={a} className={"chip" + (excludes.includes(a) ? " active warn" : "")} onClick={() => setExcludes(prev => prev.includes(a) ? prev.filter(x => x !== a) : [...prev, a])}>{a}</button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <span className="strip-label">{t("Dietary requirements","متطلبات غذائية")}</span>
+              <div className="actions" style={{margin: 0}}>
+                <label className="tick"><input name="halal" type="checkbox" defaultChecked={edit.halal}/>{t("Halal only","حلال فقط")}</label>
+                <label className="tick"><input name="vegetarian" type="checkbox" defaultChecked={edit.vegetarian}/>{t("Vegetarian only","نباتي فقط")}</label>
+              </div>
+            </div>
+          </div>
+          <div className="actions">
+            <button type="submit" className="button">{t("Confirm","تأكيد")}</button>
+            <button type="button" onClick={() => set(null)}>{t("Cancel","إلغاء")}</button>
+          </div>
+        </form>
+      )}
+
+      {w.partners.map(n => (
+        <article key={n.id}>
+          <div><b>{n.name}</b><small>{tiers[n.tier - 1]} · {n.id}{n.origin ? ` · ${n.origin}` : ""}</small></div>
+          <Badge s={n.state} t={t}/>
+          <span>{kg(n.free)} kg</span>
+          <span>{money(n.price, cur)} · {n.eta} min</span>
+          {can("partner") && <button type="button" onClick={() => startEdit(n)}>{t("Update","تحديث")}</button>}
+        </article>
+      ))}
+    </section>
+
+    <Locations
+      nodes={w.partners}
+      center={center}
+      picking={!!edit}
+      pin={coords}
+      onPick={edit ? (lat, lng) => setCoords([lat, lng]) : null}
+    />
+  </>;
 }
