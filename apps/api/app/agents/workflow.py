@@ -1,767 +1,294 @@
-"""
-CircaPlate AI — Stateful Multi-Agent Orchestrator (LangGraph StateGraph)
-
-5 Specialized Agents:
-1. Multilingual Perception & Intake Agent (GPT-4o Vision + Whisper)
-2. Neuro-Symbolic HACCP Safety Gate (pgvector Regulatory RAG + Deterministic Python)
-3. 3-Tier Zero-Landfill Allocation Agent (PostGIS/Haversine + Atomic Fridge Locks)
-4. Self-Healing Logistics Dispatch Agent (Courier API + Dual-QR + Localized WhatsApp)
-5. ESG & Impact Ledger Agent (WRAP CO2e + Signed Scope 3 PDF)
-"""
-
-from __future__ import annotations
-
-import asyncio
-import time
-import uuid
-from datetime import datetime, timezone
-from typing import Any, Optional, TypedDict
-
-from langgraph.graph import END, StateGraph
-
-from app.adapters.ai_client import analyze_surplus_multimodal, transcribe_voice_note
-from app.adapters.blob_storage import upload_esg_pdf
-from app.adapters.whatsapp import build_localized_dispatch_message, send_whatsapp_message
-from app.config import get_settings
-from app.db import pg_store
-from app.pdf.esg_cert import compute_certificate_signature, generate_esg_pdf_bytes
-from app.rules.haccp import compute_esg_metrics, evaluate_batch_haccp
-from app.schemas import (
-    AllocationLeg,
-    ESGCertificateSummary,
-    EvaluatedTray,
-    IntakeManifest,
-    RescueBatchState,
-    TelemetryEvent,
-    WhatsAppMessage,
-)
-from app.seed.dubai_network import capacity_registry, haversine_km
+"""One transaction per command. Only independently recorded receipts count."""
+import secrets
+from typing import Literal
+from pydantic import BaseModel, Field, ConfigDict, field_validator
+from app.agents.planner import plan
+from app.seed.dubai_network import DEFAULT_DUBAI_RECIPIENTS
 
 
-def _now_str() -> str:
-    return datetime.now(timezone.utc).strftime("%H:%M:%S UTC")
+def uid():
+    return secrets.token_hex(8)
 
 
-class BatchStore:
-    """In-memory active state + SSE event broadcaster (persists across requests)."""
+class Input(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, allow_inf_nan=False)
 
-    def __init__(self) -> None:
-        self.batches: dict[str, RescueBatchState] = {}
-        self.subscribers: dict[str, list[asyncio.Queue]] = {}
-
-    def save(self, batch: RescueBatchState) -> None:
-        self.batches[batch.batch_id] = batch
-        for q in self.subscribers.get(batch.batch_id, []):
-            q.put_nowait(batch.model_dump())
-        try:
-            loop = asyncio.get_running_loop()
-            loop.create_task(pg_store.persist_batch(batch))
-        except RuntimeError:
-            pass
-
-    def get(self, batch_id: str) -> Optional[RescueBatchState]:
-        return self.batches.get(batch_id)
-
-    async def get_async(self, batch_id: str) -> Optional[RescueBatchState]:
-        cached = self.batches.get(batch_id)
-        if cached:
-            return cached
-        loaded = await pg_store.load_batch(batch_id)
-        if loaded:
-            self.batches[batch_id] = loaded
-        return loaded
-
-    def latest(self) -> Optional[RescueBatchState]:
-        if not self.batches:
-            return None
-        return list(self.batches.values())[-1]
-
-    def subscribe(self, batch_id: str) -> asyncio.Queue:
-        q: asyncio.Queue = asyncio.Queue()
-        self.subscribers.setdefault(batch_id, []).append(q)
-        return q
-
-    def unsubscribe(self, batch_id: str, q: asyncio.Queue) -> None:
-        if batch_id in self.subscribers and q in self.subscribers[batch_id]:
-            self.subscribers[batch_id].remove(q)
+    @field_validator("allergens", "excludes", check_fields=False)
+    @classmethod
+    def normalize(cls, value):
+        return sorted({v.strip().casefold() for v in value if v.strip()})
 
 
-batch_store = BatchStore()
+class Lot(Input):
+    name: str = Field(min_length=1, max_length=100)
+    category: Literal["prepared_meals","protein_meat","seafood","dairy","produce","bakery","beverages"] = "prepared_meals"
+    grams: int = Field(gt=0, le=10000000)
+    temp: float | None = Field(None, ge=-80, le=150)
+    hours: float | None = Field(None, ge=0, le=10000)
+    packaging: Literal["sealed", "covered", "open", "unknown"] = "unknown"
+    expired: bool | None = None
+    allergens: list[str] = []
+    checked: bool = False
+    halal: bool = False
+    vegetarian: bool = False
+    resale: bool = False
 
 
-def _record_event(
-    batch: RescueBatchState,
-    *,
-    agent: str,
-    action: str,
-    detail: str,
-    duration_ms: int,
-    tokens_used: int = 0,
-    cost_usd: float = 0.0,
-    status: str = "done",
-) -> None:
-    batch.telemetry.append(
-        TelemetryEvent(
-            id=f"ev-{uuid.uuid4().hex[:6]}",
-            agent=agent,
-            action=action,
-            detail=detail,
-            status=status,  # type: ignore[arg-type]
-            duration_ms=duration_ms,
-            tokens_used=tokens_used,
-            cost_usd=round(cost_usd, 5),
-            timestamp=_now_str(),
-        )
-    )
-    batch.total_latency_ms += duration_ms
-    batch.total_ai_cost_usd = round(batch.total_ai_cost_usd + cost_usd, 5)
-    batch_store.save(batch)
+class Offer(Input):
+    site: str = Field(min_length=1, max_length=120)
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+    minutes: int = Field(gt=0, le=1440)
+    budget: int = Field(ge=0, le=10000000)
+    lots: list[Lot] = Field(min_length=1, max_length=30)
 
 
-class GraphState(TypedDict, total=False):
-    batch_id: str
-    image_bytes: Optional[bytes]
-    audio_bytes: Optional[bytes]
-    audio_filename: str
-    text_note: str
-    language: str
-    preset_scenario: Optional[str]
-    manifest: IntakeManifest
-    requires_hitl: bool
+class Partner(Input):
+    name: str = Field(min_length=1, max_length=90)
+    tier: Literal[1, 2, 3]
+    state: Literal["available", "closed", "full", "suspended", "unconfirmed"]
+    free: int = Field(ge=0, le=100000000)
+    price: int = Field(ge=0, le=10000000)
+    eta: int = Field(gt=0, le=1440)
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+    excludes: list[str] = []
+    vegetarian: bool = False
+    halal: bool = False
+    phone: str = Field("", pattern=r"^(?:\+[1-9][0-9]{6,14})?$")
 
 
-async def intake_node(state: GraphState) -> GraphState:
-    batch = batch_store.get(state["batch_id"])
-    assert batch is not None
-
-    transcript = state.get("text_note", "")
-    lang = state.get("language", "en")
-
-    # Step 1A: Transcribe 5-second voice note via Azure OpenAI Whisper if audio supplied
-    if state.get("audio_bytes"):
-        t_text, detected_lang, dur_ms, cost = await transcribe_voice_note(
-            state["audio_bytes"],
-            state.get("audio_filename", "voice.webm"),
-        )
-        transcript = f"{t_text} {transcript}".strip()
-        lang = detected_lang
-        _record_event(
-            batch,
-            agent="1. Perception & Intake Agent",
-            action="Multilingual Voice Transcription (Whisper)",
-            detail=f"Detected language [{lang.upper()}]: \"{t_text[:90]}\"",
-            duration_ms=dur_ms,
-            tokens_used=120,
-            cost_usd=cost,
-        )
-
-    # Step 1B: GPT-4o Vision + Structured Output extraction
-    manifest, dur_ms, toks, cost = await analyze_surplus_multimodal(
-        image_bytes=state.get("image_bytes"),
-        transcript_or_text=transcript,
-        detected_language=lang,
-        donor_site_name=batch.donor_site_name,
-        preset_scenario=state.get("preset_scenario"),
-    )
-
-    batch.detected_language = manifest.detected_language
-    batch.original_transcript = manifest.original_transcript
-    batch.english_summary = manifest.english_summary
-
-    _record_event(
-        batch,
-        agent="1. Perception & Intake Agent",
-        action="GPT-4o Vision + Pydantic Extraction",
-        detail=(
-            f"Extracted {len(manifest.trays)} trays "
-            f"({sum(t.weight_kg for t in manifest.trays):.1f} kg total) "
-            f"from {batch.source_channel.upper()} intake."
-        ),
-        duration_ms=dur_ms,
-        tokens_used=toks,
-        cost_usd=cost,
-    )
-    return {"manifest": manifest}
+def fresh(demo, now):
+    partners = {}
+    if demo:
+        for n, price, eta in zip(DEFAULT_DUBAI_RECIPIENTS, [25, 20, 40, 35, 15], [18, 22, 31, 29, 35]):
+            partners[n.id] = dict(id=n.id, name=n.short_label, tier=n.tier, state="available",
+                                  free=int(n.available_fridge_kg*1000), price=price*100, eta=eta,
+                                  lat=n.lat, lng=n.lng, excludes=n.excluded_allergens,
+                                  vegetarian=n.vegetarian_only, halal=n.halal_required,
+                                  phone="", until=now+3600)
+    return dict(demo=demo, partners=partners, batches={}, requests={}, messages=[], version=0)
 
 
-async def haccp_gate_node(state: GraphState) -> GraphState:
-    t0 = time.perf_counter()
-    batch = batch_store.get(state["batch_id"])
-    assert batch is not None
-    manifest = state["manifest"]
+def check(condition, message):
+    if not condition:
+        raise ValueError(message)
 
-    # Deterministic Neuro-Symbolic HACCP evaluation + pgvector semantic RAG lookup
-    rag_query = " ".join(f"{t.name} {t.category} {t.temp_c}C {t.hours_held}h" for t in manifest.trays)
-    rag_match = await pg_store.query_haccp_rag(rag_query)
-    if not rag_match:
-        await asyncio.sleep(0.25)
-    decision = evaluate_batch_haccp(manifest.trays)
-    batch.trays = decision.trays
 
-    metrics = compute_esg_metrics(batch.trays)
-    batch.total_kg = float(metrics["total_kg"])
-    batch.safe_kg = float(metrics["safe_kg"])
-    batch.unsafe_kg = float(metrics["unsafe_kg"])
-    batch.meals_saved = int(metrics["meals_saved"])
-    batch.co2e_avoided_kg = float(metrics["co2e_avoided_kg"])
-    batch.value_recovered_usd = float(metrics["value_recovered_usd"])
-    batch.landfill_diverted_pct = float(metrics["landfill_diverted_pct"])
+def log(b, now, action, note="", actor="system"):
+    b["events"].append(dict(at=now, action=action, note=note, actor=actor))
 
-    safe_count = sum(1 for t in batch.trays if t.haccp_status == "SAFE")
-    unsafe_trays = [t for t in batch.trays if t.haccp_status == "UNSAFE"]
-    dur_ms = int((time.perf_counter() - t0) * 1000)
 
-    if unsafe_trays:
-        blocked_names = ", ".join(f"{t.name} ({t.weight_kg:.1f} kg)" for t in unsafe_trays)
-        _record_event(
-            batch,
-            agent="2. Neuro-Symbolic HACCP Gate",
-            action="Deterministic Safety Block -> Tier 3 Compost",
-            detail=f"Approved {safe_count} safe trays ({batch.safe_kg:.1f} kg). BLOCKED unsafe: {blocked_names} (DM-FC-4.2.1).",
-            duration_ms=dur_ms,
-            tokens_used=180,
-            cost_usd=0.002,
-            status="blocked",
-        )
+def new_batch(w, offer, now, actor):
+    b = offer.model_dump()
+    for lot in b["lots"]:
+        lot.update(decision="pending", left=lot["grams"])
+    b.update(id="CP-"+uid()[:10].upper(), created=now, deadline=now+offer.minutes*60,
+             status="review", legs=[], events=[], excluded=[], reasons=[], remaining=0)
+    w["batches"][b["id"]] = b
+    log(b, now, "submitted", actor=actor)
+    return b
+
+
+def releaseable(lot):
+    if lot["temp"] is None or lot["hours"] is None:
+        return False
+    if lot["category"] in ("prepared_meals", "protein_meat", "seafood", "dairy") and 5 < lot["temp"] < 60:
+        return False
+    return (lot["checked"] and lot["expired"] is False and lot["temp"] is not None
+            and lot["hours"] is not None and lot["packaging"] in ("sealed", "covered"))
+
+
+def metrics(b):
+    total = sum(l["grams"] for l in b["lots"])
+    confirmed = [sum(l["received"] for l in b["legs"] if l["tier"] == t
+                     and l["status"] in ("received", "discrepancy")) for t in (1, 2, 3)]
+    if b["status"] == "recalled":
+        confirmed = [0, 0, 0]
+    return dict(total=total, donated=confirmed[0], sold=confirmed[1], recycled=confirmed[2],
+                received=sum(confirmed), meals=confirmed[0]//400,
+                cost=sum(l["price"] for l in b["legs"] if l["status"] != "cancelled"))
+
+
+def refresh(b):
+    if b["status"] in ("review", "rejected", "recalled", "paused", "cancelled", "correction"):
+        return
+    active = [l for l in b["legs"] if l["status"] != "cancelled"]
+    states = {l["status"] for l in active}
+    b["remaining"] = sum(l["left"] for l in b["lots"] if l["decision"] != "reject")
+    if "discrepancy" in states:
+        b["status"] = "discrepancy"
+    elif b["remaining"]:
+        b["status"] = "partial" if active else "unplaced"
+    elif active and states == {"received"}:
+        b["status"] = "completed"
+    elif "picked" in states:
+        b["status"] = "in_transit"
+    elif "offered" in states:
+        b["status"] = "awaiting_recipient"
+    elif "accepted" in states:
+        b["status"] = "booking_required"
     else:
-        _record_event(
-            batch,
-            agent="2. Neuro-Symbolic HACCP Gate",
-            action="HACCP & Allergen Verification",
-            detail=f"Verified {len(batch.trays)} trays against Dubai Municipality Food Code (pgvector RAG + Python rules).",
-            duration_ms=dur_ms,
-            tokens_used=180,
-            cost_usd=0.002,
-            status="warning" if decision.requires_hitl else "done",
-        )
-
-    if decision.requires_hitl:
-        batch.status = "AWAITING_HITL"
-        batch.hitl_reason = decision.hitl_reason
-        batch_store.save(batch)
-        return {"requires_hitl": True}
-
-    return {"requires_hitl": False}
+        b["status"] = "booked" if active else "unplaced"
 
 
-async def allocation_node(state: GraphState) -> GraphState:
-    t0 = time.perf_counter()
-    batch = batch_store.get(state["batch_id"])
-    assert batch is not None
+def cancel(w, b, leg, now, full=False):
+    check(leg["status"] in ("offered", "accepted", "booked"), "Cannot cancel this route")
+    node = w["partners"][leg["partner"]]
+    node["free"] += sum(leg["split"].values())
+    if full:
+        node.update(state="full", free=0)
+    for i, grams in leg["split"].items():
+        b["lots"][int(i)]["left"] += grams
+    leg["status"] = "cancelled"
+    log(b, now, "reservation_released", leg["name"])
 
-    # Query real PostGIS ST_Distance when PostgreSQL is connected (Haversine fallback locally)
-    postgis_dists = await pg_store.query_postgis_distances(batch.donor_lat, batch.donor_lng)
-    if not postgis_dists:
-        await asyncio.sleep(0.3)
-    allocations: list[AllocationLeg] = []
 
-    safe_trays = [t for t in batch.trays if t.haccp_status != "UNSAFE" and t.assigned_tier != 3]
-    unsafe_trays = [t for t in batch.trays if t.haccp_status == "UNSAFE" or t.assigned_tier == 3]
+def allocate(w, b, now):
+    balance = b["budget"] - metrics(b)["cost"]
+    nodes = [dict(n, state="unconfirmed") if now >= n["until"] else n
+             for n in w["partners"].values()]
+    choices, b["reasons"] = plan(b["lots"], nodes, balance, (b["deadline"]-now)//60, b["excluded"])
+    for n, split in choices:
+        w["partners"][n["id"]]["free"] -= sum(split.values())
+        for i, g in split.items():
+            b["lots"][int(i)]["left"] -= g
+        leg = dict(id=uid(), partner=n["id"], name=n["name"], tier=n["tier"], split=split,
+                   price=n["price"], eta=n["eta"], status="offered", received=0,
+                   expires=min(now+600, b["deadline"]-n["eta"]*60+1, n["until"]),
+                   pickup=secrets.token_urlsafe(24), dropoff=secrets.token_urlsafe(24))
+        b["legs"].append(leg)
+        w["messages"].append(dict(batch=b["id"], leg=leg["id"], partner=n["id"], at=now,
+                                  status="simulation" if w["demo"] else "pending",
+                                  body=f'{b["id"]} {leg["id"]} • {sum(split.values())/1000:g} kg'))
+    b["status"] = "planning"
+    refresh(b)
+    log(b, now, "plan_updated", f'{b["remaining"]/1000:g} kg · AED {metrics(b)["cost"]/100:g}')
 
-    # --- Tier 1 Priority (Free Vetted Charities) ---
-    remaining_safe_kg = sum(t.weight_kg for t in safe_trays)
-    safe_item_names = [t.name for t in safe_trays]
 
-    tier1_candidates = [
-        n for n in capacity_registry.list_nodes() if n["tier"] == 1 and n["available_fridge_kg"] > 0
-    ]
-    # Rank by reliability & proximity (PostGIS ST_Distance or Haversine)
-    tier1_candidates.sort(
-        key=lambda n: (
-            -n["reliability_score"],
-            postgis_dists.get(n["id"], haversine_km(batch.donor_lat, batch.donor_lng, n["lat"], n["lng"])),
-        )
-    )
+CLOSED = {"recalled", "rejected", "cancelled", "completed"}
+WAITING = {"review", "correction", "paused"}
 
-    for cand in tier1_candidates:
-        if remaining_safe_kg <= 0.1:
-            break
-        reserved = await capacity_registry.reserve_capacity(cand["id"], remaining_safe_kg)
-        if reserved <= 0:
+
+def expire(w, now):
+    for b in w["batches"].values():
+        if b["status"] in CLOSED | WAITING:
             continue
-        node_after = capacity_registry.get(cand["id"])
-        if node_after:
-            await pg_store.sync_recipient_capacity(cand["id"], node_after.available_fridge_kg)
-        dist = postgis_dists.get(cand["id"], haversine_km(batch.donor_lat, batch.donor_lng, cand["lat"], cand["lng"]))
-        allocations.append(
-            AllocationLeg(
-                id=f"leg-{uuid.uuid4().hex[:6]}",
-                tier=1,
-                recipient_id=cand["id"],
-                recipient_name=cand["name"],
-                recipient_lang=cand["preferred_lang"],
-                recipient_lat=cand["lat"],
-                recipient_lng=cand["lng"],
-                distance_km=dist,
-                allocated_kg=reserved,
-                items=safe_item_names[:2],
-                courier_provider="Quiqup Cold-Chain Van",
-                courier_vehicle="Chilled Van (3.5°C)",
-                courier_eta_mins=max(11, int(dist * 1.6)),
-                pickup_qr_token=f"PK-{uuid.uuid4().hex[:6].upper()}",
-                dropoff_qr_token=f"DR-{uuid.uuid4().hex[:6].upper()}",
-            )
-        )
-        remaining_safe_kg = round(remaining_safe_kg - reserved, 2)
-
-    # --- Tier 2 Overflow (Discounted B2B Staff Canteens) ---
-    if remaining_safe_kg > 0.1:
-        tier2_nodes = [
-            n for n in capacity_registry.list_nodes() if n["tier"] == 2 and n["available_fridge_kg"] > 0
-        ]
-        for cand in tier2_nodes:
-            if remaining_safe_kg <= 0.1:
-                break
-            reserved = await capacity_registry.reserve_capacity(cand["id"], remaining_safe_kg)
-            if reserved <= 0:
-                continue
-            dist = haversine_km(batch.donor_lat, batch.donor_lng, cand["lat"], cand["lng"])
-            recovery_usd = round(reserved * 2.4, 2)
-            fee_usd = round(recovery_usd * 0.10, 2)
-            allocations.append(
-                AllocationLeg(
-                    id=f"leg-{uuid.uuid4().hex[:6]}",
-                    tier=2,
-                    recipient_id=cand["id"],
-                    recipient_name=cand["name"],
-                    recipient_lang=cand["preferred_lang"],
-                    recipient_lat=cand["lat"],
-                    recipient_lng=cand["lng"],
-                    distance_km=dist,
-                    allocated_kg=reserved,
-                    items=safe_item_names[:2],
-                    courier_provider="Uber Direct Chilled",
-                    courier_vehicle="Insulated Cargo Van (4°C)",
-                    courier_eta_mins=max(14, int(dist * 1.7)),
-                    pickup_qr_token=f"PK-{uuid.uuid4().hex[:6].upper()}",
-                    dropoff_qr_token=f"DR-{uuid.uuid4().hex[:6].upper()}",
-                    estimated_recovery_usd=recovery_usd,
-                    orchestration_fee_usd=fee_usd,
-                )
-            )
-            remaining_safe_kg = round(remaining_safe_kg - reserved, 2)
-
-    # --- Tier 3 Zero-Landfill Compost / Bio-Energy ---
-    if unsafe_trays:
-        compost_kg = round(sum(t.weight_kg for t in unsafe_trays), 2)
-        compost_node = capacity_registry.get("compost-1")
-        if compost_node:
-            dist = haversine_km(batch.donor_lat, batch.donor_lng, compost_node.lat, compost_node.lng)
-            allocations.append(
-                AllocationLeg(
-                    id=f"leg-{uuid.uuid4().hex[:6]}",
-                    tier=3,
-                    recipient_id=compost_node.id,
-                    recipient_name=compost_node.name,
-                    recipient_lang=compost_node.preferred_lang,
-                    recipient_lat=compost_node.lat,
-                    recipient_lng=compost_node.lng,
-                    distance_km=dist,
-                    allocated_kg=compost_kg,
-                    items=[t.name for t in unsafe_trays],
-                    courier_provider="Dubai Bio-Waste Hauler",
-                    courier_vehicle="Sealed Organic Bin Truck",
-                    courier_eta_mins=35,
-                    pickup_qr_token=f"PK-{uuid.uuid4().hex[:6].upper()}",
-                    dropoff_qr_token=f"DR-{uuid.uuid4().hex[:6].upper()}",
-                )
-            )
-
-    batch.allocations = allocations
-    dur_ms = int((time.perf_counter() - t0) * 1000)
-
-    summary_parts = [f"T{a.tier}: {a.recipient_name.split('(')[0].strip()} ({a.allocated_kg:.0f} kg)" for a in allocations]
-    _record_event(
-        batch,
-        agent="3. 3-Tier Allocation Agent",
-        action="PostGIS Radius + Atomic Fridge Lock Split",
-        detail=" | ".join(summary_parts),
-        duration_ms=dur_ms,
-        tokens_used=420,
-        cost_usd=0.008,
-    )
-    return {}
+        changed = False
+        for leg in b["legs"]:
+            if leg["status"] in ("offered", "accepted") and now >= leg["expires"]:
+                cancel(w, b, leg, now)
+                b["excluded"].append(leg["partner"])
+                changed = True
+            elif leg["status"] in ("booked", "picked") and now >= b["deadline"]:
+                b["status"] = "paused"
+                log(b, now, "deadline_elapsed")
+        if changed and b["status"] != "paused":
+            allocate(w, b, now)
 
 
-async def dispatch_node(state: GraphState) -> GraphState:
-    t0 = time.perf_counter()
-    batch = batch_store.get(state["batch_id"])
-    assert batch is not None
-
-    await asyncio.sleep(0.4)
-    for leg in batch.allocations:
-        if leg.status != "DISPATCHED":
-            continue
-        node = capacity_registry.get(leg.recipient_id)
-        phone = node.whatsapp_phone if node else "+971500000000"
-        body, en_body = build_localized_dispatch_message(leg, batch.donor_site_name)
-        msg = await send_whatsapp_message(
-            recipient_name=leg.recipient_name,
-            phone=phone,
-            language=leg.recipient_lang,
-            body=body,
-            translated_en=en_body,
-        )
-        batch.whatsapp_messages.append(msg)
-
-    batch.status = "DISPATCHED"
-    dur_ms = int((time.perf_counter() - t0) * 1000)
-    _record_event(
-        batch,
-        agent="4. Self-Healing Dispatch Agent",
-        action="Cold-Chain Booking + Localized WhatsApp & Dual QR",
-        detail=(
-            f"Booked {len(batch.allocations)} chilled/bio-waste routes and sent "
-            f"{len(batch.allocations)} localized WhatsApp alerts with Dual-QR tokens."
-        ),
-        duration_ms=dur_ms,
-        tokens_used=310,
-        cost_usd=0.006,
-    )
-    return {}
-
-
-def _route_after_haccp(state: GraphState) -> str:
-    if state.get("requires_hitl"):
-        return END
-    return "allocation"
-
-
-def build_rescue_graph():
-    graph = StateGraph(GraphState)
-    graph.add_node("intake", intake_node)
-    graph.add_node("haccp_gate", haccp_gate_node)
-    graph.add_node("allocation", allocation_node)
-    graph.add_node("dispatch", dispatch_node)
-
-    graph.set_entry_point("intake")
-    graph.add_edge("intake", "haccp_gate")
-    graph.add_conditional_edges("haccp_gate", _route_after_haccp, {"allocation": "allocation", END: END})
-    graph.add_edge("allocation", "dispatch")
-    graph.add_edge("dispatch", END)
-    return graph.compile()
-
-
-rescue_graph = build_rescue_graph()
-
-
-async def resume_after_hitl(batch_id: str, approved: bool, supervisor_note: str = "") -> RescueBatchState:
-    batch = batch_store.get(batch_id)
-    if not batch:
-        raise ValueError("Batch not found")
-
-    t0 = time.perf_counter()
-    for tray in batch.trays:
-        if tray.haccp_status == "BORDERLINE":
-            if approved:
-                tray.haccp_status = "SAFE"
-                tray.haccp_reason = f"Approved by Kitchen Supervisor ({supervisor_note or 'allergen label verified'})."
-                tray.assigned_tier = 1
+def command(w, b, action, p, now, actor):
+    note = str(p.get("note", "")).strip()[:500]
+    status = b["status"]
+    check(status not in CLOSED or (action == "recall" and status == "completed"), "Case closed")
+    if action in ("cancel", "recall", "pause"):
+        check(note, "Record a reason")
+        if action == "cancel":
+            check(all(l["status"] in ("offered", "accepted", "cancelled") for l in b["legs"]),
+                  "Reconcile active bookings first")
+        if action != "pause":
+            for l in b["legs"]:
+                if l["status"] in ("offered", "accepted", "booked"):
+                    cancel(w, b, l, now)
+        b["status"] = {"cancel":"cancelled", "recall":"recalled", "pause":"paused"}[action]
+    elif action == "correct":
+        check(status == "correction", "No correction requested")
+        updated = Offer.model_validate(p["offer"])
+        tmp = new_batch(w, updated, now, actor)
+        del w["batches"][tmp["id"]]
+        tmp.update(id=b["id"], events=b["events"])
+        b.update(tmp)
+    elif action in ("review", "return", "reject"):
+        check(status == "review" and note, "Review and evidence reference required")
+        if action in ("return", "reject"):
+            b["status"] = "correction" if action == "return" else "rejected"
+        else:
+            check(now < b["deadline"], "Window closed. Return for correction")
+            choices = p.get("decisions", [])
+            check(len(choices) == len(b["lots"]), "Review every lot")
+            for lot, choice in zip(b["lots"], choices):
+                check(choice in ("release", "reject", "recycle"), "Select a decision")
+                check(choice != "release" or releaseable(lot), "Missing verified records or ineligible lot")
+                lot["decision"] = choice
+            if all(c == "reject" for c in choices):
+                b["status"] = "rejected"
             else:
-                tray.haccp_status = "UNSAFE"
-                tray.haccp_reason = f"Rejected by Kitchen Supervisor -> routed to Tier 3 Compost."
-                tray.assigned_tier = 3
-
-    metrics = compute_esg_metrics(batch.trays)
-    batch.safe_kg = float(metrics["safe_kg"])
-    batch.unsafe_kg = float(metrics["unsafe_kg"])
-    batch.meals_saved = int(metrics["meals_saved"])
-    batch.co2e_avoided_kg = float(metrics["co2e_avoided_kg"])
-    batch.value_recovered_usd = float(metrics["value_recovered_usd"])
-    batch.hitl_reason = None
-
-    _record_event(
-        batch,
-        agent="2. Neuro-Symbolic HACCP Gate (HITL)",
-        action="Supervisor Sign-Off Received",
-        detail=f"Supervisor {'APPROVED' if approved else 'REJECTED to Tier 3'} borderline trays.",
-        duration_ms=int((time.perf_counter() - t0) * 1000) + 120,
-        status="done",
-    )
-
-    await allocation_node({"batch_id": batch_id})
-    await dispatch_node({"batch_id": batch_id})
-    return batch
-
-
-async def trigger_self_healing_reroute(
-    batch_id: str,
-    exception_type: str = "shelter_full",
-    affected_recipient_id: str = "shelter-a",
-) -> RescueBatchState:
-    """
-    Autonomous ~3-second Self-Healing Loop:
-    - Releases Shelter A's Redis/DB fridge lock and marks capacity 0 kg
-    - Recalculates optimal split across Shelter C (Tier 1 backup) + Tier 2 Staff Canteen
-    - Re-dispatches chilled courier + sends localized WhatsApp updates with ZERO human clicks!
-    """
-    batch = batch_store.get(batch_id)
-    if not batch:
-        raise ValueError("Batch not found")
-
-    t0 = time.perf_counter()
-    batch.status = "HEALING"
-    batch_store.save(batch)
-
-    # Find active leg for affected recipient (or first active Tier 1 leg)
-    target_leg = next(
-        (a for a in batch.allocations if a.recipient_id == affected_recipient_id and a.status in ("DISPATCHED", "REROUTED")),
-        None,
-    )
-    if not target_leg:
-        target_leg = next(
-            (a for a in batch.allocations if a.tier == 1 and a.status in ("DISPATCHED", "REROUTED")),
-            None,
-        )
-    if not target_leg:
-        batch.status = "DISPATCHED"
-        batch_store.save(batch)
-        return batch
-
-    # Log inbound WhatsApp / webhook exception
-    affected_node = capacity_registry.get(target_leg.recipient_id)
-    if exception_type == "courier_cancel":
-        batch.whatsapp_messages.append(
-            WhatsAppMessage(
-                id=f"wa-{uuid.uuid4().hex[:8]}",
-                direction="inbound",
-                sender_role="Courier Webhook",
-                recipient_name=target_leg.courier_provider,
-                phone="+971509998877",
-                language="en",
-                body=f"ALERT: Driver cancelled pickup for {target_leg.allocated_kg:.1f} kg (vehicle AC fault).",
-                timestamp=_now_str(),
-            )
-        )
-        await asyncio.sleep(1.1)
-        target_leg.courier_provider = "Aramex Cold-Chain Express (Backup)"
-        target_leg.courier_eta_mins = 14
-        target_leg.status = "REROUTED"
-        batch.self_healed_count += 1
-        batch.status = "DISPATCHED"
-        dur_ms = int((time.perf_counter() - t0) * 1000)
-        _record_event(
-            batch,
-            agent="4. Self-Healing Dispatch Agent",
-            action="Autonomous Courier Failover (~2s)",
-            detail=f"Rebooked backup chilled van ({target_leg.courier_provider}, ETA 14m) with zero human clicks.",
-            duration_ms=dur_ms,
-            tokens_used=240,
-            cost_usd=0.004,
-            status="healed",
-        )
-        return batch
-
-    # Default flagship curveball: Shelter A reports FULL fridge capacity via WhatsApp
-    batch.whatsapp_messages.append(
-        WhatsAppMessage(
-            id=f"wa-{uuid.uuid4().hex[:8]}",
-            direction="inbound",
-            sender_role="Shelter Coordinator (WhatsApp)",
-            recipient_name=target_leg.recipient_name,
-            phone=affected_node.whatsapp_phone if affected_node else "+971501112201",
-            language="ar",
-            body="FULL — عذراً، الثلاجة ممتلئة بالكامل اليوم ولا يمكننا استقبال 22 كجم.",
-            translated_en=f"FULL — Sorry, our fridge is completely full today and cannot receive {target_leg.allocated_kg:.0f} kg.",
-            timestamp=_now_str(),
-        )
-    )
-    batch_store.save(batch)
-
-    await asyncio.sleep(1.0)
-    await capacity_registry.mark_full_and_release(target_leg.recipient_id)
-    await pg_store.sync_recipient_capacity(target_leg.recipient_id, 0.0)
-    orphaned_kg = target_leg.allocated_kg
-    target_leg.status = "SUPERSEDED"
-
-    new_legs: list[AllocationLeg] = []
-    # Reassign first to backup Tier 1 shelter (Shelter C), then overflow to Tier 2 Staff Canteen
-    candidates = [
-        n
-        for n in capacity_registry.list_nodes()
-        if n["tier"] in (1, 2) and n["id"] != target_leg.recipient_id and n["available_fridge_kg"] > 0
-    ]
-    candidates.sort(key=lambda n: (n["tier"], -n["available_fridge_kg"]))
-
-    remaining = orphaned_kg
-    for cand in candidates:
-        if remaining <= 0.1:
-            break
-        reserved = await capacity_registry.reserve_capacity(cand["id"], remaining)
-        if reserved <= 0:
-            continue
-        dist = haversine_km(batch.donor_lat, batch.donor_lng, cand["lat"], cand["lng"])
-        recovery_usd = round(reserved * 2.5, 2) if cand["tier"] == 2 else 0.0
-        fee_usd = round(recovery_usd * 0.10, 2) if cand["tier"] == 2 else 0.0
-        leg = AllocationLeg(
-            id=f"leg-{uuid.uuid4().hex[:6]}",
-            tier=cand["tier"],
-            recipient_id=cand["id"],
-            recipient_name=cand["name"],
-            recipient_lang=cand["preferred_lang"],
-            recipient_lat=cand["lat"],
-            recipient_lng=cand["lng"],
-            distance_km=dist,
-            allocated_kg=reserved,
-            items=target_leg.items,
-            courier_provider="Quiqup Cold-Chain Van (Rerouted)",
-            courier_vehicle="Chilled Van (3.5°C)",
-            courier_eta_mins=max(12, int(dist * 1.5)),
-            status="REROUTED",
-            pickup_qr_token=f"PK-{uuid.uuid4().hex[:6].upper()}",
-            dropoff_qr_token=f"DR-{uuid.uuid4().hex[:6].upper()}",
-            estimated_recovery_usd=recovery_usd,
-            orchestration_fee_usd=fee_usd,
-        )
-        new_legs.append(leg)
-        batch.allocations.append(leg)
-        remaining = round(remaining - reserved, 2)
-
-        node = capacity_registry.get(leg.recipient_id)
-        body, en_body = build_localized_dispatch_message(leg, batch.donor_site_name)
-        wa_msg = await send_whatsapp_message(
-            recipient_name=leg.recipient_name,
-            phone=node.whatsapp_phone if node else "+971500000000",
-            language=leg.recipient_lang,
-            body=body,
-            translated_en=en_body,
-            sender_role="CircaPlate Self-Healing Agent",
-        )
-        batch.whatsapp_messages.append(wa_msg)
-
-    batch.self_healed_count += 1
-    batch.status = "DISPATCHED"
-    dur_ms = int((time.perf_counter() - t0) * 1000)
-
-    reroute_summary = " + ".join(f"{l.recipient_name.split('(')[0].strip()} ({l.allocated_kg:.0f} kg)" for l in new_legs)
-    _record_event(
-        batch,
-        agent="4. Self-Healing Dispatch Agent",
-        action=f"Autonomous Self-Healing Recovery ({dur_ms / 1000:.1f}s)",
-        detail=(
-            f"Released {target_leg.recipient_name.split('(')[0].strip()} lock, reassigned "
-            f"{orphaned_kg:.0f} kg -> {reroute_summary}, and updated courier + WhatsApp with 0 human clicks."
-        ),
-        duration_ms=dur_ms,
-        tokens_used=380,
-        cost_usd=0.007,
-        status="healed",
-    )
-    return batch
-
-
-async def verify_dual_qr_and_issue_esg(batch_id: str) -> RescueBatchState:
-    """Agent 5: Verify Dual-QR handoffs & mint cryptographically signed Scope 3 ESG Certificate."""
-    batch = await batch_store.get_async(batch_id)
-    if not batch:
-        raise ValueError("Batch not found")
-
-    t0 = time.perf_counter()
-    for leg in batch.allocations:
-        if leg.status != "SUPERSEDED":
-            leg.pickup_verified = True
-            leg.dropoff_verified = True
-            leg.status = "DELIVERED"
-
-    sig = compute_certificate_signature(batch)
-    cert_id = f"ESG-{batch.batch_id[-6:].upper()}"
-    settings = get_settings()
-    verify_url = f"{settings.public_app_url}/esg/{cert_id}"
-
-    batch.esg_certificate = ESGCertificateSummary(
-        certificate_id=cert_id,
-        batch_id=batch.batch_id,
-        issued_at=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
-        meals_saved=batch.meals_saved,
-        safe_food_kg=batch.safe_kg,
-        compost_diverted_kg=batch.unsafe_kg,
-        total_diverted_kg=batch.total_kg,
-        landfill_diverted_pct=batch.landfill_diverted_pct,
-        co2e_avoided_kg=batch.co2e_avoided_kg,
-        value_recovered_usd=batch.value_recovered_usd,
-        sha256_signature=sig,
-        pdf_url=f"/api/rescues/{batch.batch_id}/esg.pdf",
-        json_url=f"/api/rescues/{batch.batch_id}/esg.json",
-    )
-
-    # Generate PDF and archive permanently to Azure Blob Storage (`esg-certificates`)
-    pdf_bytes = generate_esg_pdf_bytes(batch, verify_url=verify_url)
-    blob_pdf_url = await upload_esg_pdf(cert_id, pdf_bytes)
-    if blob_pdf_url:
-        batch.esg_certificate.pdf_url = blob_pdf_url
-
-    batch.status = "COMPLETED"
-
-    dur_ms = int((time.perf_counter() - t0) * 1000)
-    _record_event(
-        batch,
-        agent="5. ESG & Impact Ledger Agent",
-        action="Dual-QR Verified & Scope 3 PDF Signed",
-        detail=(
-            f"Issued {cert_id} (SHA-256: {sig[:12]}...) — {batch.meals_saved} meals saved, "
-            f"{batch.co2e_avoided_kg:.1f} kg CO2e avoided, 100% zero-landfill"
-            + (" [Archived to Azure Blob]" if blob_pdf_url else ".")
-        ),
-        duration_ms=dur_ms,
-        tokens_used=90,
-        cost_usd=0.001,
-        status="done",
-    )
-    await pg_store.persist_batch(batch)
-    return batch
-
-
-async def verify_single_qr_token(token: str) -> dict[str, Any]:
-    """Verify an individual Pickup (PK-...) or Dropoff (DR-...) QR token from /handoff/[token]."""
-    batch: Optional[RescueBatchState] = None
-    leg_id: Optional[str] = None
-    qr_type: Optional[str] = None
-
-    # Search in-memory batches first
-    for b in batch_store.batches.values():
-        for leg in b.allocations:
-            if leg.pickup_qr_token == token:
-                batch, leg_id, qr_type = b, leg.id, "pickup"
-                break
-            if leg.dropoff_qr_token == token:
-                batch, leg_id, qr_type = b, leg.id, "dropoff"
-                break
-        if batch:
-            break
-
-    # Fall back to PostgreSQL lookup across restarts
-    if not batch:
-        pg_hit = await pg_store.load_batch_by_qr_token(token)
-        if pg_hit:
-            batch, leg_id, qr_type = pg_hit
-            batch_store.batches[batch.batch_id] = batch
-
-    if not batch or not leg_id or not qr_type:
-        raise ValueError("QR handoff token not found")
-
-    target_leg = next(l for l in batch.allocations if l.id == leg_id)
-    if qr_type == "pickup":
-        target_leg.pickup_verified = True
-        if target_leg.status in ("DISPATCHED", "REROUTED"):
-            target_leg.status = "PICKED_UP"
+                allocate(w, b, now)
+    elif action == "resume":
+        check(status == "paused" and note and now < b["deadline"], "Supervisor review required")
+        if not any(l["decision"] != "pending" for l in b["lots"]):
+            b["status"] = "review"
+        else:
+            b["status"] = "planning"
+            refresh(b)
+            expire(w, now)
     else:
-        target_leg.pickup_verified = True
-        target_leg.dropoff_verified = True
-        target_leg.status = "DELIVERED"
-
-    # If all active legs are delivered, automatically mint the Scope 3 ESG Certificate!
-    active_legs = [l for l in batch.allocations if l.status != "SUPERSEDED"]
-    if active_legs and all(l.dropoff_verified for l in active_legs):
-        batch = await verify_dual_qr_and_issue_esg(batch.batch_id)
-    else:
-        batch_store.save(batch)
-        await pg_store.persist_batch(batch)
-
-    return {
-        "token": token,
-        "qr_type": qr_type,
-        "leg": target_leg.model_dump(),
-        "batch_id": batch.batch_id,
-        "batch_status": batch.status,
-        "esg_certificate": batch.esg_certificate.model_dump() if batch.esg_certificate else None,
-    }
+        check(status not in WAITING, "Resolve the hold first")
+        if action == "replan":
+            check(b["remaining"] > 0 and now < b["deadline"], "No open planning window")
+            limit = int(p.get("budget", b["budget"]))
+            check(metrics(b)["cost"] <= limit <= 10000000, "Invalid budget")
+            b["budget"] = limit
+            allocate(w, b, now)
+        else:
+            leg = next((l for l in b["legs"] if l["id"] == p.get("leg")), None)
+            check(leg and leg["status"] not in ("cancelled", "received"), "Inactive route")
+            ls = leg["status"]
+            n = w["partners"][leg["partner"]]
+            amount = sum(leg["split"].values())
+            if action in ("full", "decline", "driver_cancel", "delay"):
+                if ls == "picked":
+                    b["status"] = "paused"
+                else:
+                    check(ls != "booked" or action == "driver_cancel", "Confirm booking cancellation first")
+                    cancel(w, b, leg, now, action == "full")
+                    if action != "driver_cancel":
+                        b["excluded"].append(leg["partner"])
+                    allocate(w, b, now)
+            elif action == "accept":
+                check(ls == "offered", "Offer no longer open")
+                accepted = int(p.get("grams", amount))
+                check(0 < accepted <= amount, "Invalid accepted quantity")
+                leg["status"] = "accepted"
+                if accepted < amount:
+                    excess = amount-accepted
+                    for i in list(leg["split"]):
+                        back = min(excess, leg["split"][i])
+                        b["lots"][int(i)]["left"] += back
+                        leg["split"][i] -= back
+                        excess -= back
+                    n.update(free=0, state="full")
+                    b["excluded"].append(leg["partner"])
+                    allocate(w, b, now)
+            elif action in ("book", "pickup"):
+                check(now+leg["eta"]*60 <= b["deadline"], "Insufficient time. Escalate")
+                if action == "book":
+                    check(ls == "accepted" and note, "Enter confirmed carrier reference")
+                    check(not any(l.get("booking") == note for case in w["batches"].values()
+                                  for l in case["legs"]), "Booking reference already used")
+                    leg.update(status="booked", booking=note)
+                else:
+                    check(ls == "booked", "Booking required before pickup")
+                    leg.update(status="picked", collected=now)
+            elif action == "receive":
+                check(ls == "picked" and now < b["deadline"], "Confirm pickup and deadline first")
+                g = p.get("grams")
+                check(type(g) is int and 0 <= g <= amount, "Check delivered weight")
+                leg.update(received=g, delivered=now, status="received" if g == amount else "discrepancy")
+            elif action == "resolve":
+                check(ls == "discrepancy" and note, "Record the outcome")
+                leg.update(status="received", resolution=note)
+            else:
+                raise ValueError("Unknown action")
+            refresh(b)
+    log(b, now, action, note, actor)

@@ -1,457 +1,293 @@
-from __future__ import annotations
-
-import asyncio
-import base64
+"""CircaPlate operations API. Demo sessions never write to a live ledger."""
 import json
-import uuid
+import os
+import re
+import time
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
-from typing import Optional
+from io import BytesIO
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, PlainTextResponse, Response, StreamingResponse
-
-from app.adapters.ai_client import strip_exif_and_encode
-from app.adapters.blob_storage import upload_rescue_photo
-from app.agents.workflow import (
-    batch_store,
-    rescue_graph,
-    resume_after_hitl,
-    trigger_self_healing_reroute,
-    verify_dual_qr_and_issue_esg,
-    verify_single_qr_token,
-)
+from fastapi import FastAPI, Request, HTTPException, Response, UploadFile, Form
+from fastapi.responses import JSONResponse
+from pydantic import ValidationError
+from app.agents.workflow import (Offer, Partner, fresh, check, uid, command, new_batch, metrics,
+                                 releaseable, CLOSED, log)
+from app.ledger import ledger
 from app.config import get_settings
-from app.db import pg_store
-from app.pdf.esg_cert import generate_esg_pdf_bytes
-from app.rules.haccp import HACCP_KNOWLEDGE_BASE
-from app.schemas import RescueBatchState, WhatsAppMessage
-from app.seed.dubai_network import capacity_registry
+from app.adapters.ai_client import transcribe_voice_note, analyze_surplus_multimodal
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI):
-    await pg_store.init()
+async def lifespan(app):
+    await ledger.start()
     yield
+    if ledger.pool:
+        await ledger.pool.close()
 
 
-app = FastAPI(
-    title="CircaPlate AI — Multi-Agent Food Rescue API",
-    version="1.0.0",
-    lifespan=lifespan,
-)
+app = FastAPI(lifespan=lifespan, title="CircaPlate operations", version="2.0")
+ACCESS = {
+    "chef": {"submit", "correct"},
+    "supervisor": {"review", "reject", "return", "resume", "recall", "resolve", "pause"},
+    "operations": {"partner", "replan", "cancel", "pause", "delay", "driver_cancel", "book", "notify"},
+    "courier": {"pickup", "driver_cancel", "delay", "pause"},
+    "recipient": {"accept", "decline", "full", "receive", "pause"},
+    "analyst": set(),
+}
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+
+def identity(req):
+    key = req.headers.get("authorization", "").removeprefix("Bearer ")
+    if key:
+        profile = json.loads(os.getenv("OPERATIONS_KEYS", "{}")).get(key)
+        if not profile:
+            raise HTTPException(403, "Invalid workspace key")
+        return "org:"+profile["org"], profile["role"], profile.get("partner"), profile["name"]
+    demo = req.headers.get("x-demo", "")
+    if not re.fullmatch(r"[a-f0-9-]{32,40}", demo):
+        raise HTTPException(401, "Choose a workspace")
+    return "demo:"+demo, "demo", None, "demo"
+
+
+def permit(role, action):
+    if role not in ("demo", "admin") and action not in ACCESS.get(role, set()):
+        raise HTTPException(403, "Action unavailable for this role")
+
+
+@app.exception_handler(ValueError)
+async def invalid(req, exc):
+    if isinstance(exc, ValidationError):
+        e = exc.errors()[0]
+        message = ".".join(map(str, e["loc"]))+" · "+e["msg"]
+    else:
+        message = str(exc)
+    return JSONResponse({"detail": message}, status_code=422)
 
 
 @app.get("/api/health")
 async def health():
-    settings = get_settings()
-    return {
-        "status": "ok",
-        "service": "circaplate-api",
-        "azure_openai_configured": settings.has_azure_openai,
-        "postgres_configured": settings.is_postgres,
-        "postgres_connected": pg_store.pool is not None,
-        "postgis_ready": pg_store.postgis_ready,
-        "pgvector_ready": pg_store.pgvector_ready,
-        "blob_storage_configured": bool(settings.azure_storage_connection_string),
-        "redis_configured": bool(settings.redis_url),
-        "whatsapp_provider": settings.whatsapp_provider,
-        "haccp_rules_loaded": len(HACCP_KNOWLEDGE_BASE),
-    }
+    if ledger.pool:
+        await ledger.pool.fetchval("SELECT 1")
+    s = get_settings()
+    return dict(version=2, database="PostgreSQL" if ledger.pool else "SQLite",
+                extraction=s.has_azure_openai, messaging=s.whatsapp_provider)
 
 
-@app.get("/api/network")
-async def get_network():
-    return {
-        "city": "Dubai, UAE",
-        "donor_default": {
-            "name": "Jumeirah Creekside Hotel — Main Banquet Kitchen",
-            "lat": 25.2425,
-            "lng": 55.3412,
-        },
-        "recipients": capacity_registry.list_nodes(),
-        "haccp_rules": HACCP_KNOWLEDGE_BASE,
-    }
+def snapshot(w, role, partner, now):
+    limited = role in ("courier", "recipient")
+    cases = []
+    for b in reversed(list(w["batches"].values())):
+        legs = [l.copy() for l in b["legs"] if not limited or l["partner"] == partner]
+        if limited and not legs:
+            continue
+        for l in legs:
+            if role not in ("demo", "operations", "admin"):
+                l.pop("pickup")
+                l.pop("dropoff")
+        row = dict(b, legs=legs, metrics=metrics(b), eligible=[releaseable(t) for t in b["lots"]])
+        if limited:
+            row.update(events=[], reasons=[])
+        cases.append(row)
+    nodes = [dict(n, state="unconfirmed") if n["until"] <= now else n.copy()
+             for n in w["partners"].values() if not limited or n["id"] == partner]
+    for n in nodes:
+        if role not in ("admin", "operations"):
+            n.pop("phone", None)
+    return dict(demo=w["demo"], role=role, batches=cases, partners=nodes,
+                messages=[m for m in w["messages"] if not limited or m["partner"] == partner],
+                version=w["version"], now=now, permissions=sorted(ACCESS.get(role, set())))
 
 
-@app.post("/api/network/reset")
-async def reset_network():
-    capacity_registry.reset()
-    await pg_store.reset_recipient_capacities()
-    return {"status": "reset", "recipients": capacity_registry.list_nodes()}
+@app.get("/api/workspace")
+async def workspace(request: Request, response: Response):
+    key, role, partner, _ = identity(request)
+    now = int(time.time())
+    if role == "gateway":
+        raise HTTPException(403)
+    response.headers["Cache-Control"] = "private, no-store"
+    async with ledger.lock(key, now) as w:
+        return snapshot(w, role, partner, now)
 
 
-@app.get("/api/rescues")
-async def list_rescues():
-    rows = await pg_store.list_recent_batches(limit=10)
-    if rows:
-        return {"batches": rows}
-    return {
-        "batches": [
-            {
-                "batch_id": b.batch_id,
-                "donor_site_name": b.donor_site_name,
-                "source_channel": b.source_channel,
-                "status": b.status,
-                "total_kg": b.total_kg,
-                "meals_saved": b.meals_saved,
-                "co2e_avoided_kg": b.co2e_avoided_kg,
-                "ai_cost_usd": b.total_ai_cost_usd,
-                "created_at": b.created_at,
-            }
-            for b in reversed(list(batch_store.batches.values())[-10:])
-        ]
-    }
+def edit_partner(w, data, now):
+    node = Partner.model_validate(data.get("partner", {})).model_dump()
+    pid = data.get("id") or uid()
+    old = w["partners"].get(pid)
+    check(old or len(w["partners"]) < 10, "Maximum ten partners per area")
+    if old:
+        check(not any(l["partner"] == pid and l["status"] not in ("received", "cancelled")
+                      for b in w["batches"].values() for l in b["legs"]),
+              "Resolve active reservations before editing the partner")
+    check(not node["phone"] or all(p["id"] == pid or p["phone"] != node["phone"]
+                                   for p in w["partners"].values()), "Phone already registered")
+    w["partners"][pid] = dict(node, id=pid, until=now+3600)
 
 
-@app.post("/api/rescues/start")
-async def start_rescue(
-    donor_site: str = Form("Jumeirah Creekside Hotel — Main Banquet Kitchen"),
-    text_note: str = Form(""),
-    language: str = Form("en"),
-    source_channel: str = Form("web"),
-    preset_scenario: Optional[str] = Form(None),
-    photo: Optional[UploadFile] = File(None),
-    audio: Optional[UploadFile] = File(None),
-):
-    # Reset capacities if all Tier 1 shelters are depleted so demo runs stay crisp
-    t1_avail = sum(n["available_fridge_kg"] for n in capacity_registry.list_nodes() if n["tier"] == 1)
-    if t1_avail < 10:
-        capacity_registry.reset()
-
-    image_bytes: Optional[bytes] = None
-    photo_preview_url: Optional[str] = None
-    if photo and photo.filename:
-        raw = await photo.read()
-        if raw:
-            image_bytes, b64 = strip_exif_and_encode(raw)
-            photo_preview_url = f"data:image/jpeg;base64,{b64}"
-
-    audio_bytes: Optional[bytes] = None
-    audio_filename = "voice.webm"
-    if audio and audio.filename:
-        audio_bytes = await audio.read()
-        audio_filename = audio.filename
-
-    batch_id = f"cp-{uuid.uuid4().hex[:8]}"
-    if image_bytes:
-        blob_url = await upload_rescue_photo(batch_id, image_bytes)
-        if blob_url:
-            photo_preview_url = blob_url
-
-    batch = RescueBatchState(
-        batch_id=batch_id,
-        source_channel=source_channel if source_channel in ("web", "whatsapp", "pos") else "web",  # type: ignore[arg-type]
-        donor_site_name=donor_site,
-        created_at=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
-        photo_preview_url=photo_preview_url,
-    )
-
-    # If triggered from WhatsApp intake, log the inbound kitchen WhatsApp message first!
-    if batch.source_channel == "whatsapp":
-        batch.whatsapp_messages.append(
-            WhatsAppMessage(
-                id=f"wa-{uuid.uuid4().hex[:8]}",
-                direction="inbound",
-                sender_role="Kitchen Staff (WhatsApp Intake)",
-                recipient_name="CircaPlate AI Bot",
-                phone="+971558899001",
-                language=language,
-                body=text_note or "[Photo + 5s Voice Note sent via WhatsApp]",
-                media_url=photo_preview_url,
-                timestamp=datetime.now(timezone.utc).strftime("%H:%M:%S UTC"),
-            )
-        )
-
-    batch_store.save(batch)
-
-    await rescue_graph.ainvoke(
-        {
-            "batch_id": batch_id,
-            "image_bytes": image_bytes,
-            "audio_bytes": audio_bytes,
-            "audio_filename": audio_filename,
-            "text_note": text_note,
-            "language": language,
-            "preset_scenario": preset_scenario,
-        }
-    )
-
-    final_batch = batch_store.get(batch_id)
-    assert final_batch is not None
-    return final_batch.model_dump()
+@app.post("/api/actions")
+async def actions(request: Request, data: dict):
+    key, role, partner, actor = identity(request)
+    action, rid = data.get("action"), data.get("request")
+    check(isinstance(action, str) and isinstance(rid, str) and 8 <= len(rid) <= 100, "Missing request ID")
+    permit(role, action)
+    now = int(time.time())
+    async with ledger.lock(key, now) as w:
+        if rid in w["requests"]:
+            return w["requests"][rid]
+        if data.get("version") != w["version"]:
+            raise HTTPException(409, "Updates available. Refresh before confirming.")
+        bid = data.get("batch")
+        if action == "reset":
+            check(w["demo"], "Reset is demo only")
+            w.update(fresh(True, now))
+            w["version"] = data["version"]
+        elif action == "partner":
+            edit_partner(w, data, now)
+        elif action == "submit":
+            offer = Offer.model_validate(data.get("offer", {}))
+            for old in w["batches"].values():
+                if (old["site"] == offer.site and old["status"] not in CLOSED and
+                        [(t["name"].casefold(), t["grams"]) for t in old["lots"]] ==
+                        [(t.name.casefold(), t.grams) for t in offer.lots] and not data.get("distinct")):
+                    raise HTTPException(409, "Possible duplicate · "+old["id"])
+            bid = new_batch(w, offer, now, actor)["id"]
+        else:
+            b = w["batches"].get(bid)
+            check(b, "Select an existing rescue")
+            if role in ("recipient", "courier"):
+                check(any(l["partner"] == partner and l["id"] == data.get("leg") for l in b["legs"]),
+                      "Wrong assignment")
+            if action == "notify":
+                msg = next((m for m in w["messages"] if m["leg"] == data.get("leg") and m["batch"] == bid), None)
+                check(msg and msg["status"] in ("pending", "failed") and not w["demo"], "Check notification status")
+                check(any(l["id"] == msg["leg"] and l["status"] == "offered" for l in b["legs"]),
+                      "Offer no longer active")
+                phone = w["partners"][msg["partner"]]["phone"]
+                check(phone, "Missing partner number")
+                msg["status"] = "sending"
+            else:
+                command(w, b, action, data, now, actor)
+        w["version"] += 1
+        result = dict(id=bid, version=w["version"])
+        w["requests"][rid] = result
+    if action == "notify":
+        from app.adapters.whatsapp import dispatch_offer
+        outcome = await dispatch_offer(phone, msg["body"])
+        async with ledger.lock(key, int(time.time())) as w:
+            next(m for m in w["messages"] if m["leg"] == msg["leg"])["status"] = outcome
+            w["version"] += 1
+    return result
 
 
-@app.get("/api/rescues/latest")
-async def get_latest_rescue():
-    batch = batch_store.latest()
-    if not batch:
-        return {"batch": None}
-    return batch.model_dump()
-
-
-@app.get("/api/rescues/{batch_id}")
-async def get_rescue(batch_id: str):
-    batch = await batch_store.get_async(batch_id)
-    if not batch:
-        raise HTTPException(status_code=404, detail="Rescue batch not found")
-    return batch.model_dump()
-
-
-@app.get("/api/esg/{cert_id}")
-async def get_public_esg_certificate(cert_id: str):
-    """Public audit verification endpoint backing /esg/[certId]."""
-    for b in batch_store.batches.values():
-        if b.esg_certificate and b.esg_certificate.certificate_id == cert_id:
-            return b.model_dump()
-    loaded = await pg_store.load_batch_by_cert_id(cert_id)
-    if not loaded:
-        raise HTTPException(status_code=404, detail="ESG certificate not found")
-    return loaded.model_dump()
-
-
-@app.get("/api/handoff/{token}")
-async def lookup_qr_handoff(token: str):
-    """Lookup Dual-QR token details for mobile /handoff/[token] verification page."""
-    for b in batch_store.batches.values():
-        for leg in b.allocations:
-            if leg.pickup_qr_token == token or leg.dropoff_qr_token == token:
-                qr_type = "pickup" if leg.pickup_qr_token == token else "dropoff"
-                return {
-                    "token": token,
-                    "qr_type": qr_type,
-                    "batch_id": b.batch_id,
-                    "donor_site_name": b.donor_site_name,
-                    "batch_status": b.status,
-                    "leg": leg.model_dump(),
-                    "esg_certificate": b.esg_certificate.model_dump() if b.esg_certificate else None,
-                }
-    pg_hit = await pg_store.load_batch_by_qr_token(token)
-    if not pg_hit:
-        raise HTTPException(status_code=404, detail="QR token not found")
-    b, leg_id, qr_type = pg_hit
-    leg = next(l for l in b.allocations if l.id == leg_id)
-    return {
-        "token": token,
-        "qr_type": qr_type,
-        "batch_id": b.batch_id,
-        "donor_site_name": b.donor_site_name,
-        "batch_status": b.status,
-        "leg": leg.model_dump(),
-        "esg_certificate": b.esg_certificate.model_dump() if b.esg_certificate else None,
-    }
-
-
-@app.post("/api/handoff/{token}/verify")
-async def confirm_qr_handoff(token: str):
-    try:
-        return await verify_single_qr_token(token)
-    except ValueError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
-
-
-@app.get("/api/rescues/{batch_id}/stream")
-async def stream_rescue(batch_id: str):
-    """Real-time Server-Sent Events stream for the Live Telemetry Bar & Pipeline UI."""
-    batch = batch_store.get(batch_id)
-    if not batch:
-        raise HTTPException(status_code=404, detail="Rescue batch not found")
-
-    q = batch_store.subscribe(batch_id)
-
-    async def event_generator():
-        try:
-            yield f"data: {json.dumps(batch.model_dump())}\n\n"
-            while True:
-                try:
-                    data = await asyncio.wait_for(q.get(), timeout=20.0)
-                    yield f"data: {json.dumps(data)}\n\n"
-                except asyncio.TimeoutError:
-                    yield ": keep-alive\n\n"
-        finally:
-            batch_store.unsubscribe(batch_id, q)
-
-    return StreamingResponse(event_generator(), media_type="text/event-stream")
-
-
-@app.post("/api/rescues/{batch_id}/hitl")
-async def hitl_decision(
-    batch_id: str,
-    approved: bool = Form(True),
-    supervisor_note: str = Form("Allergen label checked & verified safe"),
-):
-    try:
-        batch = await resume_after_hitl(batch_id, approved=approved, supervisor_note=supervisor_note)
-        return batch.model_dump()
-    except ValueError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
-
-
-@app.post("/api/rescues/{batch_id}/simulate-exception")
-async def simulate_exception(
-    batch_id: str,
-    exception_type: str = Form("shelter_full"),
-    affected_recipient_id: str = Form("shelter-a"),
-):
-    try:
-        batch = await trigger_self_healing_reroute(
-            batch_id=batch_id,
-            exception_type=exception_type,
-            affected_recipient_id=affected_recipient_id,
-        )
-        return batch.model_dump()
-    except ValueError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
-
-
-@app.post("/api/rescues/{batch_id}/verify-qr")
-async def verify_qr(batch_id: str):
-    try:
-        batch = await verify_dual_qr_and_issue_esg(batch_id)
-        return batch.model_dump()
-    except ValueError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
-
-
-@app.get("/api/webhooks/whatsapp/inbound")
-async def verify_meta_whatsapp_webhook(
-    hub_mode: str = Query("", alias="hub.mode"),
-    hub_verify_token: str = Query("", alias="hub.verify_token"),
-    hub_challenge: str = Query("", alias="hub.challenge"),
-):
-    """Meta WhatsApp Cloud API webhook verification handshake."""
-    settings = get_settings()
-    if hub_mode == "subscribe" and hub_verify_token == settings.meta_whatsapp_verify_token:
-        return PlainTextResponse(content=hub_challenge)
-    raise HTTPException(status_code=403, detail="Invalid Meta WhatsApp verify token")
+@app.post("/api/extract")
+async def extract(request: Request, note: str = Form(""), photo: UploadFile | None = None,
+                  audio: UploadFile | None = None):
+    _, role, _, _ = identity(request)
+    permit(role, "submit")
+    check(note.strip() or photo or audio, "Provide a note, photo or audio")
+    image = await photo.read(8000001) if photo else None
+    sound = await audio.read(8000001) if audio else None
+    check(len(image or b"") <= 8000000 and len(sound or b"") <= 8000000 and len(note) <= 8000,
+          "File or note too large")
+    if sound:
+        words, _, _, _ = await transcribe_voice_note(sound, audio.filename or "voice.webm")
+        note = words+" "+note
+    return await analyze_surplus_multimodal(image, note)
 
 
 @app.post("/api/webhooks/whatsapp/inbound")
-async def inbound_whatsapp_webhook(request: Request):
-    """
-    Bi-Directional WhatsApp Intake & Self-Healing Webhook:
-    - Accepts Twilio form-encoded webhooks, Meta JSON payloads, or In-App Simulator JSON.
-    - If body contains 'FULL', automatically triggers self-healing reroute on latest active batch.
-    - Otherwise starts a brand-new autonomous rescue from the inbound WhatsApp photo/voice/text!
-    """
-    content_type = request.headers.get("content-type", "")
-    body_text = ""
-    language = "ar"
-    sender_phone = "+971558899001"
-    image_bytes: Optional[bytes] = None
-
-    if "application/json" in content_type:
-        payload = await request.json()
-        body_text = payload.get("body") or payload.get("text") or ""
-        language = payload.get("language", "en")
-        sender_phone = payload.get("from", sender_phone)
-        if payload.get("image_base64"):
-            raw = base64.b64decode(payload["image_base64"].split(",")[-1])
-            image_bytes, _ = strip_exif_and_encode(raw)
-    else:
-        form = await request.form()
-        body_text = str(form.get("Body", ""))
-        sender_phone = str(form.get("From", sender_phone)).replace("whatsapp:", "")
-
-    # Check if a charity replied "FULL" to trigger autonomous self-healing!
-    if "FULL" in body_text.upper() or "ممتلئة" in body_text:
-        latest = batch_store.latest()
-        if latest:
-            healed = await trigger_self_healing_reroute(
-                batch_id=latest.batch_id,
-                exception_type="shelter_full",
-                affected_recipient_id="shelter-a",
-            )
-            return {"mode": "self_healing_triggered", "batch": healed.model_dump()}
-
-    # Otherwise treat as zero-hardware Kitchen Staff WhatsApp Intake
-    capacity_registry.reset()
-    batch_id = f"cp-{uuid.uuid4().hex[:8]}"
-    if image_bytes:
-        blob_url = await upload_rescue_photo(batch_id, image_bytes)
-        if blob_url:
-            photo_preview_url = blob_url
-
-    batch = RescueBatchState(
-        batch_id=batch_id,
-        source_channel="whatsapp",
-        donor_site_name="Jumeirah Creekside Hotel (via WhatsApp Bot)",
-        created_at=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
-    )
-    batch.whatsapp_messages.append(
-        WhatsAppMessage(
-            id=f"wa-{uuid.uuid4().hex[:8]}",
-            direction="inbound",
-            sender_role="Kitchen Staff (WhatsApp Intake)",
-            recipient_name="CircaPlate AI Bot",
-            phone=sender_phone,
-            language=language,
-            body=body_text or "Sent buffet surplus photo via WhatsApp",
-            timestamp=datetime.now(timezone.utc).strftime("%H:%M:%S UTC"),
-        )
-    )
-    batch_store.save(batch)
-
-    await rescue_graph.ainvoke(
-        {
-            "batch_id": batch_id,
-            "image_bytes": image_bytes,
-            "text_note": body_text,
-            "language": language,
-            "preset_scenario": None if image_bytes else "flagship",
-        }
-    )
-    final_batch = batch_store.get(batch_id)
-    assert final_batch is not None
-    return {"mode": "whatsapp_intake_dispatched", "batch": final_batch.model_dump()}
+async def reply(request: Request, data: dict):
+    """Authenticated provider gateway normalizes messages. Never use a latest-case shortcut."""
+    key, role, _, actor = identity(request)
+    if role != "gateway":
+        raise HTTPException(403, "Provider gateway required")
+    now = int(time.time())
+    async with ledger.lock(key, now) as w:
+        rid = "inbound:"+str(data.get("message_id", ""))
+        check(len(rid) > 8, "Message ID required")
+        if rid in w["requests"]:
+            return w["requests"][rid]
+        text = str(data.get("body", "")).strip()
+        fields = text.split()
+        match = None
+        if len(fields) == 3:
+            verb, bid, lid = fields
+            action = {"FULL":"full", "ACCEPT":"accept", "DECLINE":"decline",
+                      "ممتلئة":"full", "قبول":"accept", "رفض":"decline"}.get(verb.upper())
+            b = w["batches"].get(bid)
+            if action and b and b["status"] in ("awaiting_recipient", "partial", "in_transit"):
+                match = next((l for l in b["legs"] if l["id"] == lid and l["status"] == "offered"
+                              and data.get("phone") and w["partners"][l["partner"]]["phone"] == data["phone"]), None)
+        if match:
+            command(w, b, action, {"leg":lid}, now, actor)
+        status = "processed" if match else "clarification_required"
+        w["messages"].append(dict(body=text[:500], at=now, status=status, batch=bid if match else "",
+                                  leg=lid if match else "", partner=match["partner"] if match else ""))
+        w["version"] += 1
+        w["requests"][rid] = dict(status=status)
+        return w["requests"][rid]
 
 
-@app.get("/api/rescues/{batch_id}/esg.pdf")
-async def download_esg_pdf(batch_id: str):
-    batch = await batch_store.get_async(batch_id)
-    if not batch:
-        raise HTTPException(status_code=404, detail="Rescue batch not found")
-    settings = get_settings()
-    cert_id = batch.esg_certificate.certificate_id if batch.esg_certificate else f"ESG-{batch_id[-6:].upper()}"
-    verify_url = f"{settings.public_app_url}/esg/{cert_id}"
-    pdf_bytes = generate_esg_pdf_bytes(batch, verify_url=verify_url)
-    return Response(
-        content=pdf_bytes,
-        media_type="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="CircaPlate-Scope3-ESG-{batch_id}.pdf"'},
-    )
+@app.get("/api/report/{bid}")
+async def report(bid: str, request: Request):
+    key, role, _, _ = identity(request)
+    if role not in ("demo", "admin", "analyst", "operations", "supervisor"):
+        raise HTTPException(403)
+    async with ledger.lock(key, int(time.time())) as w:
+        b = w["batches"].get(bid)
+        check(b and b["status"] == "completed", "Reconcile outstanding lots first")
+        m = metrics(b)
+        from reportlab.pdfgen.canvas import Canvas
+        stream = BytesIO()
+        pdf = Canvas(stream)
+        pdf.setFillColorRGB(.04, .25, .21)
+        pdf.setFont("Helvetica-Bold", 21)
+        pdf.drawString(48, 765, "CircaPlate   /   "+("SIMULATION" if w["demo"] else "Receipt report"))
+        pdf.setFont("Helvetica", 13)
+        lines = [bid, "Reported, kg     "+str(m["total"]/1000),
+                 "Donation receipts, kg     "+str(m["donated"]/1000),
+                 "Sale receipts, kg     "+str(m["sold"]/1000),
+                 "Recycling receipts, kg     "+str(m["recycled"]/1000),
+                 "Unconfirmed, kg     "+str((m["total"]-m["received"])/1000),
+                 "Estimated meal equivalents (400 g)     "+str(m["meals"]),
+                 "Confirmed diversion     %.1f%%"%(100*m["received"]/m["total"]),
+                 "This report records receipts. It does not certify avoided emissions."]
+        for i, line in enumerate(lines):
+            pdf.drawString(48, 700-32*i, line)
+        pdf.save()
+        return Response(stream.getvalue(), media_type="application/pdf")
 
 
-@app.get("/api/rescues/{batch_id}/esg.json")
-async def download_esg_json(batch_id: str):
-    batch = await batch_store.get_async(batch_id)
-    if not batch:
-        raise HTTPException(status_code=404, detail="Rescue batch not found")
-    return JSONResponse(
-        content={
-            "schema": "GHG-Protocol-Scope3-Cat5-v1",
-            "batch_id": batch.batch_id,
-            "donor_site": batch.donor_site_name,
-            "certificate": batch.esg_certificate.model_dump() if batch.esg_certificate else None,
-            "metrics": {
-                "total_kg": batch.total_kg,
-                "safe_kg": batch.safe_kg,
-                "compost_kg": batch.unsafe_kg,
-                "meals_saved": batch.meals_saved,
-                "co2e_avoided_kg": batch.co2e_avoided_kg,
-                "value_recovered_usd": batch.value_recovered_usd,
-                "landfill_diverted_pct": batch.landfill_diverted_pct,
-            },
-            "chain_of_custody": [a.model_dump() for a in batch.allocations],
-            "haccp_audit": [t.model_dump() for t in batch.trays],
-        }
-    )
+@app.get("/api/qr/{bid}/{lid}/{phase}")
+async def qr(bid: str, lid: str, phase: str, request: Request):
+    key, role, _, _ = identity(request)
+    if role not in ("demo", "operations", "admin"):
+        raise HTTPException(403)
+    async with ledger.lock(key, int(time.time())) as w:
+        leg = next((l for l in w["batches"].get(bid, {}).get("legs", []) if l["id"] == lid), None)
+        check(leg and phase in ("pickup", "dropoff"), "Route not found")
+        check(leg["status"] == ("booked" if phase == "pickup" else "picked"), "Unexpected phase")
+        import qrcode
+        url = get_settings().public_app_url.rstrip("/")+"/handoff/"+leg[phase]
+        stream = BytesIO()
+        qrcode.make(url).save(stream, format="PNG")
+        return Response(stream.getvalue(), media_type="image/png", headers={"Cache-Control":"no-store"})
+
+
+@app.post("/api/scan/{token}")
+async def scan(token: str, request: Request, data: dict):
+    key, role, partner, actor = identity(request)
+    now = int(time.time())
+    async with ledger.lock(key, now) as w:
+        for b in w["batches"].values():
+            for l in b["legs"]:
+                if token not in (l["pickup"], l["dropoff"]):
+                    continue
+                action = "pickup" if token == l["pickup"] else "receive"
+                permit(role, action)
+                check(role in ("demo","admin") or partner == l["partner"], "Wrong assignment")
+                info = dict(batch=b["id"], name=l["name"], action=action, grams=sum(l["split"].values()))
+                if data.get("confirm") and token not in w["requests"]:
+                    command(w, b, action, dict(leg=l["id"], grams=data.get("grams")), now, actor)
+                    w["requests"][token] = info
+                    w["version"] += 1
+                return dict(info, confirmed=token in w["requests"])
+    raise HTTPException(404, "Unknown handoff")

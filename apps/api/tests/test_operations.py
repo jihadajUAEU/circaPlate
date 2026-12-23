@@ -1,0 +1,191 @@
+import copy
+import itertools
+import json
+import os
+import tempfile
+import unittest
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import patch
+from fastapi.testclient import TestClient
+
+from app.agents.planner import plan
+from app.agents.workflow import fresh, Offer, new_batch, expire, command, releaseable
+from app.main import app, ledger, get_settings
+
+LOT = dict(name="Rice", grams=38000, temp=66, hours=1, packaging="sealed", checked=True,
+           expired=False, halal=True, vegetarian=True)
+OFFER = dict(site="Kitchen", lat=25.2, lng=55.2, minutes=40, budget=6500, lots=[LOT])
+
+
+class TestOperations(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        env = patch.dict(os.environ, DATABASE_URL="sqlite://", AZURE_OPENAI_API_KEY="",
+                         REDIS_URL="", WHATSAPP_PROVIDER="simulator", OPERATIONS_KEYS=json.dumps({
+                             "manager":dict(name="Sam", role="admin", org="test"),
+                             "chef":dict(name="Pat", role="chef", org="test"),
+                             "gateway":dict(name="Bot", role="gateway", org="test")}))
+        env.start()
+        self.addCleanup(env.stop)
+        get_settings.cache_clear()
+        self.addCleanup(get_settings.cache_clear)
+        ledger.path = self.temp.name+"/db"
+        self.c = self.enterContext(TestClient(app, headers={"X-Demo":"b"*32}))
+
+    def state(self):
+        return self.c.get("/api/workspace").json()
+
+    def send(self, action, code=200, **fields):
+        data = dict(request=str(uuid.uuid4()), version=self.state()["version"], action=action)
+        data.update(fields)
+        r = self.c.post("/api/actions", json=data)
+        self.assertEqual(r.status_code, code, r.text)
+        return r.json()
+
+    def submit(self, **fields):
+        self.bid = self.send("submit", offer={**OFFER, **fields})["id"]
+
+    def release(self):
+        self.send("review", batch=self.bid, decisions=["release"], note="H-101")
+        return self.state()["batches"][0]
+
+    def test_no_demo_substitution(self):
+        for note in ("", "2 kg apples"):
+            self.assertEqual(self.c.post("/api/extract", data={"note":note}).status_code, 422)
+        self.send("submit", 422, offer={**OFFER,"lots":[]})
+
+    def test_reject_large_and_non_idempotent_replay(self):
+        self.submit(lots=[dict(LOT, grams=101000)])
+        self.send("reject", batch=self.bid, note="Declined")
+        self.send("review",422,batch=self.bid,decisions=["release"],note="no")
+        b = self.state()["batches"][0]
+        self.assertEqual((b["status"], b["metrics"]["meals"], b["legs"]), ("rejected",0,[]))
+
+    def test_missing_evidence(self):
+        for k,v in [("temp",None),("hours",None),("expired",True),("checked",False),
+                    ("packaging","open"),("temp",20)]:
+            self.assertFalse(releaseable(Offer(**{**OFFER,"lots":[dict(LOT,**{k:v})]}).lots[0].model_dump()))
+        self.submit(lots=[dict(LOT, temp=None)])
+        self.send("review",422,batch=self.bid,decisions=["release"],note="no")
+        self.send("return",batch=self.bid,note="Missing reading")
+        self.send("correct",batch=self.bid,offer=OFFER)
+        self.assertEqual(self.release()["status"],"awaiting_recipient")
+
+    def test_budget_and_replan(self):
+        self.submit(budget=0)
+        b=self.release()
+        self.assertEqual((b["status"],b["remaining"]),("unplaced",38000))
+        self.send("replan",batch=self.bid,budget=4500)
+        b=self.state()["batches"][0]
+        self.assertEqual(b["metrics"]["cost"],4500)
+        a=b["legs"][0]
+        self.send("full",batch=self.bid,leg=a["id"])
+        b=self.state()["batches"][0]
+        self.assertEqual((b["status"],b["remaining"]),("partial",22000))
+        self.send("replan",batch=self.bid,budget=6500)
+        b=self.state()["batches"][0]
+        self.assertEqual(b["remaining"],8000)
+        self.assertTrue(all(l["tier"]==1 for l in b["legs"]))
+
+    def test_no_receipts_until_independent_handoffs(self):
+        self.submit(lots=[dict(LOT,grams=12000)])
+        b=self.release()
+        l=b["legs"][0]
+        self.assertEqual(b["metrics"]["meals"],0)
+        self.assertEqual(self.c.get("/api/report/"+self.bid).status_code,422)
+        self.send("accept",batch=self.bid,leg=l["id"])
+        self.send("book",batch=self.bid,leg=l["id"],note="Courier #3")
+        def scan(phase):
+            return self.c.post("/api/scan/"+l[phase],json=dict(confirm=True,grams=11000))
+        self.assertEqual(scan("dropoff").status_code,422)
+        for phase in ["pickup","pickup","dropoff","dropoff"]:
+            self.assertTrue(scan(phase).json()["confirmed"])
+        b=self.state()["batches"][0]
+        self.assertEqual((b["status"],b["metrics"]["donated"]),("discrepancy",11000))
+        self.send("resolve",batch=self.bid,leg=l["id"],note="1 kg retained")
+        self.assertTrue(self.c.get("/api/report/"+self.bid).content.startswith(b"%PDF"))
+        self.send("recall",batch=self.bid,note="Withdrawn")
+        self.assertEqual(self.state()["batches"][0]["metrics"]["donated"],0)
+
+    def test_demo_isolation_roles_and_message_correlation(self):
+        self.submit()
+        self.c.headers["Authorization"]="Bearer chef"
+        self.assertEqual(self.state()["batches"],[])
+        self.submit(lots=[dict(LOT,grams=5000)])
+        self.send("review",403,batch=self.bid)
+        self.c.headers["Authorization"]="Bearer manager"
+        self.send("reset",422)
+        self.send("partner",partner=dict(name="Hub",tier=1,state="available",free=10000,
+                                         price=1200,eta=15,lat=25,lng=55,phone="+971500000000"))
+        l=self.release()["legs"][0]
+        self.send("notify",batch=self.bid,leg=l["id"])
+        self.assertEqual(self.state()["messages"][0]["status"],"failed")
+        self.c.headers["Authorization"]="Bearer gateway"
+        for body,phone,result in [("NOT FULL","+971500000000","clarification_required"),
+                                  ("FULL","","clarification_required"),
+                                  ("FULL","+971500000000","processed")]:
+            data=dict(message_id=uuid.uuid4().hex,body=body+" "+self.bid+" "+l["id"],phone=phone)
+            for _ in range(2):
+                r=self.c.post("/api/webhooks/whatsapp/inbound",json=data)
+                self.assertEqual(r.json()["status"],result)
+        self.c.headers["Authorization"]="Bearer manager"
+        self.assertEqual(self.state()["batches"][0]["status"],"unplaced")
+
+    def test_double_submit_and_stale_version(self):
+        data=dict(action="submit",request=uuid.uuid4().hex,version=0,offer=OFFER)
+        with ThreadPoolExecutor(2) as ex:
+            results=list(ex.map(lambda _:self.c.post("/api/actions",json=data).json(),range(2)))
+        self.assertEqual(results[0],results[1])
+        self.assertEqual(len(self.state()["batches"]),1)
+        self.send("submit",409,offer=OFFER)
+        self.send("submit",409,offer=OFFER,version=0)
+
+    def test_courier_failure_after_pickup(self):
+        self.submit(lots=[dict(LOT,grams=10000)])
+        l=self.release()["legs"][0]
+        for action in ["accept","book","pickup","driver_cancel"]:
+            self.send(action,batch=self.bid,leg=l["id"],note="REF")
+        self.assertEqual(self.state()["batches"][0]["status"],"paused")
+        self.send("receive",422,batch=self.bid,leg=l["id"],grams=10000)
+
+    def test_partial_acceptance(self):
+        self.submit()
+        l=self.release()["legs"][0]
+        self.send("accept",batch=self.bid,leg=l["id"],grams=7000)
+        b=self.state()["batches"][0]
+        self.assertEqual(b["remaining"]+sum(sum(x["split"].values()) for x in b["legs"]),38000)
+        self.assertEqual(b["metrics"]["donated"],0)
+
+
+class TestPlanner(unittest.TestCase):
+    def test_expiry(self):
+        w=fresh(True,0)
+        b=new_batch(w,Offer(**OFFER),0,"chef")
+        command(w,b,"review",dict(decisions=["release"],note="checked"),0,"supervisor")
+        expire(w,601)
+        self.assertEqual(b["legs"][0]["status"],"cancelled")
+        self.assertEqual(w["partners"]["shelter-a"]["free"],22000)
+
+    def test_compatibility(self):
+        nodes=list(fresh(True,0)["partners"].values())
+        lots=[dict(LOT,left=3000,allergens=["shellfish"],decision="release",resale=False)]
+        self.assertEqual(plan(lots,[nodes[1],nodes[3]],10000,40,[])[0],[])
+        lots[0]["resale"]=True
+        self.assertEqual(plan(lots,[nodes[3]],10000,40,[])[0][0][0]["tier"],2)
+
+    def test_all_subsets(self):
+        nodes=list(fresh(True,0)["partners"].values())[:3]
+        for available,minutes,budget in itertools.product(range(8),[10,18,22,30,31,40],range(0,9000,500)):
+            group=[n for i,n in enumerate(nodes) if available&(1<<i)]
+            lots=[dict(LOT,left=38000,allergens=[],decision="release",resale=False)]
+            routes,_=plan(lots,group,budget,minutes,[])
+            actual=(sum(sum(x.values()) for _,x in routes),-sum(n["price"] for n,_ in routes),
+                    -max([n["eta"] for n,_ in routes] or [0]))
+            options=[(0,0,0)]
+            for mask,g,c,t in [(1,22000,2500,18),(2,16000,2000,22),(4,14000,4000,31),
+                               (3,38000,4500,22),(5,36000,6500,31),(6,30000,6000,31)]:
+                if mask&available==mask and budget>=c and minutes>=t:
+                    options.append((g,-c,-t))
+            self.assertEqual(actual,max(options))

@@ -1,70 +1,41 @@
 # CircaPlate AI
 
-**Autonomous Commercial Food-Surplus Rescue, 3-Tier Zero-Landfill Dispatch & Scope 3 Carbon Agent**
+Dubai surplus coordination pilot. The default workspace is a private demonstration
+with fictional recipients. It never contacts carriers or sends WhatsApp messages.
+A configured Azure OpenAI service can process submitted extraction requests in
+either mode. Use fictional inputs for demonstrations.
 
-Built for the **Create AI Agents Championship** — turning perishable commercial food surplus into 100% zero-landfill community meals, discounted B2B recovery, and cryptographically signed Scope 3 ESG certificates in under 35 seconds with zero proprietary hardware.
+## Try it
 
-- **Live Prototype (Azure Container Apps — UAE North):** https://ca-circaplate-web.wonderfulbush-b74cbed4.uaenorth.azurecontainerapps.io
-- **Architecture Documentation:** [docs/architecture.md](docs/architecture.md)
+1. Select **Try a sample banquet**. Submit the 38 kg rice and 4 kg dairy lots.
+2. Choose release for the rice and exclude the incomplete dairy lot. Enter a
+   supervisor reference. A real release requires independent review of the site's
+   records. The application cannot certify food eligibility.
+3. Report **No space** on the first offer. Check the outstanding quantity and
+   retained commitments. Adjust the budget or add a recipient and replan.
+4. Accept a weight, record a carrier confirmation, confirm pickup, then receipt.
+   Reconcile discrepancies before downloading a report. Only receipts count.
 
----
+## Run and test
 
-## Key Capabilities
+Python 3.12 and Node 22. For a local installation run one terminal in apps/api
+with a virtual environment, `pip install .` and `uvicorn app.main:app`.
+In apps/web run `npm ci && npm run dev`. Open http://localhost:3000.
+For an isolated CI runner, `bash infra/verify.sh` installs test dependencies and
+browser libraries, runs unit tests, builds Next.js, then tests desktop and mobile.
+Backend only: from apps/api run `python -m unittest discover -s tests -v`.
 
-1. **Zero-Hardware Multilingual Intake (Web + Bi-Directional WhatsApp):**
-   - Upload a kitchen/buffet photo (EXIF-stripped for UAE PDPL/GDPR) + 5-second voice note in 50+ languages (Arabic, Hindi, Urdu, Tagalog, English, Spanish), or send directly via the **WhatsApp Bot Webhook** (`POST /api/webhooks/whatsapp/inbound`).
-   - Powered by **Azure OpenAI** (`gpt-4.1-mini` Vision + Pydantic Structured Outputs & `whisper`).
-2. **Neuro-Symbolic HACCP Safety Gate:**
-   - Semantic regulatory lookup (`pgvector` + `text-embedding-3-small`) over Dubai Municipality Food Code, FDA Food Code, and EU allergen rules, enforced by a **deterministic Python rule engine** (zero LLM override on safety cutoffs).
-   - Hard-blocks unsafe/warm high-risk trays straight to **Tier 3 Compost**, and pauses `<95%` certainty or `>100 kg` batches for **Human-in-the-Loop (HITL)** supervisor sign-off.
-3. **3-Tier Zero-Landfill Allocation (`PostGIS` + Redis Atomic Locks):**
-   - **Tier 1 (Priority — \$0 Free):** Vetted charities & food banks matched by `PostGIS` geodesic distance, halal/dietary rules, and live fridge capacity.
-   - **Tier 2 (Discounted B2B):** Overflow short-expiry lots routed to staff canteens (8–12% orchestration fee).
-   - **Tier 3 (Certified Bio-Energy / Compost):** Unsafe/expired items diverted from landfill for **100% landfill diversion**.
-4. **Autonomous ~3-Second Self-Healing Recovery:**
-   - When a shelter reports full capacity (via WhatsApp `"FULL"` reply or webhook) or a driver cancels, LangGraph releases the Redis/PostgreSQL fridge lock, recalculates backup recipients, updates the chilled courier, and pushes localized WhatsApp alerts with zero human clicks.
-5. **Dual-QR Chain of Custody & Signed Scope 3 ESG PDFs:**
-   - Mobile `/handoff/[token]` Dual-QR verification mints a SHA-256 signed **Scope 3 ESG PDF Certificate** archived in **Azure Blob Storage** and publicly verifiable at `/esg/[certId]`.
+## Deployment and migration
 
----
+From a clean checkout in Azure Cloud Shell or a signed-in Azure CLI with
+Container Apps and ACR build rights, select the intended subscription and run
+`bash infra/release.sh`. The script uses the existing rg-circaplate-prod,
+discovers the registry, builds both images by commit, updates existing apps
+without replacing their settings and checks health. Allow a maintenance window
+for the API and web cutover. Retain previous revisions for rollback.
 
-## Repository Structure
-
-```text
-circaPlate/
-├── apps/
-│   ├── api/            # Python FastAPI + LangGraph 5-agent backend
-│   └── web/            # Next.js 15 TypeScript Command Center, /esg/[certId], /handoff/[token]
-├── docs/
-│   └── architecture.md # End-to-end system & Azure hosting architecture
-├── infra/
-│   ├── deploy-azure.sh # Idempotent Azure provisioning (RG, ACR, PG PostGIS+pgvector, Blob, OpenAI, ACA+Redis)
-│   └── push-apps.sh    # Cloud-build & deploy to Azure Container Apps (no local Docker required)
-└── .env.example
-```
-
----
-
-## Quick Start
-
-### Local Development
-```bash
-# 1. Copy environment template and fill in your Azure OpenAI / PostgreSQL credentials
-cp .env.example .env
-
-# 2. Run FastAPI backend (port 8000)
-cd apps/api
-uv venv .venv && uv pip install --python .venv/bin/python -e .
-.venv/bin/uvicorn app.main:app --reload --port 8000
-
-# 3. Run Next.js frontend (port 3000)
-cd apps/web
-npm install && npm run dev
-```
-
-### Deploy to Azure (Visual Studio Enterprise)
-```bash
-az login
-./infra/deploy-azure.sh
-./infra/push-apps.sh
-```
+Version 2 replaces the prior simulation API and uses a separate operations_v2
+ledger. Historical tables and archived blobs are untouched. Legacy URLs, QR
+tokens, certificates and directly connected v1 webhook clients require migration.
+Do not switch live partner traffic until the partner gateway, keys, recipient
+directory, bookings and handoff devices are verified. See docs/architecture.md.

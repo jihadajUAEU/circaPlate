@@ -1,7 +1,7 @@
 FROM node:22-alpine AS builder
 WORKDIR /app
-COPY package.json ./
-RUN npm install
+COPY package.json package-lock.json ./
+RUN npm ci
 COPY . .
 ARG INTERNAL_API_URL=http://ca-circaplate-api
 ENV INTERNAL_API_URL=$INTERNAL_API_URL
