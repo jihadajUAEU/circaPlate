@@ -2,8 +2,25 @@
 import json
 import sqlite3
 from contextlib import asynccontextmanager
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from app.config import get_settings
 from app.agents.workflow import fresh, expire
+
+
+def _asyncpg_dsn(url: str) -> str:
+    parts = urlsplit(url.replace("postgresql+asyncpg://", "postgresql://", 1))
+    raw_query = parse_qsl(parts.query, keep_blank_values=True)
+    has_sslmode = any(k == "sslmode" for k, _ in raw_query)
+    query = []
+    for k, v in raw_query:
+        if k == "ssl":
+            if not has_sslmode:
+                mapped = "require" if v.lower() == "true" else "disable" if v.lower() == "false" else v
+                query.append(("sslmode", mapped))
+                has_sslmode = True
+        else:
+            query.append((k, v))
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
 
 
 class Ledger:
@@ -16,7 +33,7 @@ class Ledger:
         if settings.is_postgres:
             import asyncpg
             self.pool = await asyncpg.create_pool(
-                settings.database_url.replace("postgresql+asyncpg://", "postgresql://"),
+                _asyncpg_dsn(settings.database_url),
                 min_size=1, max_size=5, command_timeout=15)
             await self.pool.execute("CREATE TABLE IF NOT EXISTS operations_v2 (id TEXT PRIMARY KEY, data TEXT NOT NULL)")
         else:
