@@ -32,6 +32,9 @@ export interface AllocationLeg {
   courier_provider: string;
   courier_vehicle: string;
   courier_eta_mins: number;
+  route_points?: [number, number][];
+  route_source?: string;
+  external_booking_id?: string;
   status: "DISPATCHED" | "REROUTED" | "PICKED_UP" | "DELIVERED" | "SUPERSEDED";
   pickup_qr_token: string;
   dropoff_qr_token: string;

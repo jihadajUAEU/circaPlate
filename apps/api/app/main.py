@@ -64,6 +64,8 @@ async def health():
         "pgvector_ready": pg_store.pgvector_ready,
         "blob_storage_configured": bool(settings.azure_storage_connection_string),
         "redis_configured": bool(settings.redis_url),
+        "azure_maps_configured": bool(settings.azure_maps_key),
+        "courier_provider": settings.courier_provider,
         "whatsapp_provider": settings.whatsapp_provider,
         "haccp_rules_loaded": len(HACCP_KNOWLEDGE_BASE),
     }

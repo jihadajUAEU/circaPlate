@@ -38,6 +38,17 @@ class Settings(BaseSettings):
     meta_whatsapp_access_token: str = ""
     meta_whatsapp_phone_number_id: str = ""
 
+    # Azure Maps (Live Dubai road routing & traffic ETAs)
+    azure_maps_key: str = ""
+
+    # Plug-and-play Dubai Cold-Chain Courier API (simulator | quiqup | uber_direct)
+    courier_provider: str = "simulator"
+    quiqup_base_url: str = "https://api-staging.quiqup.com"
+    quiqup_api_token: str = ""
+    uber_direct_client_id: str = ""
+    uber_direct_client_secret: str = ""
+    uber_direct_customer_id: str = ""
+
     # App URLs
     public_app_url: str = "http://localhost:3000"
 

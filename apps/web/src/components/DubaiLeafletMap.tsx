@@ -106,16 +106,21 @@ export function DubaiLeafletMap({
           ? "#0284c7"
           : "#d97706";
 
-        L.polyline([DONOR_COORDS, [leg.recipient_lat, leg.recipient_lng]], {
+        const coords: [number, number][] =
+          leg.route_points && leg.route_points.length >= 2
+            ? leg.route_points
+            : [DONOR_COORDS, [leg.recipient_lat, leg.recipient_lng]];
+
+        L.polyline(coords, {
           color,
           weight: isSuperseded ? 2 : 3.5,
-          opacity: isSuperseded ? 0.5 : 0.9,
-          dashArray: isSuperseded ? "4 6" : "8 6",
+          opacity: isSuperseded ? 0.45 : 0.92,
+          dashArray: isSuperseded ? "4 6" : undefined,
         })
           .bindTooltip(
             isSuperseded
               ? `${leg.recipient_name}: SUPERSEDED (Fridge Full)`
-              : `Tier ${leg.tier} • ${leg.allocated_kg} kg • ETA ${leg.courier_eta_mins}m`,
+              : `Tier ${leg.tier} • ${leg.allocated_kg} kg • ${leg.distance_km} km • Live ETA ${leg.courier_eta_mins}m`,
             { sticky: true }
           )
           .addTo(group);
@@ -184,16 +189,21 @@ export function DubaiLeafletMap({
           ? "#0284c7"
           : "#d97706";
 
-        L.polyline([DONOR_COORDS, [leg.recipient_lat, leg.recipient_lng]], {
+        const coords: [number, number][] =
+          leg.route_points && leg.route_points.length >= 2
+            ? leg.route_points
+            : [DONOR_COORDS, [leg.recipient_lat, leg.recipient_lng]];
+
+        L.polyline(coords, {
           color,
           weight: isSuperseded ? 2 : 3.5,
-          opacity: isSuperseded ? 0.5 : 0.9,
-          dashArray: isSuperseded ? "4 6" : "8 6",
+          opacity: isSuperseded ? 0.45 : 0.92,
+          dashArray: isSuperseded ? "4 6" : undefined,
         })
           .bindTooltip(
             isSuperseded
               ? `${leg.recipient_name}: SUPERSEDED (Fridge Full)`
-              : `Tier ${leg.tier} • ${leg.allocated_kg} kg • ETA ${leg.courier_eta_mins}m`,
+              : `Tier ${leg.tier} • ${leg.allocated_kg} kg • ${leg.distance_km} km • Live ETA ${leg.courier_eta_mins}m`,
             { sticky: true }
           )
           .addTo(group);

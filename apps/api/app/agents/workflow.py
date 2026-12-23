@@ -21,6 +21,7 @@ from langgraph.graph import END, StateGraph
 
 from app.adapters.ai_client import analyze_surplus_multimodal, transcribe_voice_note
 from app.adapters.blob_storage import upload_esg_pdf
+from app.adapters.routing_and_courier import book_cold_chain_courier, fetch_dubai_road_route
 from app.adapters.whatsapp import build_localized_dispatch_message, send_whatsapp_message
 from app.config import get_settings
 from app.db import pg_store
@@ -282,7 +283,19 @@ async def allocation_node(state: GraphState) -> GraphState:
         node_after = capacity_registry.get(cand["id"])
         if node_after:
             await pg_store.sync_recipient_capacity(cand["id"], node_after.available_fridge_kg)
-        dist = postgis_dists.get(cand["id"], haversine_km(batch.donor_lat, batch.donor_lng, cand["lat"], cand["lng"]))
+        route = await fetch_dubai_road_route(batch.donor_lat, batch.donor_lng, cand["lat"], cand["lng"])
+        booking = await book_cold_chain_courier(
+            tier=1,
+            donor_site=batch.donor_site_name,
+            donor_lat=batch.donor_lat,
+            donor_lng=batch.donor_lng,
+            recipient_name=cand["name"],
+            recipient_phone=node_after.whatsapp_phone if node_after else "+971500000000",
+            recipient_lat=cand["lat"],
+            recipient_lng=cand["lng"],
+            weight_kg=reserved,
+            idempotency_key=f"{batch.batch_id}-{cand['id']}",
+        )
         allocations.append(
             AllocationLeg(
                 id=f"leg-{uuid.uuid4().hex[:6]}",
@@ -292,12 +305,15 @@ async def allocation_node(state: GraphState) -> GraphState:
                 recipient_lang=cand["preferred_lang"],
                 recipient_lat=cand["lat"],
                 recipient_lng=cand["lng"],
-                distance_km=dist,
+                distance_km=route.distance_km,
                 allocated_kg=reserved,
                 items=safe_item_names[:2],
-                courier_provider="Quiqup Cold-Chain Van",
-                courier_vehicle="Chilled Van (3.5°C)",
-                courier_eta_mins=max(11, int(dist * 1.6)),
+                courier_provider=booking.provider_label,
+                courier_vehicle=booking.vehicle,
+                courier_eta_mins=route.eta_mins,
+                route_points=route.route_points,
+                route_source=route.source,
+                external_booking_id=booking.external_booking_id,
                 pickup_qr_token=f"PK-{uuid.uuid4().hex[:6].upper()}",
                 dropoff_qr_token=f"DR-{uuid.uuid4().hex[:6].upper()}",
             )
@@ -315,7 +331,19 @@ async def allocation_node(state: GraphState) -> GraphState:
             reserved = await capacity_registry.reserve_capacity(cand["id"], remaining_safe_kg)
             if reserved <= 0:
                 continue
-            dist = haversine_km(batch.donor_lat, batch.donor_lng, cand["lat"], cand["lng"])
+            route = await fetch_dubai_road_route(batch.donor_lat, batch.donor_lng, cand["lat"], cand["lng"])
+            booking = await book_cold_chain_courier(
+                tier=2,
+                donor_site=batch.donor_site_name,
+                donor_lat=batch.donor_lat,
+                donor_lng=batch.donor_lng,
+                recipient_name=cand["name"],
+                recipient_phone="+971502223301",
+                recipient_lat=cand["lat"],
+                recipient_lng=cand["lng"],
+                weight_kg=reserved,
+                idempotency_key=f"{batch.batch_id}-{cand['id']}",
+            )
             recovery_usd = round(reserved * 2.4, 2)
             fee_usd = round(recovery_usd * 0.10, 2)
             allocations.append(
@@ -327,12 +355,15 @@ async def allocation_node(state: GraphState) -> GraphState:
                     recipient_lang=cand["preferred_lang"],
                     recipient_lat=cand["lat"],
                     recipient_lng=cand["lng"],
-                    distance_km=dist,
+                    distance_km=route.distance_km,
                     allocated_kg=reserved,
                     items=safe_item_names[:2],
-                    courier_provider="Uber Direct Chilled",
-                    courier_vehicle="Insulated Cargo Van (4°C)",
-                    courier_eta_mins=max(14, int(dist * 1.7)),
+                    courier_provider=booking.provider_label,
+                    courier_vehicle=booking.vehicle,
+                    courier_eta_mins=route.eta_mins,
+                    route_points=route.route_points,
+                    route_source=route.source,
+                    external_booking_id=booking.external_booking_id,
                     pickup_qr_token=f"PK-{uuid.uuid4().hex[:6].upper()}",
                     dropoff_qr_token=f"DR-{uuid.uuid4().hex[:6].upper()}",
                     estimated_recovery_usd=recovery_usd,
@@ -346,7 +377,19 @@ async def allocation_node(state: GraphState) -> GraphState:
         compost_kg = round(sum(t.weight_kg for t in unsafe_trays), 2)
         compost_node = capacity_registry.get("compost-1")
         if compost_node:
-            dist = haversine_km(batch.donor_lat, batch.donor_lng, compost_node.lat, compost_node.lng)
+            route = await fetch_dubai_road_route(batch.donor_lat, batch.donor_lng, compost_node.lat, compost_node.lng)
+            booking = await book_cold_chain_courier(
+                tier=3,
+                donor_site=batch.donor_site_name,
+                donor_lat=batch.donor_lat,
+                donor_lng=batch.donor_lng,
+                recipient_name=compost_node.name,
+                recipient_phone=compost_node.whatsapp_phone,
+                recipient_lat=compost_node.lat,
+                recipient_lng=compost_node.lng,
+                weight_kg=compost_kg,
+                idempotency_key=f"{batch.batch_id}-{compost_node.id}",
+            )
             allocations.append(
                 AllocationLeg(
                     id=f"leg-{uuid.uuid4().hex[:6]}",
@@ -356,12 +399,15 @@ async def allocation_node(state: GraphState) -> GraphState:
                     recipient_lang=compost_node.preferred_lang,
                     recipient_lat=compost_node.lat,
                     recipient_lng=compost_node.lng,
-                    distance_km=dist,
+                    distance_km=route.distance_km,
                     allocated_kg=compost_kg,
                     items=[t.name for t in unsafe_trays],
-                    courier_provider="Dubai Bio-Waste Hauler",
-                    courier_vehicle="Sealed Organic Bin Truck",
-                    courier_eta_mins=35,
+                    courier_provider=booking.provider_label,
+                    courier_vehicle=booking.vehicle,
+                    courier_eta_mins=route.eta_mins,
+                    route_points=route.route_points,
+                    route_source=route.source,
+                    external_booking_id=booking.external_booking_id,
                     pickup_qr_token=f"PK-{uuid.uuid4().hex[:6].upper()}",
                     dropoff_qr_token=f"DR-{uuid.uuid4().hex[:6].upper()}",
                 )
@@ -590,7 +636,19 @@ async def trigger_self_healing_reroute(
         reserved = await capacity_registry.reserve_capacity(cand["id"], remaining)
         if reserved <= 0:
             continue
-        dist = haversine_km(batch.donor_lat, batch.donor_lng, cand["lat"], cand["lng"])
+        route = await fetch_dubai_road_route(batch.donor_lat, batch.donor_lng, cand["lat"], cand["lng"])
+        booking = await book_cold_chain_courier(
+            tier=cand["tier"],
+            donor_site=batch.donor_site_name,
+            donor_lat=batch.donor_lat,
+            donor_lng=batch.donor_lng,
+            recipient_name=cand["name"],
+            recipient_phone="+971500000000",
+            recipient_lat=cand["lat"],
+            recipient_lng=cand["lng"],
+            weight_kg=reserved,
+            idempotency_key=f"{batch.batch_id}-heal-{cand['id']}",
+        )
         recovery_usd = round(reserved * 2.5, 2) if cand["tier"] == 2 else 0.0
         fee_usd = round(recovery_usd * 0.10, 2) if cand["tier"] == 2 else 0.0
         leg = AllocationLeg(
@@ -601,12 +659,15 @@ async def trigger_self_healing_reroute(
             recipient_lang=cand["preferred_lang"],
             recipient_lat=cand["lat"],
             recipient_lng=cand["lng"],
-            distance_km=dist,
+            distance_km=route.distance_km,
             allocated_kg=reserved,
             items=target_leg.items,
-            courier_provider="Quiqup Cold-Chain Van (Rerouted)",
-            courier_vehicle="Chilled Van (3.5°C)",
-            courier_eta_mins=max(12, int(dist * 1.5)),
+            courier_provider=f"{booking.provider_label} (Rerouted)",
+            courier_vehicle=booking.vehicle,
+            courier_eta_mins=route.eta_mins,
+            route_points=route.route_points,
+            route_source=route.source,
+            external_booking_id=booking.external_booking_id,
             status="REROUTED",
             pickup_qr_token=f"PK-{uuid.uuid4().hex[:6].upper()}",
             dropoff_qr_token=f"DR-{uuid.uuid4().hex[:6].upper()}",

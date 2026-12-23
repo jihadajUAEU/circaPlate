@@ -64,6 +64,9 @@ class AllocationLeg(BaseModel):
     courier_provider: str
     courier_vehicle: str
     courier_eta_mins: int
+    route_points: list[list[float]] = Field(default_factory=list)
+    route_source: str = "azure_maps"
+    external_booking_id: str = ""
     status: Literal["DISPATCHED", "REROUTED", "PICKED_UP", "DELIVERED", "SUPERSEDED"] = "DISPATCHED"
     pickup_qr_token: str
     dropoff_qr_token: str
