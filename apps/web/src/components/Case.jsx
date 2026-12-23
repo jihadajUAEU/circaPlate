@@ -1,7 +1,7 @@
 "use client";
 import {useState, useEffect} from "react";
 import Link from "next/link";
-import {Copy, ExternalLink, QrCode, Camera, Check, ShieldAlert, CheckCircle2, Sparkles, Cpu} from "lucide-react";
+import {Copy, ExternalLink, QrCode, Camera, Check, ShieldAlert, CheckCircle2, Sparkles, Cpu, MessageSquare, BookOpen, Compass} from "lucide-react";
 import Intake from "./Intake";
 import {api, post, kg, time, money, terminal, Badge, status} from "./Workspace";
 import {Modal, PromptDialog} from "./Modal";
@@ -75,14 +75,36 @@ function Scan({ctx: {id, t, setError}}) {
   ) : null;
 }
 
-function Route({ctx: {w, t, can, act, setError}, l, b, onPrompt, onShowQr}) {
+function Route({ctx: {w, t, can, act, setError, load}, l, b, onPrompt, onShowQr}) {
   const cur = w.settings?.currency || "AED";
   const tz = w.settings?.timezone || "Asia/Dubai";
   const total = Object.values(l.split).reduce((a, v) => a + v, 0);
   const [weight, set] = useState(kg(total));
+  const [nlpOpen, setNlpOpen] = useState(false);
+  const [nlpMsg, setNlpMsg] = useState("");
+  const [nlpBusy, setNlpBusy] = useState(false);
+  const [nlpResult, setNlpResult] = useState(null);
   useEffect(() => { set(kg(total)); }, [l.status, total]);
 
+  async function runNegotiate(textOverride) {
+    const msg = (textOverride ?? nlpMsg).trim();
+    if (!msg) return;
+    setNlpBusy(true);
+    setError("");
+    try {
+      const res = await post("agents/negotiate", {batch: b.id, leg: l.id, message: msg, execute: true});
+      setNlpResult(res);
+      setNlpMsg("");
+      await load();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setNlpBusy(false);
+    }
+  }
+
   const active = !terminal.includes(b.status) && b.status !== "paused";
+  const canNegotiate = active && l.status === "offered" && ["demo","admin","operations","recipient"].includes(w.role);
   const actionBtn = (a, en, ar, primary = false) => can(a) && (
     <button
       type="button"
@@ -119,6 +141,11 @@ function Route({ctx: {w, t, can, act, setError}, l, b, onPrompt, onShowQr}) {
             <label className="inline-num">{t("Weight (kg)","الوزن")}<input type="number" step=".001" min="0" max={kg(total)} value={weight} onChange={e => set(e.target.value)}/></label>
           )}
           {l.status === "offered" && <>{actionBtn("accept","Accept","قبول",true)}{actionBtn("full","No space","ممتلئ")}{actionBtn("decline","Decline","رفض")}</>}
+          {canNegotiate && (
+            <button type="button" onClick={() => setNlpOpen(o => !o)}>
+              <MessageSquare size={15}/>{t("AI Partner Reply","رد ذكي")}
+            </button>
+          )}
           {l.status === "accepted" && <>{actionBtn("book","Record booking","سجل الحجز",true)}{actionBtn("decline","Decline","رفض")}</>}
           {l.status === "booked" && actionBtn("pickup","Confirm pickup","تأكيد الجمع",true)}
           {l.status === "picked" && actionBtn("receive","Confirm receipt","تأكيد الاستلام",true)}
@@ -143,6 +170,47 @@ function Route({ctx: {w, t, can, act, setError}, l, b, onPrompt, onShowQr}) {
           )}
         </div>
       )}
+
+      {nlpOpen && canNegotiate && (
+        <div className="agent-card">
+          <div className="bar">
+            <b><MessageSquare size={14} style={{verticalAlign: "-2px", marginInlineEnd: 5}}/>{t("Partner Negotiation Agent","وكيل تفاوض الشركاء")}</b>
+            <small>{t("Type any multilingual WhatsApp reply","اكتب أي رد طبيعي بالعربية أو الإنجليزية")}</small>
+          </div>
+          <div className="chip-row" style={{marginBottom: 8}}>
+            {[
+              `We can only take ${Math.max(1, Math.floor(kg(total) / 2))} kg right now`,
+              "Sorry, our fridge is full today",
+              "نعم، يمكننا استلام الكمية كاملة الآن",
+              "الثلاجة ممتلئة اليوم",
+            ].map(ex => (
+              <button type="button" key={ex} className="chip" disabled={nlpBusy} onClick={() => runNegotiate(ex)}>{ex}</button>
+            ))}
+          </div>
+          <div className="note-row">
+            <input
+              value={nlpMsg}
+              placeholder={t("e.g. We can take 8 kg, send driver now","مثال: يمكننا استلام ٨ كغ الآن")}
+              onChange={e => setNlpMsg(e.target.value)}
+            />
+            <button type="button" className="button" disabled={nlpBusy || !nlpMsg.trim()} onClick={() => runNegotiate()}>
+              {nlpBusy ? t("Interpreting…","جارٍ التحليل…") : t("Send","إرسال")}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {nlpResult && (
+        <div className="agent-result" aria-live="polite">
+          <div className="pill-row" style={{marginTop: 0}}>
+            <span className="pill accent"><Sparkles size={12}/>{nlpResult.model} · {(nlpResult.elapsed_ms / 1000).toFixed(1)}s</span>
+            <span className="pill subtle">{t("Intent:","النية:")} {nlpResult.intent} ({Math.round((nlpResult.confidence ?? 0) * 100)}%)</span>
+            {nlpResult.executed && <span className="pill ok">{t("Executed:","نُفّذ:")} {nlpResult.executed_action}</span>}
+          </div>
+          <small><b>{t("Reasoning:","التحليل:")}</b> {nlpResult.reasoning}</small>
+          {nlpResult.reply_message && <small><b>{t("Auto-reply:","الرد المقترح:")}</b> “{nlpResult.reply_message}”</small>}
+        </div>
+      )}
     </div>
   );
 }
@@ -156,6 +224,30 @@ export default function Case({ctx}) {
   const [dialog, setDialog] = useState(null);
   const [qrModal, setQrModal] = useState(null);
   const [copiedQr, setCopiedQr] = useState(false);
+  const [haccpQ, setHaccpQ] = useState("");
+  const [haccpBusy, setHaccpBusy] = useState(false);
+  const [haccpAdvice, setHaccpAdvice] = useState(null);
+  const [dispatchQ, setDispatchQ] = useState("");
+  const [dispatchBusy, setDispatchBusy] = useState(false);
+  const [dispatchAdvice, setDispatchAdvice] = useState(null);
+
+  async function askHaccp() {
+    setHaccpBusy(true); setError("");
+    try {
+      setHaccpAdvice(await post("agents/haccp-advise", {batch: id, question: haccpQ}));
+      setHaccpQ("");
+    } catch (e) { setError(e.message); }
+    finally { setHaccpBusy(false); }
+  }
+
+  async function askDispatch() {
+    setDispatchBusy(true); setError("");
+    try {
+      setDispatchAdvice(await post("agents/dispatch-advise", {batch: id, question: dispatchQ}));
+      setDispatchQ("");
+    } catch (e) { setError(e.message); }
+    finally { setDispatchBusy(false); }
+  }
 
   useEffect(() => () => {
     if (qrModal?.imgUrl) URL.revokeObjectURL(qrModal.imgUrl);
@@ -345,6 +437,51 @@ export default function Case({ctx}) {
               </div>
             </>
           )}
+
+          {["demo","admin","supervisor","chef","operations"].includes(w.role) && (
+            <div className="agent-card">
+              <div className="bar">
+                <b><BookOpen size={15} style={{verticalAlign: "-2px", marginInlineEnd: 5}}/>{t("HACCP Food-Safety Advisor (RAG)","مستشار سلامة الغذاء (RAG)")}</b>
+                <button type="button" disabled={haccpBusy} onClick={askHaccp}>
+                  <Sparkles size={14}/>{haccpBusy ? t("Analyzing…","جارٍ التحليل…") : t("Advise on lots","استشارة السلامة")}
+                </button>
+              </div>
+              <div className="note-row" style={{marginTop: 8}}>
+                <input
+                  value={haccpQ}
+                  placeholder={t("Optional question: e.g. How do we make the open trays safe to donate?","سؤال اختياري: كيف نعالج الصواني المفتوحة للتبرع؟")}
+                  onChange={e => setHaccpQ(e.target.value)}
+                />
+              </div>
+              {haccpAdvice && (
+                <div className="agent-result" aria-live="polite">
+                  <div className="pill-row" style={{marginTop: 0}}>
+                    <span className="pill accent"><Sparkles size={12}/>{haccpAdvice.model} · {haccpAdvice.retrieval_mode} · {(haccpAdvice.elapsed_ms / 1000).toFixed(1)}s</span>
+                    {(haccpAdvice.citations || []).map((c, ci) => (
+                      <span key={ci} className="pill subtle" title={c.relevance}>{c.rule_code}</span>
+                    ))}
+                  </div>
+                  <p className="scene-summary">{haccpAdvice.summary}</p>
+                  {haccpAdvice.answer && <p style={{margin: "4px 0 8px", fontSize: 13}}>{haccpAdvice.answer}</p>}
+                  {(haccpAdvice.lot_guidance || []).map((g, gi) => (
+                    <div key={gi} className="detected-item" style={{marginTop: 8}}>
+                      <div className="bar">
+                        <b>{g.lot_name}</b>
+                        <span className={"pill " + (g.recommended_action === "release" ? "ok" : "warn")}>{g.recommended_action}</span>
+                      </div>
+                      <small>{g.rationale}</small>
+                      {g.remediation_steps?.length > 0 && (
+                        <ul className="remediation-list">
+                          {g.remediation_steps.map((s, si) => <li key={si}>{s}</li>)}
+                        </ul>
+                      )}
+                    </div>
+                  ))}
+                  <small>{haccpAdvice.disclaimer}</small>
+                </div>
+              )}
+            </div>
+          )}
         </section>
         {b.legs.length > 0 && (
           <section>
@@ -363,6 +500,48 @@ export default function Case({ctx}) {
           {b.reasons.length > 0 && <h3>{t("Skipped partners","شركاء مستبعدون")}</h3>}
           {b.reasons.map(([n, r]) => <article key={n}>{n}<small>{status(r, t)}</small></article>)}
           <p>{t("Confirmed receipts:","الاستلام المؤكد:")} <b>{kg(b.metrics.received)} kg</b></p>
+
+          {["demo","admin","operations","supervisor"].includes(w.role) && (
+            <div className="agent-card">
+              <div className="bar">
+                <b><Compass size={15} style={{verticalAlign: "-2px", marginInlineEnd: 5}}/>{t("Dispatch Exception Copilot","مساعد تحسين النقل")}</b>
+                <button type="button" disabled={dispatchBusy} onClick={askDispatch}>
+                  <Sparkles size={14}/>{dispatchBusy ? t("Simulating…","جارٍ المحاكاة…") : t("Analyze bottlenecks","تحليل المسارات")}
+                </button>
+              </div>
+              <div className="note-row" style={{marginTop: 8}}>
+                <input
+                  value={dispatchQ}
+                  placeholder={t("Optional: e.g. How can we place the remaining kg?","سؤال اختياري: كيف نخصص الكمية المتبقية؟")}
+                  onChange={e => setDispatchQ(e.target.value)}
+                />
+              </div>
+              {dispatchAdvice && (
+                <div className="agent-result" aria-live="polite">
+                  <div className="pill-row" style={{marginTop: 0}}>
+                    <span className="pill accent"><Sparkles size={12}/>{dispatchAdvice.model} · {dispatchAdvice.simulations_run} {t("optimizer sims","محاكاة")} · {(dispatchAdvice.elapsed_ms / 1000).toFixed(1)}s</span>
+                  </div>
+                  <p className="scene-summary">{dispatchAdvice.diagnosis}</p>
+                  {(dispatchAdvice.recommendations || []).map((rec, ri) => (
+                    <div key={ri} className="detected-item" style={{marginTop: 8}}>
+                      <div className="bar">
+                        <b>{rec.title}</b>
+                        {rec.expected_extra_kg > 0 && <span className="pill ok">+{rec.expected_extra_kg} kg</span>}
+                      </div>
+                      <small>{rec.rationale}</small>
+                      {rec.action_type === "replan" && rec.suggested_budget_minor != null && can("replan") && b.remaining > 0 && active && b.status !== "paused" && (
+                        <div className="actions" style={{marginTop: 8}}>
+                          <button type="button" className="button" onClick={() => act("replan", {budget: rec.suggested_budget_minor})}>
+                            {t("Apply budget & replan","تطبيق الميزانية وإعادة التخطيط")} ({money(rec.suggested_budget_minor, cur)})
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </section>
         <section>
           <h2>{t("Activity","النشاط")}</h2>

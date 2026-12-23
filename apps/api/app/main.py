@@ -1,4 +1,5 @@
 """CircaPlate operations API. Demo sessions never write to a live ledger."""
+import copy
 import json
 import os
 import re
@@ -12,6 +13,7 @@ from pydantic import ValidationError
 from app.agents.workflow import (Offer, Partner, Kitchen, WorkspaceSettings, fresh, ensure_defaults,
                                  check, uid, command, new_batch, metrics, releaseable, safety_issues,
                                  can_agent_release, run_safety_agent, CLOSED, log)
+from app.agents.llm_agents import advise_haccp_case, advise_dispatch_case, negotiate_partner_reply
 from app.ledger import ledger
 from app.config import get_settings
 from app.adapters.ai_client import transcribe_voice_note, analyze_surplus_multimodal, strip_exif_and_encode
@@ -319,21 +321,131 @@ async def extract(request: Request, note: str = Form(""), photo: UploadFile | No
     )
 
 
+@app.post("/api/agents/haccp-advise")
+async def api_haccp_advise(request: Request, data: dict):
+    key, role, _, _ = await identity(request)
+    if role not in ("demo", "admin", "supervisor", "chef", "operations"):
+        raise HTTPException(403, "Action unavailable for this role")
+    bid = str(data.get("batch", "")).strip()
+    question = str(data.get("question", "") or "")
+    async with ledger.lock(key, int(time.time())) as w:
+        b = w["batches"].get(bid)
+        check(b, "Select an existing rescue")
+        b_copy = copy.deepcopy(b)
+    result, _ = await advise_haccp_case(b_copy, question)
+    return result
+
+
+@app.post("/api/agents/dispatch-advise")
+async def api_dispatch_advise(request: Request, data: dict):
+    key, role, _, _ = await identity(request)
+    if role not in ("demo", "admin", "operations", "supervisor"):
+        raise HTTPException(403, "Action unavailable for this role")
+    bid = str(data.get("batch", "")).strip()
+    question = str(data.get("question", "") or "")
+    now = int(time.time())
+    async with ledger.lock(key, now) as w:
+        ensure_defaults(w)
+        b = w["batches"].get(bid)
+        check(b, "Select an existing rescue")
+        w_copy = copy.deepcopy(w)
+        b_copy = copy.deepcopy(b)
+    result, _ = await advise_dispatch_case(w_copy, b_copy, now, question)
+    return result
+
+
+@app.post("/api/agents/negotiate")
+async def api_negotiate(request: Request, data: dict):
+    key, role, partner, _ = await identity(request)
+    if role not in ("demo", "admin", "operations", "recipient"):
+        raise HTTPException(403, "Action unavailable for this role")
+    bid = str(data.get("batch", "")).strip()
+    lid = str(data.get("leg", "")).strip()
+    message = str(data.get("message", "") or "").strip()
+    execute = data.get("execute", True) is not False
+    check(bid and lid and message, "Provide batch, route leg, and partner message")
+
+    now = int(time.time())
+    async with ledger.lock(key, now) as w:
+        b = w["batches"].get(bid)
+        check(b, "Select an existing rescue")
+        leg = next((l for l in b["legs"] if l["id"] == lid), None)
+        check(leg and leg["status"] == "offered", "Route offer is no longer open")
+        if role == "recipient":
+            check(leg["partner"] == partner, "Wrong assignment")
+        offered_grams = sum(leg["split"].values())
+        lots_summary = ", ".join(
+            f"{b['lots'][int(i)]['name']} ({g/1000:g} kg)" for i, g in leg["split"].items() if g
+        )
+        partner_name = leg["name"]
+        partner_id = leg["partner"]
+
+    decision, elapsed_ms = await negotiate_partner_reply(
+        message=message,
+        partner_name=partner_name,
+        offered_grams=offered_grams,
+        lots_summary=lots_summary,
+        batch_id=bid,
+        leg_id=lid,
+    )
+
+    executed = False
+    executed_action = None
+    now2 = int(time.time())
+    async with ledger.lock(key, now2) as w:
+        b = w["batches"].get(bid)
+        leg = next((l for l in (b or {}).get("legs", []) if l["id"] == lid), None)
+        if execute and leg and leg["status"] == "offered" and decision.confidence >= 0.75 and decision.intent != "clarification":
+            if decision.intent in ("accept", "partial_accept"):
+                grams = offered_grams if decision.intent == "accept" else max(
+                    1, min(offered_grams, int(round((decision.accepted_kg or 0) * 1000)))
+                )
+                command(w, b, "accept", {"leg": lid, "grams": grams, "note": decision.reasoning}, now2, "Partner Negotiation Agent")
+                executed_action = f"accept ({grams/1000:g} kg)"
+            elif decision.intent in ("full", "decline"):
+                command(w, b, decision.intent, {"leg": lid, "note": decision.reasoning}, now2, "Partner Negotiation Agent")
+                executed_action = decision.intent
+            executed = True
+            msg_status = "processed"
+        else:
+            msg_status = "clarification_required"
+        w["messages"].append(dict(
+            body=f'{partner_name}: "{message[:300]}" → {executed_action or "clarification"}',
+            at=now2,
+            status=msg_status,
+            batch=bid,
+            leg=lid,
+            partner=partner_id,
+        ))
+        w["version"] += 1
+
+    return dict(
+        **decision.model_dump(),
+        executed=executed,
+        executed_action=executed_action,
+        elapsed_ms=elapsed_ms,
+        model=get_settings().azure_openai_deployment_fast,
+    )
+
+
 @app.post("/api/webhooks/whatsapp/inbound")
 async def reply(request: Request, data: dict):
-    """Authenticated provider gateway normalizes messages. Never use a latest-case shortcut."""
+    """Authenticated provider gateway normalizes messages. Supports exact commands + LLM NLP negotiation."""
     key, role, _, actor = await identity(request)
     if role != "gateway":
         raise HTTPException(403, "Provider gateway required")
     now = int(time.time())
+    nlp_candidate = None
     async with ledger.lock(key, now) as w:
         rid = "inbound:"+str(data.get("message_id", ""))
         check(len(rid) > 8, "Message ID required")
         if rid in w["requests"]:
             return w["requests"][rid]
         text = str(data.get("body", "")).strip()
+        phone = str(data.get("phone", "") or "").strip()
         fields = text.split()
         match = None
+        bid = lid = ""
         if len(fields) == 3:
             verb, bid, lid = fields
             action = {"FULL":"full", "ACCEPT":"accept", "DECLINE":"decline",
@@ -341,14 +453,68 @@ async def reply(request: Request, data: dict):
             b = w["batches"].get(bid)
             if action and b and b["status"] not in CLOSED | {"paused", "review", "correction"}:
                 match = next((l for l in b["legs"] if l["id"] == lid and l["status"] == "offered"
-                              and data.get("phone") and w["partners"][l["partner"]]["phone"] == data["phone"]), None)
+                              and phone and w["partners"][l["partner"]]["phone"] == phone), None)
         if match:
-            command(w, b, action, {"leg":lid}, now, actor)
-        status = "processed" if match else "clarification_required"
-        w["messages"].append(dict(body=text[:500], at=now, status=status, batch=bid if match else "",
-                                  leg=lid if match else "", partner=match["partner"] if match else ""))
+            command(w, b, action, {"leg": lid}, now, actor)
+            w["messages"].append(dict(body=text[:500], at=now, status="processed", batch=bid, leg=lid, partner=match["partner"]))
+            w["version"] += 1
+            w["requests"][rid] = dict(status="processed")
+            return w["requests"][rid]
+        # Check if free-text NLP negotiation can match an active offered leg for this phone
+        if phone and text and get_settings().has_azure_openai:
+            for cand_b in reversed(list(w["batches"].values())):
+                if cand_b["status"] in CLOSED | {"paused", "review", "correction"}:
+                    continue
+                cand_leg = next((l for l in cand_b["legs"] if l["status"] == "offered"
+                                 and w["partners"][l["partner"]]["phone"] == phone), None)
+                if cand_leg:
+                    nlp_candidate = dict(
+                        bid=cand_b["id"], lid=cand_leg["id"], partner=cand_leg["partner"],
+                        partner_name=cand_leg["name"], offered_grams=sum(cand_leg["split"].values()),
+                        lots_summary=", ".join(f"{cand_b['lots'][int(i)]['name']} ({g/1000:g} kg)" for i, g in cand_leg["split"].items() if g),
+                    )
+                    break
+        if not nlp_candidate:
+            w["messages"].append(dict(body=text[:500], at=now, status="clarification_required", batch="", leg="", partner=""))
+            w["version"] += 1
+            w["requests"][rid] = dict(status="clarification_required")
+            return w["requests"][rid]
+
+    # Run Partner Negotiation Agent outside DB lock
+    try:
+        decision, _ = await negotiate_partner_reply(
+            message=text,
+            partner_name=nlp_candidate["partner_name"],
+            offered_grams=nlp_candidate["offered_grams"],
+            lots_summary=nlp_candidate["lots_summary"],
+            batch_id=nlp_candidate["bid"],
+            leg_id=nlp_candidate["lid"],
+        )
+    except Exception:
+        decision = None
+
+    now2 = int(time.time())
+    async with ledger.lock(key, now2) as w:
+        status_out = "clarification_required"
+        b = w["batches"].get(nlp_candidate["bid"])
+        leg = next((l for l in (b or {}).get("legs", []) if l["id"] == nlp_candidate["lid"]), None)
+        if decision and leg and leg["status"] == "offered" and decision.confidence >= 0.75 and decision.intent != "clarification":
+            if decision.intent in ("accept", "partial_accept"):
+                grams = nlp_candidate["offered_grams"] if decision.intent == "accept" else max(
+                    1, min(nlp_candidate["offered_grams"], int(round((decision.accepted_kg or 0) * 1000)))
+                )
+                command(w, b, "accept", {"leg": leg["id"], "grams": grams, "note": decision.reasoning}, now2, "Partner Negotiation Agent")
+            elif decision.intent in ("full", "decline"):
+                command(w, b, decision.intent, {"leg": leg["id"], "note": decision.reasoning}, now2, "Partner Negotiation Agent")
+            status_out = "processed"
+        w["messages"].append(dict(
+            body=text[:500], at=now2, status=status_out,
+            batch=nlp_candidate["bid"] if status_out == "processed" else "",
+            leg=nlp_candidate["lid"] if status_out == "processed" else "",
+            partner=nlp_candidate["partner"],
+        ))
         w["version"] += 1
-        w["requests"][rid] = dict(status=status)
+        w["requests"][rid] = dict(status=status_out, reply=decision.reply_message if decision else "")
         return w["requests"][rid]
 
 

@@ -285,6 +285,41 @@ class TestOperations(unittest.TestCase):
         b4_after = next(x for x in self.state()["batches"] if x["id"] == r4["id"])
         self.assertEqual(b4_after["status"], "awaiting_recipient")
 
+    def test_llm_agents_tools_rag_and_negotiate_execution(self):
+        from unittest.mock import AsyncMock
+        from app.agents.llm_agents import PartnerReplyDecision, _run_counterfactual_simulations
+        from app.agents.workflow import fresh, Offer, new_batch
+
+        # 1. Counterfactual optimizer simulations find extra rescue weight when budget increases
+        w = fresh(True, 0)
+        b = new_batch(w, Offer(**{**OFFER, "budget": 2000}), 0, "chef")
+        sims = _run_counterfactual_simulations(w, b, 0)
+        self.assertTrue(len(sims) >= 2)
+        self.assertTrue(any(s["additional_placed_kg"] >= 30 for s in sims))
+
+        # 2. Partner Negotiation endpoint executes partial_accept tool safely via mocked LLM decision
+        r = self.send("submit", offer=OFFER, auto_release=True)
+        bid = r["id"]
+        leg = next(x for x in self.state()["batches"] if x["id"] == bid)["legs"][0]
+        mock_decision = PartnerReplyDecision(
+            intent="partial_accept", accepted_kg=10.0, detected_language="en",
+            confidence=0.95, reasoning="Partner confirmed 10 kg capacity.", reply_message="Confirmed 10 kg."
+        )
+        with patch("app.main.negotiate_partner_reply", new=AsyncMock(return_value=(mock_decision, 120))):
+            resp = self.c.post("/api/agents/negotiate", json=dict(batch=bid, leg=leg["id"], message="We can only take 10 kg"))
+            self.assertEqual(resp.status_code, 200, resp.text)
+            body = resp.json()
+            self.assertTrue(body["executed"])
+            self.assertEqual(body["executed_action"], "accept (10 kg)")
+        updated = next(x for x in self.state()["batches"] if x["id"] == bid)
+        self.assertTrue(any(e["actor"] == "Partner Negotiation Agent" for e in updated["events"]))
+
+        # 3. HACCP Advisor & Dispatch Copilot endpoints enforce role checks and return mocked structured payloads
+        with patch("app.main.advise_haccp_case", new=AsyncMock(return_value=(dict(summary="OK", answer="", citations=[], lot_guidance=[], retrieval_mode="lexical-rag", model="gpt-4.1-mini", elapsed_ms=10, disclaimer="Advisory"), 10))):
+            self.assertEqual(self.c.post("/api/agents/haccp-advise", json=dict(batch=bid, question="Safe?")).status_code, 200)
+        with patch("app.main.advise_dispatch_case", new=AsyncMock(return_value=(dict(diagnosis="OK", recommendations=[], simulations_run=3, simulations=[], model="gpt-4.1-mini", elapsed_ms=10), 10))):
+            self.assertEqual(self.c.post("/api/agents/dispatch-advise", json=dict(batch=bid)).status_code, 200)
+
 
 class TestPlanner(unittest.TestCase):
     def test_expiry(self):
