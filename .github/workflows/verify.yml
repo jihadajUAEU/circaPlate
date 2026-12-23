@@ -29,5 +29,13 @@ jobs:
         with:
           python-version: "3.12"
       - run: bash infra/verify.sh
+        id: verify
         env:
           BROWSER_TEST_DB: postgresql://postgres:disposable_test_only@127.0.0.1:5432/operations_test
+      - name: Save failed browser assertion
+        if: failure() && steps.verify.outputs.diagnostic
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.verify.outputs.diagnostic }}
+          path: apps/web/browser-check.txt
+          retention-days: 3

@@ -1,15 +1,22 @@
 """Exercise the actual Next.js build against a disposable SQLite ledger."""
 import os
+import traceback
 import sys
 from playwright.sync_api import sync_playwright, expect
 
 def annotate(kind, exc, tb):
     if os.getenv("GITHUB_ACTIONS"):
+        line = next((f.lineno for f in reversed(traceback.extract_tb(tb)) if f.filename == __file__),0)
+        with open("browser-check.txt","w") as log:
+            print(width,line,kind.__name__,str(exc)[:1000],file=log)
+        with open(os.environ["GITHUB_OUTPUT"],"a") as out:
+            print(f"diagnostic=browser-{width}-line-{line}-{kind.__name__}",file=out)
         print("::error::"+str(exc)[:1000].replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
     sys.__excepthook__(kind, exc, tb)
 
 
 sys.excepthook = annotate
+width=0
 with sync_playwright() as p:
     browser = p.chromium.launch()
     for width in [1440, 390]:
@@ -25,17 +32,17 @@ with sync_playwright() as p:
         page.get_by_label("Dairy sauce").select_option("reject")
         page.get_by_label("Supervisor record or reason").fill("TEST-101")
         page.get_by_text("Confirm decisions").click()
-        page.get_by_text("No space", exact=True).first.click()
+        page.get_by_role("button",name="No space", exact=True).first.click()
         expect(page.get_by_text("Partly allocated")).to_be_visible()
         page.reload()
         expect(page.get_by_text("Partly allocated")).to_be_visible()
         page.get_by_role("button", name="Accept", exact=True).first.click()
         page.once("dialog", lambda d: d.accept("CARRIER-100"))
-        page.get_by_text("Record confirmed booking").first.click()
-        page.get_by_text("Show QR").first.click()
+        page.get_by_role("button",name="Record confirmed booking").first.click()
+        page.get_by_role("button",name="Show QR").first.click()
         expect(page.locator('img[alt="QR"]').first).to_be_visible()
-        page.get_by_text("Confirm pickup").first.click()
-        page.get_by_text("Confirm receipt").first.click()
+        page.get_by_role("button",name="Confirm pickup").first.click()
+        page.get_by_role("button",name="Confirm receipt").first.click()
         expect(page.get_by_text("Received", exact=True).first).to_be_visible()
         page.get_by_role("button", name="عربي").click()
         expect(page.locator("html")).to_have_attribute("dir", "rtl")
