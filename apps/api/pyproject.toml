@@ -1,0 +1,31 @@
+[project]
+name = "circaplate-api"
+version = "1.0.0"
+description = "CircaPlate AI — Autonomous Commercial Food-Surplus Rescue & Scope 3 Carbon Agent"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "python-multipart>=0.0.12",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.6.0",
+    "langgraph>=0.2.50",
+    "openai>=1.55.0",
+    "sqlalchemy[asyncio]>=2.0.36",
+    "asyncpg>=0.30.0",
+    "aiosqlite>=0.20.0",
+    "redis>=5.2.0",
+    "azure-storage-blob>=12.24.0",
+    "pillow>=11.0.0",
+    "reportlab>=4.2.5",
+    "qrcode[pil]>=8.0",
+    "httpx>=0.28.0",
+    "python-dotenv>=1.0.1",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
