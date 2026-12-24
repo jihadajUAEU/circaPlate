@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import {FoodThumbnail} from "./FoodThumbnail";
 import {ApprovalQueue} from "./ApprovalQueue";
+import {Requests} from "./Requests";
 import Intake from "./Intake";
 import {Network, Locations} from "./Network";
 import {Collections} from "./Outcomes";
@@ -235,6 +236,7 @@ function Dashboard({ctx}) {
   const showCapacity = ["demo","admin","operations"].includes(w.role);
 
   return <>
+    {!section && can("answer_checks") && <Requests ctx={ctx}/>}
     <div className="role-banner" hidden={w.role==="demo"}>
       <div>
         <span className="pill accent"><ShieldCheck size={14}/> {t(roleMeta.en, roleMeta.ar)}{w.partner ? ` · ${site}` : ""}</span>
@@ -570,6 +572,11 @@ export default function Workspace() {
       if (["submit","correct"].includes(action)) router.push("/rescues/" + result.id);
       return result;
     } catch (e) {
+      if (e.message.startsWith("Updates available") && ["request_checks","answer_checks","review","replan","hold_balance"].includes(action)) {
+        await load();
+        setError(t("The rescue changed. Check the latest details before confirming.","تم تعديل الطلب. راجع التفاصيل قبل التأكيد."));
+        return null;
+      }
       if (!_retried && e.message.startsWith("Updates available")) {
         try {
           const freshWs = await api("workspace");
@@ -618,6 +625,7 @@ export default function Workspace() {
     location.assign("/");
   }
 
+  const questions = can("answer_checks") ? w?.batches.filter(b=>b.status==="correction" && b.kitchen_request).length : 0;
   const reviewCount = w?.batches.filter(b => ["review","discrepancy","paused"].includes(b.status) || readyToClose(b)).length || 0;
   const dispatchCount = w?.batches.filter(b => ["booking_required","partial","unplaced"].includes(b.status)).length || 0;
 
@@ -657,6 +665,7 @@ export default function Workspace() {
           </div>
         )}
         <span className="spacer"/>
+        {!!questions && <Link className="mode" role="status" href="/#questions">{t("Requests","طلبات")} · {questions}</Link>}
         <Button type="button" onClick={load} title={t("Refresh","تحديث")} aria-label={t("Refresh","تحديث")}><RefreshCw size={17}/></Button>
         <Button type="button" onClick={() => { setDark(!dark); localStorage.theme = dark ? "light" : "dark"; }} title={t("Theme","المظهر")} aria-label={t("Toggle theme","تغيير المظهر")}>{dark ? <Sun size={18}/> : <Moon size={18}/>}</Button>
         <Button type="button" onClick={() => { setAr(!ar); localStorage.lang = ar ? "en" : "ar"; }}><Globe size={16}/>{ar ? "EN" : "عربي"}</Button>
@@ -676,7 +685,7 @@ export default function Workspace() {
           {section === "settings" ? <SettingsView key={w.role} ctx={ctx} health={health} changeKey={changeKey} onResetRequest={() => setConfirmReset(true)}/>
             : section === "network" ? <Network ctx={ctx}/>
             : section === "intake" ? <Intake ctx={ctx}/>
-            : id ? <Case ctx={ctx}/>
+            : id ? <Case key={[id,w.role,currentBatch?.status,currentBatch?.lots?.length,currentBatch?.answered_checks?.length].join()} ctx={ctx}/>
             : <Dashboard key={w.role+section} ctx={ctx}/>}
         </fieldset> : !error && <p>{t("Opening workspace…","جار التحميل…")}</p>}
       </div>

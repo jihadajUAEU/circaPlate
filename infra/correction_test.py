@@ -33,6 +33,7 @@ with sync_playwright() as pw:
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(base + "/intake")
     expect(page.locator("header .mode")).to_have_text("Demo")
+    page.get_by_role("button", name="Advanced", exact=True).click()
     button("Load sample").click()
     page.locator("#lot-0 > summary").click()
     weight = page.get_by_label("Weight (kg)").first
@@ -57,6 +58,7 @@ with sync_playwright() as pw:
     expect(page.locator(".correction-notice")).to_contain_text(note)
     page.reload()
     expect(page.locator(".correction-notice")).to_contain_text(note)
+    button("Advanced").click()
     expect(page.locator("#lot-0")).not_to_have_attribute("open", "")
     expect(page.locator("#lot-1")).to_have_attribute("open", "")
     shot("correction")

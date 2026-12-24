@@ -1,4 +1,5 @@
 "use client";
+import {GuidedChecks} from "./KitchenChecks";
 import {Measurement} from "./Measurement";
 import {Button} from "./ui/button";
 import {useState, useRef, useEffect} from "react";
@@ -48,8 +49,8 @@ const makeLot = (kitchen) => ({
   category: "prepared_meals",
   hours: "",
   temp: "",
-  expired: false,
-  packaging: "sealed",
+  expired: null,
+  packaging: "unknown",
   allergens: [],
   checked: false,
   halal: !!kitchen?.halal_default,
@@ -89,6 +90,9 @@ export default function Intake({ctx, correction}) {
     lots: [makeLot(defaultKitchen)],
   });
 
+  const [guided,setGuided] = useState(true);
+  const [reviewing,setReviewing] = useState(false);
+  const [revision,revise] = useState(0);
   const [d, set] = useState(initialDraft);
   const [kitchenId, setKitchenId] = useState(defaultKitchen?.id || "custom");
   const [reviewOffer, setReviewOffer] = useState(null);
@@ -112,7 +116,7 @@ export default function Intake({ctx, correction}) {
   const fileInput = useRef(null);
   const cameraInput = useRef(null);
   const rec = useRef(null);
-  const key = "draft_v2:" + localStorage.getItem("demo") + ":" + w.demo + ":" + (correction?.id || "");
+  const key = "draft_v3:" + localStorage.getItem("demo") + ":" + w.demo + ":" + (correction?.id || (w.demo && new URLSearchParams(location.search).has("sample")?"sample":""));
 
   useEffect(() => {
     const saved = sessionStorage.getItem(key);
@@ -125,7 +129,7 @@ export default function Intake({ctx, correction}) {
         lots: lots.map(({left, decision, ...l}, i) => ({...l, _originalIndex: i, temp: l.temp ?? "", hours: l.hours ?? "", _aiWeight: false})),
       });
       if (photo_url) setPreviewUrl(photo_url);
-    } else if (w.demo && new URLSearchParams(location.search).has("sample")) {
+    } else if (!saved && w.demo && new URLSearchParams(location.search).has("sample")) {
       set(makeSample(defaultKitchen));
       setPreviewUrl("/demo-rice.jpg");
     } else if (saved) {
@@ -162,8 +166,14 @@ export default function Intake({ctx, correction}) {
     if (previewUrl && previewUrl.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
   }, [previewUrl]);
 
-  function patch(values) { set(prev => ({...prev, ...values})); }
-  function edit(i, v) { patch({lots: d.lots.map((l, j) => i === j ? {...l, ...v} : l)}); }
+  function patch(values) {
+    if (values.lots) { revise(n=>n+1); setReviewing(false); }
+    set(prev => ({...prev, ...values}));
+  }
+  function edit(i, v) {
+    const reset=Object.keys(v).some(k=>!["checked","_aiWeight"].includes(k));
+    set(prev=>({...prev,lots:prev.lots.map((l,j)=>i===j?{...l,...(reset?{checked:false}:{}),...v}:l)}));
+  }
 
   function pickKitchen(nextId) {
     setKitchenId(nextId);
@@ -315,6 +325,7 @@ export default function Intake({ctx, correction}) {
 
   async function submit(e) {
     e.preventDefault();
+    if (guided && !reviewing) return;
     const selectedKitchen = kitchenId !== "custom" ? (kitchens.find(k => k.id === kitchenId) || defaultKitchen) : null;
     const site = (selectedKitchen ? selectedKitchen.name : d.site || "").trim().slice(0, 120);
     const lat = Number(selectedKitchen ? selectedKitchen.lat : d.lat);
@@ -370,6 +381,10 @@ export default function Intake({ctx, correction}) {
   }
 
   return <>
+    <div className="mode-switch" role="group" aria-label={t("Intake mode","وضع الإدخال")}>
+      <Button type="button" aria-pressed={guided} onClick={()=>setGuided(true)}>{t("Guided","موجّه")}</Button>
+      <Button type="button" aria-pressed={!guided} onClick={()=>setGuided(false)}>{t("Advanced","متقدم")}</Button>
+    </div>
     {correction && <section className="correction-notice">
       <div className="bar"><h2>{t("Correction requested","طلب تصحيح")}</h2>
         <span className="pill warn">{t("Kitchen","المطبخ")}</span></div>
@@ -380,7 +395,7 @@ export default function Intake({ctx, correction}) {
       {d.lots.map((lot,i) => {
         const issues = previewSafetyIssues(lot,t);
         return issues.length ? <div className="outcome-line" key={i}>
-          <a href={`#lot-${i}`} onClick={() => {document.getElementById(`lot-${i}`).open=true;}}>
+          <a href={`#lot-${i}`} onClick={() => {setGuided(false);requestAnimationFrame(()=>{const panel=document.getElementById(`lot-${i}`); if(panel){panel.open=true;panel.scrollIntoView();}});}}>
             {lot.name} · {kg(lot.grams)} {t("kg","كغ")} ↓
           </a>
           <small>{issues[0]}</small>
@@ -399,7 +414,7 @@ export default function Intake({ctx, correction}) {
         {(note || d.lots.some(l=>l.name || l.grams)) && <small>{t("Draft saved in this tab","تم حفظ المسودة في علامة التبويب")}</small>}
         <div className="actions" style={{margin: 0}}>
           <Button type="button" onClick={() => setPosOpen(true)}><FileJson size={15}/>{t("POS import","نقاط البيع")}</Button>
-          <Button type="button" onClick={() => { clearPhoto(); set(makeSample(defaultKitchen)); setPreviewUrl("/demo-rice.jpg"); setNote(""); setSound(null); }}>{t("Load sample","تحميل المثال")}</Button>
+          <Button type="button" onClick={() => { clearPhoto(); revise(n=>n+1); setReviewing(false); set(makeSample(defaultKitchen)); setPreviewUrl("/demo-rice.jpg"); setNote(""); setSound(null); }}>{t("Load sample","تحميل المثال")}</Button>
         </div>
       </div>
     )}
@@ -408,7 +423,7 @@ export default function Intake({ctx, correction}) {
       <small>{t("Photo and voice analysis unavailable. Enter food details manually.","تحليل الصور والصوت غير متاح. أدخل البيانات يدوياً.")}</small>
       {!w.demo && <Button type="button" onClick={() => setPosOpen(true)}>{t("POS import","استيراد من نقاط البيع")}</Button>}
     </div>}
-    <div className={"intake-grid"+(previewUrl==="/demo-rice.jpg" ? " sample-intake":"")}>
+    <div className={"intake-grid"+(guided?" guided-grid":"")+(previewUrl==="/demo-rice.jpg" ? " sample-intake":"")}>
     {ctx.ai && <details className="capture-wrap" open={!correction}>
     <summary hidden={!correction}>{t("Update photo or voice notes","تحديث الصورة أو الملاحظات الصوتية")}</summary>
     <section className="capture-card">
@@ -557,6 +572,7 @@ export default function Intake({ctx, correction}) {
         </details>
         <small className="verify-note">{t("Verify weight, temperature and packaging before submission.","تحقق من الوزن والحرارة والتغليف قبل الإرسال.")}</small>
       </div>}
+      {guided ? <GuidedChecks key={revision} ai={ctx.ai} {...{d,t,edit,previewUrl}} categories={CATEGORIES} issues={previewSafetyIssues} onReady={setReviewing}/> : <>
       <h2 className="lot-title">{t("Food lots","الأصناف")}</h2>
       {d.lots.map((l,i)=>({l,i})).sort((a,b)=>
           Number(!!correction?.eligible[a.l._originalIndex])-Number(!!correction?.eligible[b.l._originalIndex])
@@ -676,7 +692,8 @@ export default function Intake({ctx, correction}) {
         </section>
       ))}
 
-      {w.settings?.auto_approve_eligible !== false && (() => {
+      </>}
+      {(!guided || reviewing) && w.settings?.auto_approve_eligible !== false && (() => {
         const totalGrams = d.lots.reduce((sum, l) => sum + (Number(l.grams) || 0), 0);
         const allEligible = d.lots.every(l => previewSafetyIssues(l).length === 0) && totalGrams > 0 && totalGrams <= 100000;
         return (
@@ -707,7 +724,7 @@ export default function Intake({ctx, correction}) {
         <Button type="button" onClick={() => patch({lots: [...d.lots, makeLot(kitchens.find(k => k.id === kitchenId) || defaultKitchen)]})}>
           <Plus size={16}/>{t("Add lot","إضافة صنف")}
         </Button>
-        <Button type="submit" className="button" disabled={working || recording}>
+        <Button type="submit" className="button" disabled={working || recording || (guided && !reviewing)}>
           {(() => {
             const totalGrams = d.lots.reduce((sum, l) => sum + (Number(l.grams) || 0), 0);
             const willAuto = autoRelease && w.settings?.auto_approve_eligible !== false && d.lots.every(l => previewSafetyIssues(l).length === 0) && totalGrams > 0 && totalGrams <= 100000;

@@ -59,7 +59,7 @@ def transition(w, b, action, data, now, actor, *, timer=False):
     def route(state):
         if action in ("submit", "agent_review"):
             return "safety"
-        if action in ("review", "return", "reject", "resume", "correct"):
+        if action in ("review", "return", "reject", "resume", "correct", "request_checks", "answer_checks"):
             return "supervision"
         if action in ("full", "decline", "accept"):
             return "recipient"
@@ -107,7 +107,7 @@ def transition(w, b, action, data, now, actor, *, timer=False):
 
     def allocation(state):
         start = perf_counter()
-        rules.allocate(w, b, now)
+        rules.allocate(w, b, now, data.get("target") if action == "replan" else None)
         detail = f'{b["remaining"]/1000:g} kg unplaced'
         record(b, "allocation" if action in ("submit","review","agent_review","correct") else "replan",
                detail, now, (perf_counter()-start)*1000)

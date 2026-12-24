@@ -295,14 +295,37 @@ def cancel(w, b, leg, now, full=False):
     log(b, now, "reservation_released", leg["name"])
 
 
-def allocate(w, b, now):
-    balance = b["budget"] - metrics(b)["cost"]
+def planning_nodes(w, b, now):
     nodes = [dict(n, state="unconfirmed") if now >= n["until"] else n
              for n in w["partners"].values()]
     if not w["demo"]:
         nodes = [dict(n, state="different_origin") if n["origin"].casefold() != b["site"].casefold() else n
                  for n in nodes]
-    choices, b["reasons"] = plan(b["lots"], nodes, balance, (b["deadline"]-now)//60, b["excluded"])
+    return nodes
+
+
+def dispatch_options(w, b, now):
+    options = []
+    if b["status"] not in ("partial", "unplaced") or now >= b["deadline"]:
+        return options
+    for n in planning_nodes(w, b, now):
+        choices, _ = plan(b["lots"], [n], b["budget"] - metrics(b)["cost"],
+                          (b["deadline"]-now)//60, b["excluded"])
+        if choices:
+            options.append(dict(id=n["id"], grams=sum(choices[0][1].values())))
+    return options
+
+
+def allocate(w, b, now, target=None):
+    nodes = planning_nodes(w, b, now)
+    if target:
+        nodes = [n for n in nodes if n["id"] == target]
+    if b.get("balance_held"):
+        nodes = []
+    choices, b["reasons"] = plan(b["lots"], nodes, b["budget"] - metrics(b)["cost"],
+                                (b["deadline"]-now)//60, b["excluded"])
+    if target:
+        check(choices, "Recipient no longer available")
     for n, split in choices:
         w["partners"][n["id"]]["free"] -= sum(split.values())
         for i, g in split.items():
@@ -352,12 +375,71 @@ def expire(w, now, *, on_expiry=None):
                 allocate(w, b, now)
 
 
+CHECK_FIELDS = ("temp", "hours", "packaging", "expired", "allergens", "checked")
+
+
+def request_checks(w, b, p, note, now, actor):
+    index, fields = p.get("index"), p.get("fields")
+    check(b["status"] == "review" and note, "Review and a message are required")
+    check(type(index) is int and 0 <= index < len(b["lots"]), "Choose a lot")
+    check(isinstance(fields, list) and 0 < len(fields) <= len(CHECK_FIELDS)
+          and all(f in CHECK_FIELDS for f in fields), "Select kitchen checks")
+    held = b
+    if p.get("separate"):
+        check(len(b["lots"]) > 1, "Nothing to separate")
+        # Move the original lot, never duplicate the offered mass or transport budget.
+        lot = b["lots"].pop(index)
+        held = dict(id="CP-"+uid()[:10].upper(), created=now, deadline=b["deadline"],
+                    site=b["site"], lat=b["lat"], lng=b["lng"], minutes=b["minutes"],
+                    budget=0, photo_url="", analysis_summary="",
+                    lots=[lot], remaining=0, legs=[], events=[], excluded=[], reasons=[],
+                    parent=b["id"])
+        if index == 0 and b.get("photo_url") == "/demo-rice.jpg":
+            held["photo_url"], b["photo_url"] = b["photo_url"], ""
+        w["batches"][held["id"]] = held
+        index = 0
+        b.setdefault("separated", []).append(held["id"])
+        log(b, now, "lot_separated", lot["name"]+" → "+held["id"], actor)
+        log(held, now, "separated_from", b["id"], actor)
+    held["status"] = "correction"
+    held["kitchen_request"] = dict(id=uid(), index=index, fields=list(dict.fromkeys(fields)),
+                                   message=note, actor=actor, at=now)
+    if held is not b:
+        log(held, now, "request_checks", note, actor)
+
+
+def answer_checks(b, p, now, actor):
+    req = b.get("kitchen_request")
+    check(b["status"] == "correction" and req and req["id"] == p.get("question"),
+          "Refresh the kitchen request")
+    answers = p.get("answers")
+    check(isinstance(answers, dict) and set(answers) == set(req["fields"]), "Answer the requested checks")
+    check(all(v is not None and v != "unknown" for v in answers.values()), "Missing answer")
+    for field in ("checked", "expired"):
+        if field in answers:
+            check(type(answers[field]) is bool, "Confirm check status")
+    for field in ("hours", "temp"):
+        if field in answers:
+            check(type(answers[field]) in (int, float), "Enter a measured number")
+    lot = b["lots"][req["index"]]
+    values = {k: lot[k] for k in Lot.model_fields}
+    values.update(checked=False)
+    values.update(answers)
+    lot.update(Lot.model_validate(values).model_dump())
+    b.setdefault("answered_checks", []).append(dict(**req, answered=now, by=actor,
+                                                    dish=lot["name"], answers=answers))
+    del b["kitchen_request"]
+    b["status"] = "review"
+
+
 def command(w, b, action, p, now, actor, *, plan_routes=None):
     note = p.get("note", "")
     check(isinstance(note, str), "Record a valid reference")
     note = note.strip()[:500]
     status = b["status"]
     check(status not in CLOSED or (action == "recall" and status == "completed"), "Case closed")
+    if action in ("cancel","recall"):
+        b.pop("kitchen_request", None)
     if action == "close_balance":
         check(status in ("partial", "unplaced") and note, "Document the unresolved balance")
         check(all(l["status"] in ("received","cancelled") for l in b["legs"]), "Finish active routes first")
@@ -376,13 +458,20 @@ def command(w, b, action, p, now, actor, *, plan_routes=None):
                 if l["status"] in ("offered", "accepted", "booked"):
                     cancel(w, b, l, now)
         b["status"] = {"cancel":"cancelled", "recall":"recalled", "pause":"paused"}[action]
+    elif action == "request_checks":
+        request_checks(w, b, p, note, now, actor)
+    elif action == "answer_checks":
+        answer_checks(b, p, now, actor)
     elif action == "correct":
+        check(not b.get("kitchen_request"), "Answer the pending kitchen checks first")
         check(status == "correction", "No correction requested")
         updated = Offer.model_validate(p["offer"])
         tmp = new_batch(w, updated, now, actor)
         del w["batches"][tmp["id"]]
         tmp.update(id=b["id"], events=b["events"])
         b.update(tmp)
+        if b.get("parent"):
+            b["budget"] = 0
     elif action in ("review", "return", "reject"):
         check(status == "review" and note, "Review and evidence reference required")
         if action in ("return", "reject"):
@@ -397,6 +486,8 @@ def command(w, b, action, p, now, actor, *, plan_routes=None):
                     issues = safety_issues(lot)
                     check(not issues, f"{lot['name']}: " + " ".join(i["message"] for i in issues))
                 lot["decision"] = choice
+            if p.get("manual_dispatch") is True:
+                b["balance_held"] = True
             if all(c == "reject" for c in choices):
                 b["status"] = "rejected"
             else:
@@ -413,13 +504,24 @@ def command(w, b, action, p, now, actor, *, plan_routes=None):
             expire(w, now)
     else:
         check(status not in WAITING, "Resolve the hold first")
-        if action == "replan":
+        if action == "hold_balance":
+            check(status in ("partial", "unplaced") and b["remaining"], "No outstanding balance")
+            b["balance_held"] = True
+        elif action == "replan":
+            if "target" in p:
+                check(any(o["id"] == p["target"] and o["grams"] == p.get("grams")
+                          for o in dispatch_options(w, b, now)), "Refresh recipient options")
+                check("budget" not in p, "Review budget changes separately")
+            b.pop("balance_held", None)
             check(b["remaining"] > 0 and now < b["deadline"], "No open planning window")
             limit = p.get("budget", b["budget"])
             check(type(limit) is int, "Enter the authorized budget")
             check(metrics(b)["cost"] <= limit <= 10000000, "Invalid budget")
             b["budget"] = limit
-            (plan_routes or allocate)(w, b, now)
+            if plan_routes:
+                plan_routes(w, b, now)
+            else:
+                allocate(w, b, now, p.get("target"))
         else:
             leg = next((l for l in b["legs"] if l["id"] == p.get("leg")), None)
             check(leg and leg["status"] not in ("cancelled", "received"), "Inactive route")

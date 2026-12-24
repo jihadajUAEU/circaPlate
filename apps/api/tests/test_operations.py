@@ -51,6 +51,60 @@ class TestOperations(unittest.TestCase):
         self.send("review", batch=self.bid, decisions=["release"], note="H-101")
         return self.state()["batches"][0]
 
+    def test_check_transcript_is_a_suggestion_only(self):
+        with patch("app.main.transcribe_voice_note", return_value=("٦٧", "ar", 780, None)):
+            r = self.c.post("/api/check-reading", files={"audio": ("a.webm", b"fixture")})
+            self.assertEqual(r.json(), {"transcript": "٦٧"})
+            self.assertFalse(self.state()["batches"])
+            self.c.headers["x-demo-role"] = "recipient"
+            r = self.c.post("/api/check-reading", files={"audio": ("a.webm", b"fixture")})
+            self.assertEqual(r.status_code, 403)
+
+    def test_kitchen_question_handoff(self):
+        self.submit(lots=[LOT, dict(LOT, name="Sauce", temp=None, checked=False)])
+        request = dict(batch=self.bid, fields=["temp", "checked"], index=1, note="Measure sauce", separate=True)
+        self.c.headers["x-demo-role"] = "chef"
+        self.send("request_checks", 403, **request)
+        self.c.headers["x-demo-role"] = "supervisor"
+        self.send("request_checks", **request)
+        child, original = self.state()["batches"]
+        self.assertEqual(original["separated"], [child["id"]])
+        self.assertEqual(child["parent"], self.bid)
+        self.assertEqual(child["budget"], 0)
+        self.assertEqual(child["deadline"], original["deadline"])
+        self.assertEqual(sum(b["metrics"]["total"] for b in [original, child]), 76000)
+        self.send("review", batch=self.bid, decisions=["release"], note="verified")
+        answer = dict(batch=child["id"], question=child["kitchen_request"]["id"])
+        self.send("answer_checks", 403, **answer)
+        self.c.headers["x-demo-role"] = "chef"
+        self.send("correct", 422, batch=child["id"], offer=OFFER)
+        self.send("answer_checks", 422, **answer, answers=dict(temp=22))
+        self.send("answer_checks", 422, **answer, answers=dict(temp=22, checked=True, grams=9))
+        self.send("answer_checks", **answer, answers=dict(temp=22, checked=True))
+        self.send("answer_checks", 422, **answer, answers=dict(temp=66, checked=True))
+        updated = self.state()["batches"][0]
+        self.assertEqual(updated["status"], "review")
+        self.assertEqual(updated["eligible"], [False])
+        self.assertEqual(updated["answered_checks"][0]["answers"]["temp"], 22)
+        self.assertNotIn("kitchen_request", updated)
+
+    def test_dispatch_selection(self):
+        self.submit()
+        self.send("review", batch=self.bid, decisions=["release"], note="verified", manual_dispatch=True)
+        b = self.state()["batches"][0]
+        self.assertTrue(b["balance_held"])
+        self.assertFalse(b["legs"])
+        option = b["dispatch_options"][0]
+        self.send("replan", 422, batch=self.bid, target=option["id"], grams=1)
+        self.send("replan", 422, batch=self.bid, target="unknown", grams=option["grams"])
+        self.send("replan", batch=self.bid, target=option["id"], grams=option["grams"])
+        b = self.state()["batches"][0]
+        self.assertEqual(len(b["legs"]), 1)
+        self.assertEqual(b["legs"][0]["partner"], option["id"])
+        self.assertEqual(b["remaining"], 38000-option["grams"])
+        self.send("hold_balance", batch=self.bid)
+        self.assertTrue(self.state()["batches"][0]["balance_held"])
+
     def test_interrupt_rollback_and_replay(self):
         import sqlite3
 

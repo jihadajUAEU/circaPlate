@@ -11,7 +11,7 @@ from fastapi import FastAPI, Request, HTTPException, Response, UploadFile, Form
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from app.agents.workflow import (RECEIPT_LABELS, without_receipt, Offer, Partner, Kitchen, WorkspaceSettings, fresh, ensure_defaults,
-                                 check, uid, new_batch, metrics, releaseable, safety_issues,
+                                 dispatch_options, check, uid, new_batch, metrics, releaseable, safety_issues,
                                  can_agent_release, CLOSED)
 from app.agents.orchestration import transition, record
 from app.agents.inference import infer
@@ -34,9 +34,9 @@ async def lifespan(app):
 app = FastAPI(lifespan=lifespan, title="CircaPlate operations", version="2.0")
 app.include_router(maps_router)
 ACCESS = {
-    "chef": {"submit", "correct"},
-    "supervisor": {"review", "agent_review", "reject", "return", "resume", "recall", "resolve", "pause", "close_balance"},
-    "operations": {"partner", "kitchen", "replan", "cancel", "pause", "delay", "driver_cancel", "book", "notify"},
+    "chef": {"answer_checks", "submit", "correct"},
+    "supervisor": {"request_checks", "review", "agent_review", "reject", "return", "resume", "recall", "resolve", "pause", "close_balance"},
+    "operations": {"hold_balance", "partner", "kitchen", "replan", "cancel", "pause", "delay", "driver_cancel", "book", "notify"},
     "courier": {"pickup", "driver_cancel", "delay", "pause"},
     "recipient": {"accept", "decline", "full", "receive", "pause"},
     "analyst": set(),
@@ -118,6 +118,11 @@ def snapshot(w, role, partner, actor, now, members=None):
                    agent_eligible=agent_ok and bool(w["settings"].get("auto_approve_eligible", True)),
                    agent_reason=agent_msg if w["settings"].get("auto_approve_eligible", True) else "Auto-release disabled in workspace settings.")
         row.pop("_graph", None)
+        if role in ("demo", "admin", "operations"):
+            row["dispatch_options"] = dispatch_options(w, b, now)
+        if role not in ("demo", "admin", "chef", "supervisor"):
+            for private in ("kitchen_request", "answered_checks", "parent", "separated"):
+                row.pop(private, None)
         if limited:
             row.pop("activity", None)
         if not limited:
@@ -279,6 +284,16 @@ async def actions(request: Request, data: dict):
             next(m for m in w["messages"] if m["leg"] == msg["leg"])["status"] = outcome
             w["version"] += 1
     return result
+
+
+@app.post("/api/check-reading")
+async def check_reading(request: Request, audio: UploadFile):
+    _, role, _, _ = await identity(request)
+    permit(role, "submit")
+    sound = await audio.read(2000001)
+    check(0 < len(sound) <= 2000000, "Record a short measurement")
+    transcript, _, _, _ = await transcribe_voice_note(sound, "measurement.webm")
+    return {"transcript": transcript[:250]}
 
 
 @app.post("/api/extract")

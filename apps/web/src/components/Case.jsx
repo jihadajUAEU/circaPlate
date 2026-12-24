@@ -1,4 +1,7 @@
 "use client";
+import {AnswerRequest,SafetyReview} from "./Requests";
+import DispatchDecision from "./DispatchDecision";
+
 import {Button} from "./ui/button";
 import {useState, useEffect} from "react";
 import Link from "next/link";
@@ -237,6 +240,7 @@ export default function Case({ctx}) {
   const {id, w, t, act, can, setError, section} = ctx;
   const cur = w.settings?.currency || "AED";
   const tz = w.settings?.timezone || "Asia/Dubai";
+  const [manualDispatch,setManualDispatch]=useState(false);
   const [choices, choose] = useState({});
   const [note, setNote] = useState("");
   const [dialog, setDialog] = useState(null);
@@ -276,6 +280,11 @@ export default function Case({ctx}) {
   const b = w.batches.find(x => x.id === id);
   if (section === "handoff") return <Scan ctx={ctx}/>;
   if (!b) return <section><p>{t("This record is unavailable for your role or workspace.","هذا السجل غير متاح لهذا الدور.")}</p></section>;
+  if (b.kitchen_request && b.status==="correction") return <section>
+    <h2>{t("Kitchen checks requested","تم طلب فحوصات المطبخ")}</h2>
+    {can("answer_checks")?<AnswerRequest ctx={ctx} b={b} key={b.kitchen_request.id}/>:<p>{b.kitchen_request.message}</p>}
+    {b.parent && <Link href={"/rescues/"+b.parent}>{t("Original rescue","الطلب الأصلي")} · {b.parent}</Link>}
+  </section>;
   if (b.status === "correction" && can("correct")) return <Intake ctx={ctx} correction={b}/>;
 
   const review = b.status === "review", active = !terminal.includes(b.status);
@@ -312,6 +321,10 @@ export default function Case({ctx}) {
   }
 
   return <>
+    {b.parent && <p><Link href={"/rescues/"+b.parent}>{t("Original rescue","الطلب الأصلي")} · {b.parent}</Link></p>}
+    {b.separated?.map(child=><p key={child}><Link href={"/rescues/"+child}>{t("Separate review","مراجعة منفصلة")} · {child}</Link></p>)}
+    {review && can("request_checks") && <SafetyReview ctx={ctx} b={b} key={b.id+":"+b.lots.length}/>}
+    {["partial","unplaced"].includes(b.status) && can("replan") && <DispatchDecision b={b} ctx={ctx} key={w.version}/>}
     <section className="case-head" data-role={w.role}>
       {w.demo && w.role==="demo" && active && <small>{t("Next role","الدور التالي")} · {{
         review:t("Food Safety Supervisor","مشرف السلامة"), correction:t("Kitchen / Chef","المطبخ"),
@@ -402,11 +415,13 @@ export default function Case({ctx}) {
           </div>}
           <div id="decisions" className="decision-tools">{review && can("review") && (
             <>
+              <label className="tick"><input type="checkbox" checked={manualDispatch} onChange={e=>setManualDispatch(e.target.checked)}/>
+                {t("Let dispatch choose recipients before offering","اختيار المستلمين يدوياً قبل تقديم العروض")}</label>
               <label>{t("Supervisor log / note","مرجع المشرف")}
                 <input value={note} placeholder={t("e.g. HACCP #H-104","مثال: H-104")} onChange={e => setNote(e.target.value)}/>
               </label>
               <div className="actions">
-                <Button type="button" className="button" disabled={!note.trim() || b.lots.some((_, i) => !choices[i])} onClick={() => act("review", {note, decisions: b.lots.map((_, i) => choices[i])})}>{t("Confirm decisions","تأكيد")}</Button>
+                <Button type="button" className="button" disabled={!note.trim() || b.lots.some((_, i) => !choices[i])} onClick={() => act("review", {note, manual_dispatch:manualDispatch, decisions: b.lots.map((_, i) => choices[i])})}>{t("Confirm decisions","تأكيد")}</Button>
                 <Button type="button" disabled={!note.trim()} onClick={() => act("return", {note})}>{t("Request correction","طلب تصحيح")}</Button>
                 <Button type="button" disabled={!note.trim()} onClick={() => act("reject", {note})}>{t("Reject batch","رفض الطلب")}</Button>
               </div>

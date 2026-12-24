@@ -46,6 +46,7 @@ with sync_playwright() as p:
         page.goto(base)
         expect(page.locator("header .mode")).to_have_text("Demo")
         page.get_by_role("link", name="Try a sample", exact=True).click()
+        page.get_by_role("button", name="Advanced", exact=True).click()
         expect(page.get_by_label("Kitchen", exact=True)).to_have_value("kitchen-creekside")
         expect(page.get_by_label("Weight (kg)").first).to_have_value("38")
         expect(page.locator("#lot-0")).not_to_have_attribute("open", "")

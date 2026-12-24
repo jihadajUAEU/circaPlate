@@ -19,6 +19,7 @@ def run(browser, width, photo):
     page.set_default_timeout(20000)
     page.goto(base + "/intake")
     expect(page.locator("header .mode")).to_have_text("Demo")
+    page.get_by_role("button", name="Advanced", exact=True).click()
     page.locator("#intake-photo").set_input_files(photo)
     page.get_by_role("button", name="Analyze & show details").click()
     page.locator(".analysis-panel, [role=alert]").first.wait_for(timeout=90000)
