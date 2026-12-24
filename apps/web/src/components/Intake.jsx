@@ -380,7 +380,7 @@ export default function Intake({ctx, correction}) {
           <a href={`#lot-${i}`} onClick={() => {document.getElementById(`lot-${i}`).open=true;}}>
             {lot.name} · {kg(lot.grams)} {t("kg","كغ")} ↓
           </a>
-          <small>{issues.join(" · ")}</small>
+          <small>{issues[0]}</small>
         </div> : null;
       })}
       {removed.map((lot,i) => <div className="bar outcome-line" key={i}>
@@ -393,7 +393,7 @@ export default function Intake({ctx, correction}) {
     </section>}
     {w.demo && !correction && (
       <div className="bar hint">
-        <small>{t("Draft saved in this tab","تم حفظ المسودة في علامة التبويب")}</small>
+        {(note || d.lots.some(l=>l.name || l.grams)) && <small>{t("Draft saved in this tab","تم حفظ المسودة في علامة التبويب")}</small>}
         <div className="actions" style={{margin: 0}}>
           <Button type="button" onClick={() => setPosOpen(true)}><FileJson size={15}/>{t("POS import","نقاط البيع")}</Button>
           <Button type="button" onClick={() => { clearPhoto(); set(makeSample(defaultKitchen)); setPreviewUrl("/demo-rice.jpg"); setNote(""); setSound(null); }}>{t("Load sample","تحميل المثال")}</Button>
@@ -452,7 +452,7 @@ export default function Intake({ctx, correction}) {
             </div>
           )}
 
-          <details className="capture-extra" open={!previewUrl || !!file || !!note || !!sound}>
+          <details className="capture-extra" open={!!file || !!note || !!sound || recording}>
           <summary>{t("Add note or voice memo","إضافة ملاحظة أو تسجيل")}</summary>
           <div className="capture-note">
             <label htmlFor="ai-note">{t("Note or voice memo","ملاحظة أو صوت")}</label>
@@ -483,8 +483,8 @@ export default function Intake({ctx, correction}) {
     </details>}
 
       <form className="lot-form" onSubmit={submit} onInvalid={e=>{const panel=e.target.closest("details"); if(panel) panel.open=true;}}>
-      <details className="kitchen-details" open={!correction}>
-        <summary hidden={!correction}>{d.site} · {d.minutes} {t("min","دقيقة")}</summary>
+      <details className="kitchen-details" open={kitchenId==="custom"}>
+        <summary>{d.site || t("Kitchen","المطبخ")} · {d.minutes} {t("min","دقيقة")}</summary>
       <section>
         <h2>{t("Kitchen & pickup window","المطبخ ومهلة الاستلام")}</h2>
         <div className="fields">
@@ -550,17 +550,19 @@ export default function Intake({ctx, correction}) {
         <small className="verify-note">{t("Verify weight, temperature and packaging before submission.","تحقق من الوزن والحرارة والتغليف قبل الإرسال.")}</small>
       </div>}
       <h2 className="lot-title">{t("Food lots","الأصناف")}</h2>
-      {d.lots.map((l, i) => (
+      {d.lots.map((l,i)=>({l,i})).sort((a,b)=>
+          Number(!!correction?.eligible[a.l._originalIndex])-Number(!!correction?.eligible[b.l._originalIndex])
+        ).map(({l,i}) => (
         <section key={l._originalIndex ?? `new-${i}`} className="lot-card">
           <details id={`lot-${i}`} open={correction ? l._originalIndex == null || !correction.eligible[l._originalIndex] : !l._collapsed}>
           <summary className="section-title">
             {l.name || t("New lot","صنف جديد")} · {kg(l.grams)} {t("kg","كغ")}
-            <span className={"pill " + (previewSafetyIssues(l).length ? "warn":"ok")}>
+            {(l.name || !!l.grams) && <span className={"pill " + (previewSafetyIssues(l).length ? "warn":"ok")}>
               {previewSafetyIssues(l).length ? t("Check details","راجع البيانات") : t("Eligible","مؤهل")}
-            </span>
+            </span>}
           </summary>
           <div className="bar">
-            <h2>{t("Lot","صنف")} {i + 1} {l._aiWeight && <span className="pill warn">{t("AI estimate — verify","تقدير — تحقق")}</span>}</h2>
+            <h2>{d.lots.length>1 && <>{t("Lot","صنف")} {i + 1}</>} {l._aiWeight && <span className="pill warn">{t("AI estimate — verify","تقدير — تحقق")}</span>}</h2>
             {d.lots.length > 1 && <Button type="button" aria-label={t("Remove lot","إزالة الصنف")} onClick={() => {
               if (correction) setRemoved([...removed,l]);
               patch({lots: d.lots.filter((_, j) => j !== i)});
@@ -651,7 +653,8 @@ export default function Intake({ctx, correction}) {
           </label>
 
           {(() => {
-            const issues = previewSafetyIssues(l,t);
+            if (!l.name && !l.grams) return null;
+              const issues = previewSafetyIssues(l,t);
             return issues.length === 0 ? (
               <div className="lot-gate ok"><CheckCircle2 size={15}/> {t("Eligible for human donation","مؤهل للتبرع البشري")}</div>
             ) : (
@@ -689,6 +692,9 @@ export default function Intake({ctx, correction}) {
 
       </div>
       <div className="bar submit-bar">
+        {!correction && d.lots.some(l=>!l.name.trim() || !l.grams) && <small className="missing-field">
+          {t("Enter dish and weight","أدخل الصنف والوزن")}
+        </small>}
         <strong>{d.lots.length} {d.lots.length===1 ? t("lot","صنف") : t("lots","أصناف")} · {kg(d.lots.reduce((sum,l)=>sum+Number(l.grams||0),0))} {t("kg","كغ")}</strong>
         <Button type="button" onClick={() => patch({lots: [...d.lots, makeLot(kitchens.find(k => k.id === kitchenId) || defaultKitchen)]})}>
           <Plus size={16}/>{t("Add lot","إضافة صنف")}

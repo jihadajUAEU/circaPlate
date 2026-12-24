@@ -38,7 +38,7 @@ export function DispatchSummary({b, ctx, prompt}) {
         </div>)}
         <p>{t("Check capacity and delivery times before changing the budget. Replanning keeps existing commitments.","تحقق من السعة والمواعيد قبل تعديل الميزانية. تبقى الحجوزات الحالية عند إعادة التخطيط.")}</p>
         {b.reasons.map(([name, reason]) => <div className="bar outcome-line" key={name}><span>{name}</span>{status(reason,t)}</div>)}
-        <div className="actions">
+        <div className="actions plan-actions">
           <Button className="button" type="button" onClick={() => {setShowOptions(false); prompt({
             title: t("Replan with updated budget","إعادة التخطيط بميزانية محدثة"),
             label: t(`Transport limit (${cur})`,`حد النقل (${cur})`), type:"number", step:"0.01",

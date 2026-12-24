@@ -15,7 +15,7 @@ import Intake from "./Intake";
 import {Network, Locations} from "./Network";
 import {Collections} from "./Outcomes";
 import Case from "./Case";
-import {ConfirmDialog} from "./Modal";
+import {ConfirmDialog, PromptDialog} from "./Modal";
 
 const NAV_ITEMS = [
   {url: "", en: "Overview", ar: "نظرة عامة", icon: LayoutDashboard, roles: ["demo","admin","chef","supervisor","operations","recipient","courier","analyst"]},
@@ -61,7 +61,7 @@ const labels = {
   pickup:["Pickup","جمع"],book:["Booking recorded","تسجيل الحجز"],decline:["Declined","تم الرفض"],
   review:["Needs review","للمراجعة"],correction:["Needs correction","للتصحيح"],paused:["On hold","معلّق"],
   unplaced:["No route","لا يوجد مسار"],partial:["Partly allocated","تخصيص جزئي"],
-  awaiting_recipient:["Awaiting reply","بانتظار الرد"],booking_required:["Book transport","احجز النقل"],
+  awaiting_recipient:["Awaiting reply","بانتظار الرد"],booking_required:["Record booking","احجز النقل"],
   booked:["Booked","تم الحجز"],in_transit:["In transit","في الطريق"],discrepancy:["Weight mismatch","فرق في الوزن"],
   completed:["Completed","مكتمل"],rejected:["Rejected","مرفوض"],recalled:["Recalled","تم الاسترجاع"],
   cancelled:["Cancelled","ملغى"],accepted:["Accepted","مقبول"],offered:["Offered","عرض مرسل"],
@@ -121,6 +121,7 @@ function Ledger({rows, t, tz, empty, reports, setError}) {
     <td>{time(b.deadline, tz, t)}</td><td>{kg(b.metrics.total)} {t("kg","كغ")}</td><td>{kg(b.metrics.received)} {t("kg","كغ")}</td><td><Badge s={b.status} t={t}/></td><td><Link aria-label={b.id} href={"/rescues/"+b.id}><ChevronRight size={17}/></Link></td></tr>)}</tbody></table></div>}</>;
 }
 
+const loadGrams = leg => Object.values(leg.split).reduce((n,v)=>n+v,0);
 const readyToClose = b => ["partial","unplaced"].includes(b.status) &&
   b.legs.every(l => ["received","cancelled"].includes(l.status));
 
@@ -130,6 +131,19 @@ function Dashboard({ctx}) {
   const cur = w.settings?.currency || "AED";
   const [filter, setFilter] = useState(""), [search, setSearch] = useState("");
   const rows = w.batches;
+  const [booking, setBooking] = useState(null);
+  const [date,setDate] = useState("");
+  const lastReceipt = b => Math.max(0,...b.legs.map(l=>l.delivered||0));
+  const completed = rows.filter(b=>b.status==="completed").sort((a,b)=>lastReceipt(b)-lastReceipt(a));
+  const site = w.partners.find(p=>p.id===w.partner)?.name || w.partner;
+  const prompts = {
+    chef: t("Start a rescue with a dish and its weight.","ابدأ باسم الصنف والوزن"),
+    supervisor: t("Submissions that need review will appear here.","ستظهر هنا الطلبات للمراجعة"),
+    operations: t("Record a booking once a partner accepts.","سجّل الحجز بعد قبول الشريك"),
+    recipient: t("No incoming offers or deliveries","لا توجد عروض أو توصيلات"),
+    courier: t("No confirmed pickups","لا توجد طلبات استلام مؤكدة"),
+    demo: t("Start in the kitchen, then review, dispatch and confirm delivery.","ابدأ بالمطبخ ثم المراجعة والنقل والتسليم")
+  };
   const sum = k => rows.reduce((n, b) => n + b.metrics[k], 0);
   const pending = rows.filter(b => !terminal.includes(b.status)).sort((a, b) => a.deadline - b.deadline);
 
@@ -144,6 +158,7 @@ function Dashboard({ctx}) {
     return b.deadline - w.now < 900 || ["review","paused","correction","partial","discrepancy","unplaced","booking_required"].includes(b.status);
   });
 
+  const recent = section==="esg" || w.role==="analyst" ? rows : rows.filter(b=>!queue.slice(0,6).includes(b));
   const diversion = sum("total") ? (100 * sum("received") / sum("total")).toFixed(1) + "%" : "—";
   const stats = [
     [t("Surplus offered","الفائض المعروض"), kg(sum("total")), t("kg","كغ")],
@@ -159,11 +174,15 @@ function Dashboard({ctx}) {
       : rows;
 
   if (section === "reports") {
-    return <section><h2>{t("Reconciled collections","الطلبات المكتملة")}</h2><Ledger reports setError={ctx.setError} rows={rows.filter(b => b.status === "completed")} t={t} tz={tz}/></section>;
+    return <section><h2>{t("Reconciled collections","الطلبات المكتملة")}</h2>{completed.length>1 && <div className="fields">
+        <label>{t("Kitchen","المطبخ")}<input type="search" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+        <label>{t("Delivery date","تاريخ التسليم")}<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label>
+      </div>}
+      <Ledger reports setError={ctx.setError} rows={completed.filter(b=>completed.length<2 || (b.site.toLowerCase().includes(search.toLowerCase()) && (!date || new Intl.DateTimeFormat("sv-SE",{timeZone:tz}).format(lastReceipt(b)*1000)===date)))} t={t} tz={tz}/></section>;
   }
   if (section === "messages") {
     return <section><h2>{t("Partner messages","رسائل الشركاء")}</h2>
-      {!w.messages.length && <p className="empty">{t("No messages yet.","لا توجد رسائل.")}</p>}
+      {!w.messages.length && <p className="empty">{t("No messages yet. Partner offers and delivery updates appear here.","لا توجد رسائل.")}</p>}
       {[...w.messages].reverse().map((m, i) => <article key={i}>
         <div>{m.batch ? <Link href={"/rescues/" + m.batch}>{m.body}</Link> : m.body}<small>{time(m.at, tz, t)} · {status(m.status, t)}</small></div>
         {can("notify") && ["pending","failed"].includes(m.status) && rows.some(b => b.id === m.batch && b.legs.some(l => l.id === m.leg && l.status === "offered")) &&
@@ -200,14 +219,14 @@ function Dashboard({ctx}) {
   return <>
     <div className="role-banner" hidden={w.role==="demo"}>
       <div>
-        <span className="pill accent"><ShieldCheck size={14}/> {t(roleMeta.en, roleMeta.ar)}{w.partner ? ` · ${w.partners.find(p => p.id === w.partner)?.name || w.partner}` : ""}</span>
+        <span className="pill accent"><ShieldCheck size={14}/> {t(roleMeta.en, roleMeta.ar)}{w.partner ? ` · ${site}` : ""}</span>
         <p>{t(...roleMeta.desc)}</p>
       </div>
     </div>
 
-    {(["demo","admin","analyst","supervisor","operations"].includes(w.role) || section === "esg") && (
+    {(["demo","admin","analyst"].includes(w.role) && rows.length>0 || section === "esg") && (
       <div className="stats">
-        {section!=="esg" && <div className="compact-metric">
+        {section!=="esg" && w.role!=="analyst" && <div className="compact-metric">
           <span>{t("Received","المستلم")}</span>
           <strong>{kg(sum("received"))} {t("of","من")} {kg(sum("total"))} {t("kg","كغ")}</strong>
           <b>{diversion}</b>
@@ -215,32 +234,67 @@ function Dashboard({ctx}) {
         {stats.map(([title, num, unit]) => <div key={title}><span>{title}</span><strong>{num} <em>{unit}</em>{num===diversion && diversion!=="—" && <i className="ring" style={{"--portion":diversion}}/>}</strong></div>)}</div>
     )}
 
+    {w.role==="admin" && !section && <section className="bar">
+      <Link href="/settings">{t("Kitchens","المطابخ")} · {w.kitchens?.length||0}</Link>
+      <Link href="/network">{t("Recipients","المستلمون")} · {w.partners.length}</Link>
+      <Link href="/settings?panel=team">{t("Team access","صلاحيات الفريق")}</Link>
+    </section>}
     {section === "esg" ? (
       <section><h2>{t("Receipt breakdown","تفاصيل الاستلام")}</h2>
         {[[t("Donations","التبرعات"), sum("donated")],[t("Commercial sales","المبيعات"), sum("sold")],[t("Organic recovery","إعادة التدوير"), sum("recycled")],[t("Without receipt","بدون إيصال"), sum("total") - sum("received")]].map(([label, v]) =>
           <article key={label}>{label}<progress value={v} max={sum("total") || 1}/><b>{kg(v)} {t("kg","كغ")}</b></article>)}
         <p>{t("400 g confirmed donation = 1 meal equivalent · Recalls excluded.","٤٠٠ غرام تبرع مؤكد = وجبة واحدة · تستبعد الطلبات المسترجعة.")}</p>
       </section>
+    ) : w.role==="analyst" ? (
+      <section><h2>{t("Latest receipt","آخر إيصال")}</h2>
+        <Ledger reports setError={ctx.setError} rows={completed.slice(0,1)} t={t} tz={tz} empty={t("Confirmed receipts will appear here.","ستظهر الإيصالات المؤكدة هنا")}/>
+        <Link href="/reports">{t("All reports","كل التقارير")}</Link>
+      </section>
     ) : (
       <div className={showCapacity ? "split" : ""}>
         <section>
           <h2>{queueHeading} <em>{queue.length}</em></h2>
           {!queue.length && <div className="blank"><Check/><h3>{t("All clear","لا توجد مهام معلقة")}</h3>
-            <p>{w.role === "recipient" || w.role === "courier"
-              ? t("Assigned routes appear here after approval.","ستظهر المسارات المخصصة هنا بعد الموافقة.")
-              : t("No pending actions.","لا توجد إجراءات معلقة.")}</p>
+            <p>{prompts[w.role] || t("No pending actions.","لا توجد مهام")}{site && <> · {site}</>}</p>
+            {site && w.demo && <Button type="button" onClick={()=>{
+              const select=document.getElementById("demo-site");
+              select?.focus();
+              select?.showPicker?.();
+            }}>{t("Change demo site","تغيير الموقع التجريبي")}</Button>}
+            {w.role==="operations" && <Link href="/network">{t("Check capacity","عرض السعة")}</Link>}
             {w.demo && can("submit") && !rows.length && <Link className="button" href="/intake?sample=1">{t("Try a sample","جرّب مثالاً")} <ArrowRight size={16}/></Link>}
           </div>}
-          {queue.slice(0, 6).map(b => <Link className="task" key={b.id} href={"/rescues/" + b.id}>
+          {queue.slice(0, 6).map(b => {
+            const legs = b.legs.filter(l=>!["received","cancelled"].includes(l.status));
+            const accepted = legs.filter(l=>l.status==="accepted");
+            const bookable = w.role==="operations" && ctx.can("book") ? accepted : [];
+            const reason = b.status==="correction" && b.events?.findLast(e=>e.action==="return")?.note;
+            const issue = ["review","correction"].includes(b.status) && b.lots.find((_,i)=>!b.eligible[i]);
+            const verb = w.role==="recipient" ? (legs.some(l=>l.status==="offered") ? t("Review offer","مراجعة العرض") : t("View delivery","عرض التسليم"))
+              : w.role==="courier" ? (legs.some(l=>l.status==="booked") ? t("Open pickup","عرض الاستلام") : t("View trip","عرض الرحلة"))
+              : b.status==="correction" && w.role==="chef" ? t("Fix details","تصحيح البيانات") : null;
+            return <div key={b.id} className="task-row"><Link className="task" key={b.id} href={"/rescues/" + b.id}>
             <FoodThumbnail batch={b}/>
-            <div><b>{b.lots?.[0]?.name || b.site}</b><small>{b.lots?.[0]?.name && b.site+" · "}{b.deadline <= w.now ? t("Window closed · ","انتهت المهلة · ") : b.deadline - w.now < 900 ? t("Due soon · ","عاجل · ") : ""}{b.remaining ? kg(b.remaining) + t(" kg unassigned · "," كغ غير مخصص · ") : kg(b.metrics.total)+t(" kg · "," كغ · ")}{time(b.deadline, tz, t)} · {b.id}</small></div>
-            <span className="queue-action">{b.status==="review"?t("Review lots","مراجعة الأصناف"):b.status==="discrepancy"?t("Reconcile","تسوية"):b.remaining?t("Review routes","مراجعة المسارات"):status(b.status,t)}<ArrowRight size={16}/></span>
-          </Link>)}
+            <div><b>{issue?.name || b.lots?.[0]?.name || b.site} {legs.length>0 && <small>{legs.map(l=>l.name+" · "+kg(loadGrams(l))+" "+t("kg","كغ")).join(" / ")}</small>}</b>
+              {reason && <small dir="auto">{reason}</small>}
+              {w.role==="recipient" && legs.some(l=>l.status==="picked") && <small>{t("Check weight on arrival","تحقق من الوزن عند الوصول")}</small>}
+              <small>{b.lots?.[0]?.name && b.site+" · "}{b.deadline <= w.now ? t("Window closed · ","انتهت المهلة · ") : b.deadline - w.now < 900 ? t("Due soon · ","عاجل · ") : ""}{b.remaining ? kg(b.remaining) + t(" kg unassigned · "," كغ غير مخصص · ") : kg(b.metrics.total)+t(" kg · "," كغ · ")}{time(b.deadline, tz, t)} · {b.id}</small></div>
+            <span className="queue-action">{verb || (bookable.length ? t("View details","عرض التفاصيل") : b.status==="review"?t("Review lots","مراجعة الأصناف"):b.status==="discrepancy"?t("Reconcile","تسوية"):b.remaining?t("Review routes","مراجعة المسارات"):status(b.status,t))}<ArrowRight size={16}/></span>
+          </Link>
+            {bookable.map(leg=><Button key={leg.id} className="button" type="button" onClick={()=>setBooking({b,leg})}>{t("Record booking","تسجيل الحجز")} · {leg.name}</Button>)}
+            </div>})}
+          {booking && <PromptDialog open onClose={()=>setBooking(null)}
+            title={t("Record confirmed booking","تسجيل حجز مؤكد")}
+            description={booking.b.site+" → "+booking.leg.name+" · "+kg(loadGrams(booking.leg))+t(" kg"," كغ")+(w.demo?t(" · Simulation only"," · محاكاة فقط"):"")}
+            label={t("Carrier confirmation reference","مرجع تأكيد الناقل")}
+            defaultValue={w.demo?"SIM-"+booking.leg.id:""}
+            submitLabel={t("Save booking","حفظ الحجز")}
+            onSubmit={note=>ctx.act("book",{batch:booking.b.id,leg:booking.leg.id,grams:loadGrams(booking.leg),note})}/>}
         </section>
 
         {showCapacity && (
           <section>
-            <div className="bar"><h2>{t("Receiving capacity","سعة الاستقبال")}</h2><Link className="queue-action" href="/network">{t("View map","عرض الخريطة")}<ArrowUpRight size={16}/></Link></div>
+            <div className="bar"><h2>{t("Receiving capacity","سعة الاستقبال")}</h2><Link className="queue-action" href="/network?view=map">{t("View map","عرض الخريطة")}<ArrowUpRight size={16}/></Link></div>
             <div className="capacity-map"><Locations nodes={w.partners.filter(n=>n.tier===1 && Number.isFinite(n.lat) && Number.isFinite(n.lng))} center={[w.settings?.lat??25.2425,w.settings?.lng??55.3412]}/></div>
             {w.partners.filter(n => n.tier === 1).map(n => <div className="capacity" key={n.id}>
               <div className="bar"><span>{n.name}</span><b>{n.state === "available" ? kg(n.free) + t(" kg · "," كغ · ") + money(n.price, cur) : status(n.state, t)}</b></div>
@@ -251,7 +305,7 @@ function Dashboard({ctx}) {
         )}
       </div>
     )}
-    <section><div className="bar"><h2>{t("Recent collections","أحدث الطلبات")}</h2><Link href="/rescues">{t("View all","عرض الكل")}</Link></div><Ledger t={t} tz={tz} rows={rows.slice(0, 6)}/></section>
+    {recent.length>0 && <section><div className="bar"><h2>{t("Recent collections","أحدث الطلبات")}</h2><Link href="/rescues">{t("View all","عرض الكل")}</Link></div><Ledger t={t} tz={tz} rows={recent.slice(0,6)}/></section>}
   </>;
 }
 
@@ -259,6 +313,7 @@ function SettingsView({ctx, health, changeKey, onResetRequest}) {
   const {w, t, act} = ctx;
   const isAdmin = ["admin","demo"].includes(w.role);
   const canKitchen = isAdmin || w.role === "operations";
+  const [panel,setPanel] = useState(()=>isAdmin && new URLSearchParams(location.search).get("panel")==="team" ? "team" : canKitchen ? "kitchens" : "access");
   const [showKey, setShowKey] = useState(false);
   const [newKeyResult, setNewKeyResult] = useState(null);
   const [memberRole, setMemberRole] = useState("chef");
@@ -312,7 +367,11 @@ function SettingsView({ctx, health, changeKey, onResetRequest}) {
   }
 
   return <>
-    <section>
+    {canKitchen && <div className="chip-row settings-tabs">
+      {[["kitchens",t("Kitchens","المطابخ")],["access",t("Access","الدخول")],...(isAdmin?[["team",t("Team","الفريق")],["region",t("Region","المنطقة")]]:[])].map(([id,label])=>
+        <Button key={id} aria-pressed={id===panel} className={"chip"+(id===panel?" active":"")} onClick={()=>setPanel(id)}>{label}</Button>)}
+    </div>}
+    <section hidden={canKitchen && panel!=="access"}>
       <h2>{t("Workspace access","الدخول")}</h2>
       <form className="inline-form" onSubmit={e => { e.preventDefault(); changeKey(e.currentTarget.elements.key.value); }}>
         <label htmlFor="op-key">{t("Operator key","مفتاح الدخول")}</label>
@@ -324,26 +383,22 @@ function SettingsView({ctx, health, changeKey, onResetRequest}) {
         </div>
         <div className="actions">
           <Button type="submit" className="button">{t("Sign in","دخول")}</Button>
-          {w.demo && isAdmin && <Button type="button" onClick={onResetRequest}>{t("Reset demo","إعادة ضبط التجربة")}</Button>}
           {!w.demo && <Button type="button" onClick={() => changeKey("")}>{t("Sign out","خروج")}</Button>}
         </div>
       </form>
+      <details><summary>{t("Diagnostics","التشخيص")}</summary>
       <h3>{t("Application version","إصدار التطبيق")}</h3>
       <p dir="ltr">Web · <code>{process.env.NEXT_PUBLIC_RELEASE_SHA || "local"}</code>　 API · <code>{health?.release || "—"}</code></p>
       <h3>{t("Service configuration","إعدادات الخدمة")}</h3>
       <p>{health ? `${health.database} · ${health.extraction ? t("AI Vision configured","الذكاء الاصطناعي مهيأ") : t("Manual intake","إدخال يدوي")} · ${health.messaging}` : t("Status unknown","الحالة غير معروفة")}</p>
+    </details>
+      {w.demo && isAdmin && <Button type="button" className="danger" onClick={onResetRequest}>{t("Reset demo","إعادة ضبط التجربة")}</Button>}
     </section>
 
     {canKitchen && (
-      <section>
+      <section className="kitchen-editor" hidden={panel!=="kitchens"}>
         <h2><ChefHat size={18} style={{verticalAlign:"-3px", marginInlineEnd:6}}/>{t("Saved kitchens","المطابخ المحفوظة")}</h2>
         <p>{t("Defaults auto-fill location and transport limit at intake.","تُعبّأ المواقع والميزانية تلقائياً عند الإدخال.")}</p>
-        {(w.kitchens || []).map(k => (
-          <article key={k.id}>
-            <div><b>{k.name}</b><small>{k.address || `${k.lat}, ${k.lng}`} · {k.minutes} {t("min","دقيقة")} · {money(k.budget, w.settings?.currency)}{k.halal_default ? t(" · Halal"," · حلال") : ""}{k.resale_default ? t(" · Resale"," · إعادة بيع") : ""}</small></div>
-            <Button type="button" aria-label={"Delete " + k.name} onClick={() => act("kitchen", {id: k.id, delete: true})}><Trash2 size={15}/></Button>
-          </article>
-        ))}
         <form onSubmit={addKitchen} className="subform">
           <h3>{t("Add saved kitchen","إضافة مطبخ")}</h3>
           <div className="fields">
@@ -360,11 +415,17 @@ function SettingsView({ctx, health, changeKey, onResetRequest}) {
           </div>
           <Button type="submit" className="button">{t("Save kitchen","حفظ المطبخ")}</Button>
         </form>
+        {(w.kitchens || []).map(k => (
+          <article key={k.id}>
+            <div><b>{k.name}</b><small>{k.address || `${k.lat}, ${k.lng}`} · {k.minutes} {t("min","دقيقة")} · {money(k.budget, w.settings?.currency)}{k.halal_default ? t(" · Halal"," · حلال") : ""}{k.resale_default ? t(" · Resale"," · إعادة بيع") : ""}</small></div>
+            <Button type="button" aria-label={"Delete " + k.name} onClick={() => act("kitchen", {id: k.id, delete: true})}><Trash2 size={15}/></Button>
+          </article>
+        ))}
       </section>
     )}
 
     {isAdmin && (
-      <section>
+      <section hidden={panel!=="region"}>
         <h2><Globe size={18} style={{verticalAlign:"-3px", marginInlineEnd:6}}/>{t("Region, currency & timezone","المنطقة والعملة والتوقيت")}</h2>
         <form onSubmit={saveSettings}>
           <div className="fields">
@@ -379,7 +440,7 @@ function SettingsView({ctx, health, changeKey, onResetRequest}) {
     )}
 
     {isAdmin && (
-      <section>
+      <section hidden={panel!=="team"}>
         <h2><KeyRound size={18} style={{verticalAlign:"-3px", marginInlineEnd:6}}/>{t("Team & role access keys","مفاتيح صلاحيات الفريق")}</h2>
         <p>{t("Create role-scoped access keys for team members.","أنشئ مفاتيح مخصصة لكل دور.")}</p>
         {newKeyResult && (
@@ -559,7 +620,7 @@ export default function Workspace() {
               {Object.entries(ROLE_META).map(([k, v]) => <option key={k} value={k}>{t(v.en, v.ar)}</option>)}
             </select>
             {["recipient","courier"].includes(demoRole) && (w.demo_partners?.length > 0) && (
-              <select aria-label={t("Partner","الشريك")} value={demoPartner} onChange={e => switchDemoRole(demoRole, e.target.value)}>
+              <select id="demo-site" aria-label={t("Partner","الشريك")} value={demoPartner} onChange={e => switchDemoRole(demoRole, e.target.value)}>
                 {w.demo_partners.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             )}
@@ -578,20 +639,24 @@ export default function Workspace() {
               <small>{currentBatch.site} · {title}</small></div></div> : <h1>{title}</h1>}
             {!currentBatch && <small>{w && time(w.now, tz, t)} · {w?.settings?.timezone || "UTC"}</small>}
           </div>
-          {w && can("submit") && section !== "intake" && <Link className="button" href="/intake"><Plus size={17}/>{t("New rescue","طلب جديد")}</Link>}
+          {w && can("submit") && !["intake","settings","network"].includes(section) && <Link className="button" href="/intake"><Plus size={17}/>{t("New rescue","طلب جديد")}</Link>}
         </div>
         {error && <div className="alert" role="alert">{error} <Button type="button" onClick={load}>{t("Refresh","تحديث")}</Button>{!w && <Button type="button" onClick={() => changeKey("")}>Demo</Button>}</div>}
         {w ? <fieldset disabled={busy}>
-          {section === "settings" ? <SettingsView ctx={ctx} health={health} changeKey={changeKey} onResetRequest={() => setConfirmReset(true)}/>
+          {section === "settings" ? <SettingsView key={w.role} ctx={ctx} health={health} changeKey={changeKey} onResetRequest={() => setConfirmReset(true)}/>
             : section === "network" ? <Network ctx={ctx}/>
             : section === "intake" ? <Intake ctx={ctx}/>
             : id ? <Case ctx={ctx}/>
-            : <Dashboard ctx={ctx}/>}
+            : <Dashboard key={w.role+section} ctx={ctx}/>}
         </fieldset> : !error && <p>{t("Opening workspace…","جار التحميل…")}</p>}
       </div>
-      {w && section!=="intake" && <div className="dock">
-        {visibleNav.filter(n=>["","rescues","dispatch","reports"].includes(n.url)).map(n=>
-          <Link key={n.url} href={"/"+n.url} aria-current={n.url===(section||"")?"page":undefined}><n.icon size={19}/>{t(n.en,n.ar)}</Link>)}
+      {w && section!=="intake" && !(currentBatch?.status==="correction" && can("correct")) && <div className="dock">
+        {visibleNav.filter(n=>({
+          supervisor:["","approvals","rescues","reports"], operations:["","dispatch","network","rescues"],
+          analyst:["","esg","reports","rescues"], recipient:["","rescues","messages"], admin:["","approvals","dispatch","settings"],
+          chef:["","intake","rescues"]
+        }[w.role] || ["","rescues","dispatch","reports"]).includes(n.url)).map(n=>
+          <Link key={n.url} href={"/"+n.url} aria-current={n.url===(section||"")?"page":undefined}><n.icon size={19}/>{t(n.en,n.ar)}{n.url==="approvals" && reviewCount>0 ? " "+reviewCount : ""}</Link>)}
       </div>}
     </main>
     <ConfirmDialog

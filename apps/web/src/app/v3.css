@@ -178,3 +178,59 @@ tbody tr:hover{background:var(--bg)}
  .sample-intake .kitchen-details .chip-row .chip{display:none}
  .sample-intake .kitchen-details .chip-row{display:inline-flex;margin-inline-start:8px}
 }
+
+/* Keep the current task above the navigation and secondary information. */
+.settings-tabs {margin-block-end:16px}
+.task-row:has(>.button) {padding-block-end:12px}
+.task-row>.button {width:100%}
+.case-head>.bar:first-child {float:inline-end;margin-inline-start:6px}
+.case-head>p {margin:0}
+.case-head .agent-strip {margin-block:6px}
+.case-head .actions:empty,.decision-tools:empty {display:none}
+.case-photo-card {margin-bottom:12px}
+.case-photo-card summary,.kitchen-details summary {color:var(--accent);padding:10px;cursor:pointer}
+.plan-actions {position:sticky;bottom:0;background:var(--paper);padding-block:10px}
+.decision-tools {padding-block:6px 12px}
+.decision-tools .actions {margin-top:8px;gap:6px}
+.lot-card input,.kitchen-details input {scroll-margin-block:100px 160px}
+@media(max-width:1180px){
+  .capture-card:not(:has(.photo-preview))>.bar>div,.dropzone>svg,.dropzone>b,.dropzone>small {display:none}
+  .capture-card .dropzone {min-height:0;padding:0;border:0}
+  .capture-card .dropzone .actions {margin:0;justify-content:start}
+  .intake-grid .capture-card {padding:10px}
+  .capture-extra {margin-top:6px}
+  .intake-grid .lot-title {display:none}
+  .intake-grid .lot-card details[open]>.bar:first-of-type:has(h2:only-child:not(:has(span))) {display:none}
+}
+@media(max-width:800px){
+  .role-banner p {display:none}
+  .case-head .stepper-wrap,.case-head .actions {margin-block:6px}
+  .case-head .step-compact {padding:3px 0}
+  .case-head .actions button,.decision-tools button {flex:1 1 auto;min-height:40px}
+  .content .case-head {padding:12px;margin-bottom:10px}
+  .case-head .agent-strip {gap:4px}
+  .case-head .agent-strip .pill {font-size:12px}
+  .content .case-head:has(.actions button) .agent-strip .pill:first-child {display:inline-flex}
+  .heading:has(.food-title) a.button {display:none}
+  .dock a {min-width:0;overflow-wrap:anywhere}
+  .role-banner {margin-bottom:8px}
+  .intake-grid .submit-bar {padding-bottom:max(8px,env(safe-area-inset-bottom))}
+}
+#decisions {scroll-margin-top:110px}
+.submit-bar:has(.missing-field) strong {display:none}
+.kitchen-editor .subform>.button {position:sticky;bottom:76px;z-index:1}
+.kitchen-editor .fields {grid-template-columns:repeat(2,minmax(0,1fr))}
+.kitchen-editor .fields label {min-width:0}
+.kitchen-editor .fields input {width:100%}
+@media(max-width:800px){
+  .content .case-head:is([data-role=recipient],[data-role=courier],[data-role=operations]) .agent-strip,
+  .content .case-head:is([data-role=recipient],[data-role=courier]) .stepper-wrap {display:none}
+  .case-head[data-role=supervisor] .agent-strip>span:last-child {display:none}
+  .kitchen-editor .subform {margin-block:8px;padding-block:6px}
+  .kitchen-editor .fields {gap:6px 12px}
+  .kitchen-editor .subform>.button {width:100%}
+  .case-head+.split>div>section:first-child {padding:12px}
+  .case-head+.split>div>section:first-child .route {margin-top:4px;padding-top:6px}
+  .capture-card .dropzone {margin-top:0}
+  .capture-extra>summary {margin-top:4px}
+}

@@ -67,6 +67,9 @@ export function Network({ctx: {w, t, act, can}}) {
   const kitchens = w.kitchens || [];
   const [edit, set] = useState(null);
   const [excludes, setExcludes] = useState([]);
+  const [minimum,setMinimum] = useState("");
+  const [map,setMap] = useState(()=>new URLSearchParams(location.search).get("view")==="map");
+  const matches = w.partners.filter(n=>!minimum || (n.state==="available" && n.free>=Number(minimum)*1000));
   const [coords, setCoords] = useState(center);
   const tiers = [t("Charity","جمعية"), t("Buyer","مشترٍ"), t("Processor","معالج")];
 
@@ -148,7 +151,12 @@ export function Network({ctx: {w, t, act, can}}) {
         </form>
       )}
 
-      {w.partners.map(n => (
+      <div className="bar">
+        <label>{t("Minimum available kg","السعة المتاحة بالكيلو")}<input type="number" min="0" step="any" value={minimum} onChange={e=>setMinimum(e.target.value)}/></label>
+        <Button type="button" aria-pressed={map} onClick={()=>setMap(!map)}>{map?t("List","قائمة"):t("Map","خريطة")} · {matches.length}</Button>
+      </div>
+      {!matches.length && <p>{t("No sites match this capacity.","لا توجد مواقع مطابقة")}</p>}
+      {!map && matches.map(n => (
         <article key={n.id}>
           <div><b>{n.name}</b><small>{tiers[n.tier - 1]} · {n.id}{n.origin ? ` · ${n.origin}` : ""}</small></div>
           <Badge s={n.state} t={t}/>
@@ -159,12 +167,12 @@ export function Network({ctx: {w, t, act, can}}) {
       ))}
     </section>
 
-    <Locations
-      nodes={w.partners}
+    {(map || edit) && <Locations
+      nodes={matches}
       center={center}
       picking={!!edit}
       pin={coords}
       onPick={edit ? (lat, lng) => setCoords([lat, lng]) : null}
-    />
+    />}
   </>;
 }

@@ -20,7 +20,7 @@ export function ApprovalQueue({rows,t,tz}) {
         b.status==="discrepancy"?t("Reconcile","تسوية"):t("View rescue","عرض الطلب");
       return <tr key={b.id}>
         <td><Link className="food-title" href={href}><FoodThumbnail batch={b}/>
-          <span>{b.lots.map(l=>l.name).join(t(", ","، "))}<small>{b.site} · {b.id}</small></span>
+          <span>{[...blocked,...b.lots.filter(l=>!blocked.includes(l))].map(l=>l.name).join(t(", ","، "))}<small>{b.site} · {b.id}</small></span>
         </Link></td>
         <td>{time(b.deadline,tz,t)}<small>{kg(b.metrics.total)} {t("kg","كغ")}</small></td>
         <td>{blocked.length ? <span className="pill warn">{blocked.length} {t("blocked","محظور")}</span> :

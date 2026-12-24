@@ -114,12 +114,12 @@ function Route({ctx: {w, t, can, act, setError, load, ai}, l, b, onPrompt, onSho
     <Button
       type="button"
       className={primary ? "button" : ""}
-      disabled={["accept", "receive"].includes(a) && weight === ""}
+      disabled={["accept", "receive"].includes(a) && (weight === "" || Number(weight)<0 || Number(weight)>Number(kg(total)))}
       onClick={() => {
         if (a === "book") {
           onPrompt({
             title: t("Record confirmed booking","تسجيل تأكيد الحجز"),
-            description: `${l.name} · ${kg(total)} ${t("kg","كغ")}`,
+            description: `${b.site} → ${l.name} · ${kg(total)} ${t("kg","كغ")}${w.demo ? t(" · Simulation only"," · محاكاة فقط") : ""}`,
             label: t("Carrier confirmation reference","رقم تأكيد الناقل"),
             defaultValue: w.demo ? "SIM-" + l.id : "",
             submitLabel: t("Save booking","حفظ الحجز"),
@@ -131,6 +131,7 @@ function Route({ctx: {w, t, can, act, setError, load, ai}, l, b, onPrompt, onSho
       }}
     >
       {t(en, ar)}
+      {["receive","accept"].includes(a) && weight !== "" && <span aria-hidden="true"> · {weight} {t("kg","كغ")}</span>}
     </Button>
   );
 
@@ -138,6 +139,7 @@ function Route({ctx: {w, t, can, act, setError, load, ai}, l, b, onPrompt, onSho
     <div className="route">
       <div className="bar"><b>{l.name} · {kg(total)} {t("kg","كغ")}</b><Badge s={l.status} t={t}/></div>
       <p>{Object.entries(l.split).filter(([, v]) => v).map(([i, v]) => b.lots[i]?.name + " " + kg(v) + t(" kg"," كغ")).join(t(", ","، "))} · {money(l.price, cur)} · {l.eta} {t("min","دقيقة")} · {l.distance} {t("km","كم")}</p>
+      {l.status==="picked" && can("receive") && weight!=="" && Number(weight)!==Number(kg(total)) && <p role="status">{t("Received weight differs from the booked load. Verify before confirming.","الوزن مختلف، تحقق قبل التأكيد")}</p>}
       {l.booking && <small>{t("Carrier ref:","مرجع الناقل:")} {l.booking}</small>}
       {l.delivered && <p>{t("Received","المستلم")} {kg(l.received)} {t("kg","كغ")} · {time(l.delivered, tz, t)}</p>}
       {active && (
@@ -307,8 +309,13 @@ export default function Case({ctx}) {
   }
 
   return <>
-    <section>
-      <div className="bar"><h2>{b.site}</h2><Badge t={t} s={b.status}/></div>
+    <section className="case-head" data-role={w.role}>
+      {w.demo && w.role==="demo" && active && <small>{t("Next role","الدور التالي")} · {{
+        review:t("Food Safety Supervisor","مشرف السلامة"), correction:t("Kitchen / Chef","المطبخ"),
+        awaiting_recipient:t("Recipient Partner","المستلم"), booking_required:t("Operations / Dispatch","النقل"),
+        booked:t("Courier / Driver","السائق"), in_transit:t("Recipient Partner","المستلم")
+      }[b.status] || t("Review routes","مراجعة المسارات")}</small>}
+      <div className="bar"><Badge t={t} s={b.status}/></div>
       <p>{t("Deliver by","الموعد")} {time(b.deadline, tz, t)} · {kg(b.metrics.total)} {t("kg","كغ")} · {money(b.metrics.cost, cur)} / {money(b.budget, cur)}</p>
       <Stepper b={b} t={t}/>
 
@@ -321,9 +328,9 @@ export default function Case({ctx}) {
         const autoReleased = (b.events || []).some(e => e.action === "decisions_recorded" && e.actor === "Food Safety Agent");
         return (
           <div className="agent-strip">
-            <span className="pill subtle"><Sparkles size={13}/>{t("Perception:","التحليل:")} {b.analysis_summary || b.photo_url ? t("AI extracted","ذكاء اصطناعي") : t("Manual","يدوي")}</span>
+            <span className="pill subtle"><Sparkles size={13}/>{t("Source","المصدر")} {b.photo_url==="/demo-rice.jpg" ? t("Demo sample","مثال تجريبي") : b.analysis_summary ? t("AI extracted","ذكاء اصطناعي") : b.photo_url ? t("Photo","صورة") : t("Manual","يدوي")}</span>
             <span className={"pill " + (b.eligible.every(Boolean) ? "ok" : "warn")}>
-              <ShieldAlert size={13}/>{t("Safety Agent:","السلامة:")} {autoReleased ? t("Auto-released","إفراج تلقائي") : `${b.eligible.filter(Boolean).length}/${b.lots.length} ${t("eligible","مؤهل")}`}
+              <ShieldAlert size={13}/>{t("Safety","السلامة")} {autoReleased ? t("Auto-released","إفراج تلقائي") : `${b.eligible.filter(Boolean).length}/${b.lots.length} ${t("eligible","مؤهل")}`}
             </span>
             <span className="pill subtle"><Cpu size={13}/>{t("Planner:","المخطط:")} {!["review","correction"].includes(b.status) ? `${active ? openLegs(b).length : 0} ${t("active routes","مسارات نشطة")}` : t("Waiting for release","بانتظار الموافقة")}</span>
           </div>
@@ -347,7 +354,7 @@ export default function Case({ctx}) {
     </section>
 
     {((b.photo_url && b.photo_url!=="/demo-rice.jpg") || b.analysis_summary) && (
-      <section className="case-photo-card">
+      <details className="case-photo-card"><summary>{t("View intake photo and analysis","عرض الصورة والتحليل")}</summary>
         <h2><Camera size={17} style={{verticalAlign: "-3px", marginInlineEnd: 6}}/>{t("Intake photo & AI summary","صورة المطبخ وملخص الذكاء الاصطناعي")}</h2>
         <div className={b.photo_url ? "analysis-grid" : ""}>
           {b.photo_url && <div className="photo-preview"><img src={b.photo_url} alt={b.site}/></div>}
@@ -356,11 +363,18 @@ export default function Case({ctx}) {
             <small>{t("EXIF stripped · Verify physical readings before release.","تمت إزالة الموقع · تحقق من القراءات الفعلية قبل الإفراج.")}</small>
           </div>
         </div>
-      </section>
+      </details>
     )}
 
     <div className="split">
       <div>
+        {b.legs.some(l => l.status !== "cancelled") && (
+          <section>
+            <h2>{t("Routes","المسارات")}</h2>
+            {w.role==="courier" && <small>{w.kitchens?.find(k=>k.name===b.site)?.address}</small>}
+            {b.legs.filter(l => l.status !== "cancelled").map(l => <Route key={l.id} ctx={ctx} l={l} b={b} onPrompt={setDialog} onShowQr={openQr}/>)}
+          </section>
+        )}
         <section>
           <details open={review || !b.legs.length}>
           <summary className="section-title">{t("Food lots","الأصناف")} · {b.lots.length}</summary>
@@ -375,11 +389,26 @@ export default function Case({ctx}) {
               </Button>
             </div>
           )}
-          {review && can("review") && <div className="review-count">
+          {review && can("review") && b.eligible.some(v=>!v) && <div className="attention">
+            {b.lots.filter((_,i)=>!b.eligible[i]).map(l=>l.name).join(", ")} · {t("Check before release","تحقق قبل الإفراج")}
+          </div>}
+          <div id="decisions" className="decision-tools">{review && can("review") && (
+            <>
+              <label>{t("Supervisor log / note","مرجع المشرف")}
+                <input value={note} placeholder={t("e.g. HACCP #H-104","مثال: H-104")} onChange={e => setNote(e.target.value)}/>
+              </label>
+              <div className="actions">
+                <Button type="button" className="button" disabled={!note.trim() || b.lots.some((_, i) => !choices[i])} onClick={() => act("review", {note, decisions: b.lots.map((_, i) => choices[i])})}>{t("Confirm decisions","تأكيد")}</Button>
+                <Button type="button" disabled={!note.trim()} onClick={() => act("return", {note})}>{t("Request correction","طلب تصحيح")}</Button>
+                <Button type="button" disabled={!note.trim()} onClick={() => act("reject", {note})}>{t("Reject batch","رفض الطلب")}</Button>
+              </div>
+            </>
+          )}</div>
+            {review && can("review") && <div className="review-count">
             <span>{t("Decisions","القرارات")} · {b.lots.filter((_,i)=>choices[i]).length} / {b.lots.length}</span>
             <progress max={b.lots.length} value={b.lots.filter((_,i)=>choices[i]).length}/>
           </div>}
-          {b.lots.map((l, i) => {
+          {b.lots.map((l,i)=>({l,i})).sort((a,c)=>Number(b.eligible[a.i])-Number(b.eligible[c.i])).map(({l,i}) => {
             const issues = b.lot_issues?.[i] || [];
             return (
             <div className="route lot-review" key={i}>
@@ -414,19 +443,7 @@ export default function Case({ctx}) {
               ) : <small>{status(l.decision, t)}</small>}
             </div>
           );})}
-          {review && can("review") && (
-            <>
-              <label>{t("Supervisor log / note","مرجع المشرف")}
-                <input value={note} placeholder={t("e.g. HACCP #H-104","مثال: H-104")} onChange={e => setNote(e.target.value)}/>
-              </label>
-              <div className="actions">
-                <Button type="button" className="button" disabled={!note.trim() || b.lots.some((_, i) => !choices[i])} onClick={() => act("review", {note, decisions: b.lots.map((_, i) => choices[i])})}>{t("Confirm decisions","تأكيد")}</Button>
-                <Button type="button" disabled={!note.trim()} onClick={() => act("return", {note})}>{t("Request correction","طلب تصحيح")}</Button>
-                <Button type="button" disabled={!note.trim()} onClick={() => act("reject", {note})}>{t("Reject batch","رفض الطلب")}</Button>
-              </div>
-            </>
-          )}
-
+          {review && can("review") && <a className="queue-action" href="#decisions">{t("Back to decisions","الرجوع إلى القرارات")} ↑</a>}
           {ctx.ai && active && ["demo","admin","supervisor","chef","operations"].includes(w.role) && (
             <div className="agent-card">
               <div className="bar">
@@ -473,13 +490,7 @@ export default function Case({ctx}) {
           )}
           </details>
         </section>
-        {b.legs.some(l => l.status !== "cancelled") && (
-          <section>
-            <h2>{t("Routes","المسارات")}</h2>
-            {b.legs.filter(l => l.status !== "cancelled").map(l => <Route key={l.id} ctx={ctx} l={l} b={b} onPrompt={setDialog} onShowQr={openQr}/>)}
-          </section>
-        )}
-      </div>
+        </div>
       <div>
         <section>
           <div className="bar"><h2>{t("Planning","التخطيط")}</h2><span className="pill subtle">{t("Charity → Buyer → Processor","جمعية ← مشترٍ ← معالج")}</span></div>
