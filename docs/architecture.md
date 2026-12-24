@@ -93,7 +93,9 @@ landfill guarantee is inferred. PUBLIC_APP_URL must point to the web host for QR
 ## Intake checks and advisor behaviour
 
 For photo-only analysis the weight field stays blank. An optional visual
-range requires a stated size reference and plausible positive bounds. A
+range requires a single lot, a kitchen note with volume in litres or millilitres,
+and plausible positive bounds. Photo-only allergen candidates are shown as
+verification reminders, never entered as confirmed ingredients. A
 kitchen operator enters the measured mass before submission. Spoken and
 typed weights still populate the editable draft. Review unfamiliar ingredient
 flags and add relevant allergens manually. Changing allergens resets the

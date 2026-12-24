@@ -415,7 +415,7 @@ export default function Intake({ctx, correction}) {
       <div className="bar">
         <div>
           <h2><Sparkles size={17} style={{verticalAlign: "-3px", marginInlineEnd: 6}}/>{t("Photo & AI Analysis","تحليل الصورة بالذكاء الاصطناعي")}</h2>
-          <small>{t("Upload a tray photo, voice memo, or note to auto-fill lots.","أضف صورة أو صوتاً أو ملاحظة لتعبئة الأصناف تلقائياً.")}</small>
+          <small>{t("Add a photo, voice memo or note. For a visual range, include one tray and its capacity in litres.","أضف صورة أو تسجيلاً أو ملاحظة. لتقدير الوزن صوّر صينية واحدة واذكر سعتها باللتر.")}</small>
         </div>
         {!w.demo && <Button type="button" onClick={() => setPosOpen(true)}><FileJson size={15}/>{t("POS import","نقاط البيع")}</Button>}
       </div>
