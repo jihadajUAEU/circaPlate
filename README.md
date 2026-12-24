@@ -43,6 +43,23 @@ BROWSER_EVIDENCE_DIR to an existing folder for screenshots and receipts. Setting
 TEST_AI_ADVISOR=1 calls the configured AI service with the sample lot data.
 Backend only: from apps/api run `python -m unittest discover -s tests -v`.
 
+## Azure Maps
+
+Set `AZURE_MAPS_KEY` on the API only. With PostgreSQL, the API reserves each
+outbound request in `maps_usage` before sending it. Daily UTC ceilings across
+all workspaces and replicas are 1,500 road tiles, 35 attribution lookups and
+20 single driving routes. Failed attempts count too. Missing configuration,
+SQLite, database failures and exhausted budgets cause the map to use
+[OpenStreetMap](https://operations.osmfoundation.org/policies/tiles/) instead.
+The public fallback is for light interactive use only.
+
+Driving estimates are off by default. Before setting `AZURE_MAPS_ROUTING=enabled`,
+check Azure Monitor Usage by API name for other consumers and confirm headroom
+against [Azure Maps pricing](https://azure.microsoft.com/en-us/pricing/details/azure-maps/).
+Estimates are requested from Recipients and do not change dispatch decisions.
+The limits cover this API only. Keep separate deployments and other clients
+from spending the same allowance. Preserve the counters across restores.
+
 ## Deployment and migration
 
 From a clean checkout in Azure Cloud Shell or a signed-in Azure CLI with
