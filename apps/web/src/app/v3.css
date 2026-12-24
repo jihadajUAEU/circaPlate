@@ -234,3 +234,10 @@ tbody tr:hover{background:var(--bg)}
   .capture-card .dropzone {margin-top:0}
   .capture-extra>summary {margin-top:4px}
 }
+
+.agent-history {margin-block:12px;border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.agent-history summary {cursor:pointer;font-weight:600;color:var(--accent)}
+.agent-history summary small {display:inline-block;margin-inline-start:12px;font-weight:400}
+.agent-history ol {list-style:none;padding:0;margin:8px 0 0;max-height:320px;overflow:auto}
+.agent-history li {display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}
+.agent-history li small {text-align:end;flex-shrink:0}

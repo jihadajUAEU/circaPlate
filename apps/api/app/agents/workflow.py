@@ -207,7 +207,7 @@ def can_agent_release(b):
     return True, "All lots passed HACCP checks (≤100 kg)."
 
 
-def run_safety_agent(w, b, now):
+def run_safety_agent(w, b, now, *, plan_routes=None):
     ok, reason = can_agent_release(b)
     check(ok, reason)
     check(now < b["deadline"], "Pickup window closed — return for correction.")
@@ -216,7 +216,7 @@ def run_safety_agent(w, b, now):
     log(b, now, "decisions_recorded",
         "Auto-released: all lots passed HACCP checks (DM-FC-4.2.1 · DM-FC-4.3.4 · EU-1169-2011)",
         actor="Food Safety Agent")
-    allocate(w, b, now)
+    (plan_routes or allocate)(w, b, now)
 
 
 SHORTAGE_REASONS = {
@@ -331,7 +331,7 @@ CLOSED = {"recalled", "rejected", "cancelled", "completed"}
 WAITING = {"review", "correction", "paused"}
 
 
-def expire(w, now):
+def expire(w, now, *, on_expiry=None):
     for b in w["batches"].values():
         if b["status"] in CLOSED | WAITING:
             continue
@@ -346,11 +346,13 @@ def expire(w, now):
                 log(b, now, "deadline_elapsed")
         if changed or b["status"] == "paused":
             w["version"] += 1
-        if changed and b["status"] != "paused":
-            allocate(w, b, now)
+            if on_expiry:
+                on_expiry(w, b, now)
+            elif b["status"] != "paused":
+                allocate(w, b, now)
 
 
-def command(w, b, action, p, now, actor):
+def command(w, b, action, p, now, actor, *, plan_routes=None):
     note = p.get("note", "")
     check(isinstance(note, str), "Record a valid reference")
     note = note.strip()[:500]
@@ -398,7 +400,7 @@ def command(w, b, action, p, now, actor):
             if all(c == "reject" for c in choices):
                 b["status"] = "rejected"
             else:
-                allocate(w, b, now)
+                (plan_routes or allocate)(w, b, now)
     elif action == "resume":
         check(status == "paused" and note, "Supervisor review required")
         if now >= b["deadline"]:
@@ -417,7 +419,7 @@ def command(w, b, action, p, now, actor):
             check(type(limit) is int, "Enter the authorized budget")
             check(metrics(b)["cost"] <= limit <= 10000000, "Invalid budget")
             b["budget"] = limit
-            allocate(w, b, now)
+            (plan_routes or allocate)(w, b, now)
         else:
             leg = next((l for l in b["legs"] if l["id"] == p.get("leg")), None)
             check(leg and leg["status"] not in ("cancelled", "received"), "Inactive route")
@@ -434,7 +436,7 @@ def command(w, b, action, p, now, actor):
                     cancel(w, b, leg, now, action == "full")
                     if action != "driver_cancel":
                         b["excluded"].append(leg["partner"])
-                    allocate(w, b, now)
+                    (plan_routes or allocate)(w, b, now)
             elif action == "accept":
                 check(ls == "offered", "Offer no longer open")
                 accepted = p.get("grams", amount)
@@ -450,7 +452,7 @@ def command(w, b, action, p, now, actor):
                         excess -= back
                     n.update(free=0, state="full")
                     b["excluded"].append(leg["partner"])
-                    allocate(w, b, now)
+                    (plan_routes or allocate)(w, b, now)
             elif action in ("book", "pickup"):
                 check(now+leg["eta"]*60 <= b["deadline"], "Insufficient time. Escalate")
                 if action == "book":

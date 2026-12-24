@@ -528,6 +528,9 @@ export default function Intake({ctx, correction}) {
           <h2><Sparkles size={17}/> {t("AI findings","نتائج التحليل")} · {analysis.trays?.length || 0}</h2>
           {!!analysis.trays?.length && <Button type="button" onClick={()=>setReapply(true)}>{t("Re-apply","إعادة التطبيق")}</Button>}
         </div>
+        <small>{t("Intake analysis","تحليل البيانات")} · {analysis.elapsed_ms} ms
+          {analysis.estimated_usd != null && <> · {t("Estimated","تقديري")} USD {analysis.estimated_usd.toFixed(6)}</>}
+        </small>
         <p className="scene-summary">{analysis.scene_summary || t("Check the extracted values against the original.","راجع القيم المستخرجة مع المصدر.")}</p>
         {(analysis.trays || []).map((item,i)=>{
           const estimate=item.weight_kg==null;

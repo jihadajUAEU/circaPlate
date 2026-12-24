@@ -11,8 +11,10 @@ from fastapi import FastAPI, Request, HTTPException, Response, UploadFile, Form
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from app.agents.workflow import (RECEIPT_LABELS, without_receipt, Offer, Partner, Kitchen, WorkspaceSettings, fresh, ensure_defaults,
-                                 check, uid, command, new_batch, metrics, releaseable, safety_issues,
-                                 can_agent_release, run_safety_agent, CLOSED, log)
+                                 check, uid, new_batch, metrics, releaseable, safety_issues,
+                                 can_agent_release, CLOSED)
+from app.agents.orchestration import transition, record
+from app.agents.inference import infer
 from app.agents.llm_agents import advise_haccp_case, advise_dispatch_case, negotiate_partner_reply
 from app.ledger import ledger
 from app.config import get_settings
@@ -113,6 +115,9 @@ def snapshot(w, role, partner, actor, now, members=None):
                    lot_issues=[safety_issues(t) for t in b["lots"]],
                    agent_eligible=agent_ok and bool(w["settings"].get("auto_approve_eligible", True)),
                    agent_reason=agent_msg if w["settings"].get("auto_approve_eligible", True) else "Auto-release disabled in workspace settings.")
+        row.pop("_graph", None)
+        if limited:
+            row.pop("activity", None)
         if not limited:
             row["without_receipt"] = without_receipt(b)
         if limited:
@@ -243,22 +248,14 @@ async def actions(request: Request, data: dict):
                     raise HTTPException(409, "Possible duplicate · "+old["id"])
             created = new_batch(w, offer, now, actor)
             bid = created["id"]
-            if data.get("auto_release") and w["settings"].get("auto_approve_eligible", True):
-                ok, reason = can_agent_release(created)
-                if ok and now < created["deadline"]:
-                    run_safety_agent(w, created, now)
-                else:
-                    log(created, now, "safety_agent_hold", reason, actor="Food Safety Agent")
+            transition(w, created, action, data, now, actor)
         else:
             b = w["batches"].get(bid)
             check(b, "Select an existing rescue")
             if role in ("recipient", "courier"):
                 check(any(l["partner"] == partner and l["id"] == data.get("leg") for l in b["legs"]),
                       "Wrong assignment")
-            if action == "agent_review":
-                check(w["settings"].get("auto_approve_eligible", True), "Safety Agent auto-release is disabled in settings.")
-                run_safety_agent(w, b, now)
-            elif action == "notify":
+            if action == "notify":
                 msg = next((m for m in w["messages"] if m["leg"] == data.get("leg") and m["batch"] == bid), None)
                 check(msg and msg["status"] in ("pending", "failed") and not w["demo"], "Check notification status")
                 check(b["status"] not in CLOSED | {"paused"}, "Case is on hold")
@@ -268,13 +265,7 @@ async def actions(request: Request, data: dict):
                 check(phone, "Missing partner number")
                 msg["status"] = "sending"
             else:
-                command(w, b, action, data, now, actor)
-                if action == "correct" and data.get("auto_release") and w["settings"].get("auto_approve_eligible", True):
-                    ok, reason = can_agent_release(b)
-                    if ok and now < b["deadline"]:
-                        run_safety_agent(w, b, now)
-                    else:
-                        log(b, now, "safety_agent_hold", reason, actor="Food Safety Agent")
+                transition(w, b, action, data, now, actor)
         w["version"] += 1
         result = dict(id=bid, version=w["version"])
         w["requests"][rid] = result
@@ -300,20 +291,20 @@ async def extract(request: Request, note: str = Form(""), photo: UploadFile | No
     check(not audio or sound, "Empty recording. Record again.")
     check(not photo or image, "Empty photo. Retry.")
     t0 = time.perf_counter()
-    transcript = ""
-    if sound:
-        transcript, _, _, _ = await transcribe_voice_note(sound, audio.filename or "voice.webm")
-        note = (transcript + " " + note).strip()
     clean_bytes = None
     clean_b64 = None
     if image:
         clean_bytes, clean_b64 = strip_exif_and_encode(image)
-    draft = await analyze_surplus_multimodal(
-        image_bytes=clean_bytes,
-        transcript_or_text=note,
-        donor_site_name=site,
-        clean_b64=clean_b64,
+    outputs, cost, usage = await infer(
+        "voice" if sound else "vision",
+        voice=lambda _: transcribe_voice_note(sound, audio.filename or "voice.webm"),
+        vision=lambda results: analyze_surplus_multimodal(
+            image_bytes=clean_bytes,
+            transcript_or_text=(results["voice"][0] + " " + note).strip() if sound else note,
+            donor_site_name=site, clean_b64=clean_b64),
     )
+    draft = outputs["vision"]
+    transcript = outputs["voice"][0] if sound else ""
     photo_url = ""
     if clean_bytes:
         photo_url = await upload_rescue_photo(f"intake-{uid()[:10]}", clean_bytes) or ""
@@ -323,8 +314,19 @@ async def extract(request: Request, note: str = Form(""), photo: UploadFile | No
         photo_url=photo_url,
         exif_stripped=bool(clean_bytes),
         transcript=transcript,
+        estimated_usd=cost, model_usage=usage,
         elapsed_ms=elapsed_ms,
     )
+
+
+async def advisory(key, bid, name, call):
+    outputs, cost, usage = await infer(name, **{name: call})
+    result, elapsed = outputs[name]
+    now = int(time.time())
+    async with ledger.lock(key, now) as w:
+        if bid in w["batches"]:
+            record(w["batches"][bid], name, "advisory", now, elapsed, cost)
+    return dict(result, estimated_usd=cost, model_usage=usage)
 
 
 @app.post("/api/agents/haccp-advise")
@@ -338,8 +340,7 @@ async def api_haccp_advise(request: Request, data: dict):
         b = w["batches"].get(bid)
         check(b, "Select an existing rescue")
         b_copy = copy.deepcopy(b)
-    result, _ = await advise_haccp_case(b_copy, question)
-    return result
+    return await advisory(key, bid, "haccp", lambda _: advise_haccp_case(b_copy, question))
 
 
 @app.post("/api/agents/dispatch-advise")
@@ -356,8 +357,7 @@ async def api_dispatch_advise(request: Request, data: dict):
         check(b, "Select an existing rescue")
         w_copy = copy.deepcopy(w)
         b_copy = copy.deepcopy(b)
-    result, _ = await advise_dispatch_case(w_copy, b_copy, now, question)
-    return result
+    return await advisory(key, bid, "dispatch", lambda _: advise_dispatch_case(w_copy, b_copy, now, question))
 
 
 @app.post("/api/agents/negotiate")
@@ -386,14 +386,15 @@ async def api_negotiate(request: Request, data: dict):
         partner_name = leg["name"]
         partner_id = leg["partner"]
 
-    decision, elapsed_ms = await negotiate_partner_reply(
+    outputs, cost, usage = await infer("negotiation", negotiation=lambda _: negotiate_partner_reply(
         message=message,
         partner_name=partner_name,
         offered_grams=offered_grams,
         lots_summary=lots_summary,
         batch_id=bid,
         leg_id=lid,
-    )
+    ))
+    decision, elapsed_ms = outputs["negotiation"]
 
     executed = False
     executed_action = None
@@ -401,15 +402,17 @@ async def api_negotiate(request: Request, data: dict):
     async with ledger.lock(key, now2) as w:
         b = w["batches"].get(bid)
         leg = next((l for l in (b or {}).get("legs", []) if l["id"] == lid), None)
+        if b:
+            record(b, "negotiation", decision.intent, now2, elapsed_ms, cost)
         if execute and leg and leg["status"] == "offered" and decision.confidence >= 0.75 and decision.intent != "clarification":
             if decision.intent in ("accept", "partial_accept"):
                 grams = offered_grams if decision.intent == "accept" else max(
                     1, min(offered_grams, int(round((decision.accepted_kg or 0) * 1000)))
                 )
-                command(w, b, "accept", {"leg": lid, "grams": grams, "note": decision.reasoning}, now2, "Partner Negotiation Agent")
+                transition(w, b, "accept", {"leg": lid, "grams": grams, "note": decision.reasoning}, now2, "Partner Negotiation Agent")
                 executed_action = f"accept ({grams/1000:g} kg)"
             elif decision.intent in ("full", "decline"):
-                command(w, b, decision.intent, {"leg": lid, "note": decision.reasoning}, now2, "Partner Negotiation Agent")
+                transition(w, b, decision.intent, {"leg": lid, "note": decision.reasoning}, now2, "Partner Negotiation Agent")
                 executed_action = decision.intent
             executed = True
             msg_status = "processed"
@@ -427,6 +430,7 @@ async def api_negotiate(request: Request, data: dict):
 
     return dict(
         **decision.model_dump(),
+        estimated_usd=cost, model_usage=usage,
         executed=executed,
         executed_action=executed_action,
         elapsed_ms=elapsed_ms,
@@ -461,7 +465,7 @@ async def reply(request: Request, data: dict):
                 match = next((l for l in b["legs"] if l["id"] == lid and l["status"] == "offered"
                               and phone and w["partners"][l["partner"]]["phone"] == phone), None)
         if match:
-            command(w, b, action, {"leg": lid}, now, actor)
+            transition(w, b, action, {"leg": lid}, now, actor)
             w["messages"].append(dict(body=text[:500], at=now, status="processed", batch=bid, leg=lid, partner=match["partner"]))
             w["version"] += 1
             w["requests"][rid] = dict(status="processed")
@@ -488,30 +492,35 @@ async def reply(request: Request, data: dict):
 
     # Run Partner Negotiation Agent outside DB lock
     try:
-        decision, _ = await negotiate_partner_reply(
+        outputs, cost, usage = await infer("negotiation", negotiation=lambda _: negotiate_partner_reply(
             message=text,
             partner_name=nlp_candidate["partner_name"],
             offered_grams=nlp_candidate["offered_grams"],
             lots_summary=nlp_candidate["lots_summary"],
             batch_id=nlp_candidate["bid"],
             leg_id=nlp_candidate["lid"],
-        )
+        ))
+        decision, elapsed_ms = outputs["negotiation"]
     except Exception:
         decision = None
 
     now2 = int(time.time())
     async with ledger.lock(key, now2) as w:
+        if rid in w["requests"]:
+            return w["requests"][rid]
         status_out = "clarification_required"
         b = w["batches"].get(nlp_candidate["bid"])
         leg = next((l for l in (b or {}).get("legs", []) if l["id"] == nlp_candidate["lid"]), None)
+        if decision and b:
+            record(b, "negotiation", decision.intent, now2, elapsed_ms, cost)
         if decision and leg and leg["status"] == "offered" and decision.confidence >= 0.75 and decision.intent != "clarification":
             if decision.intent in ("accept", "partial_accept"):
                 grams = nlp_candidate["offered_grams"] if decision.intent == "accept" else max(
                     1, min(nlp_candidate["offered_grams"], int(round((decision.accepted_kg or 0) * 1000)))
                 )
-                command(w, b, "accept", {"leg": leg["id"], "grams": grams, "note": decision.reasoning}, now2, "Partner Negotiation Agent")
+                transition(w, b, "accept", {"leg": leg["id"], "grams": grams, "note": decision.reasoning}, now2, "Partner Negotiation Agent")
             elif decision.intent in ("full", "decline"):
-                command(w, b, decision.intent, {"leg": leg["id"], "note": decision.reasoning}, now2, "Partner Negotiation Agent")
+                transition(w, b, decision.intent, {"leg": leg["id"], "note": decision.reasoning}, now2, "Partner Negotiation Agent")
             status_out = "processed"
         w["messages"].append(dict(
             body=text[:500], at=now2, status=status_out,
@@ -589,7 +598,7 @@ async def scan(token: str, request: Request, data: dict):
                 check(l["status"] != "cancelled" and b["status"] not in ("recalled","cancelled"), "Handoff cancelled")
                 info = dict(batch=b["id"], name=l["name"], action=action, grams=sum(l["split"].values()))
                 if data.get("confirm") is True and token not in w["requests"]:
-                    command(w, b, action, dict(leg=l["id"], grams=data.get("grams")), now, actor)
+                    transition(w, b, action, dict(leg=l["id"], grams=data.get("grams")), now, actor)
                     w["requests"][token] = info
                     w["version"] += 1
                 return dict(info, confirmed=token in w["requests"])

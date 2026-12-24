@@ -2,8 +2,15 @@
 
 Dubai surplus coordination pilot. The default workspace is a private demonstration
 with fictional recipients. It never contacts carriers or sends WhatsApp messages.
-A configured Azure OpenAI service can process submitted extraction requests in
-either mode. Use fictional inputs for demonstrations.
+A configured Azure OpenAI service can process intake, advice and partner
+messages in either mode. Use fictional inputs for demonstrations.
+
+## Rescue workflow
+
+[Hybrid LangGraph orchestration](docs/architecture.md) coordinates safety checks,
+supervisor review, recipient responses, reallocation and handoffs. Open **Agent
+activity** on a rescue to see decisions, node timings and available AI estimates.
+The existing ledger stores checkpoints. No additional database service is needed.
 
 ## Try it
 

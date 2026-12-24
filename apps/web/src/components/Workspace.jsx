@@ -573,7 +573,7 @@ export default function Workspace() {
   }
 
   const can = a => ["demo","admin"].includes(w?.role) || w?.permissions?.includes(a);
-  const ctx = {w, t, ar, can, ai: health?.extraction, section, id, act, router, setError, load};
+  const ctx = {w, t, ar, can, busy, ai: health?.extraction, section, id, act, router, setError, load};
   const visibleNav = NAV_ITEMS.filter(item => !w || item.roles.includes(w.role));
   const navMatch = NAV_ITEMS.find(n => n.url === (section || ""));
   const currentBatch = id && w?.batches?.find(b=>b.id===id);

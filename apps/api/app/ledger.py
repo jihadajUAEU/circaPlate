@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from app.config import get_settings
 from app.agents.workflow import fresh, expire
+from app.agents.orchestration import expired
 
 
 def _asyncpg_dsn(url: str) -> str:
@@ -145,7 +146,7 @@ class Ledger:
                 await db.execute("INSERT INTO operations_v2 VALUES($1,$2) ON CONFLICT DO NOTHING", key, initial)
                 raw = await db.fetchval("SELECT data FROM operations_v2 WHERE id=$1 FOR UPDATE", key)
                 w = json.loads(raw)
-                expire(w, now)
+                expire(w, now, on_expiry=expired)
                 yield w
                 data = json.dumps(w)
                 if data != raw:
@@ -159,7 +160,7 @@ class Ledger:
                     db.execute("BEGIN IMMEDIATE")
                     row = db.execute("SELECT data FROM operations_v2 WHERE id=?", (key,)).fetchone()
                     w = json.loads(row[0] if row else initial)
-                    expire(w, now)
+                    expire(w, now, on_expiry=expired)
                     yield w
                     data = json.dumps(w)
                     if not row or row[0] != data:

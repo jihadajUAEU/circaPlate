@@ -20,6 +20,7 @@ from app.adapters.ai_client import _get_azure_client
 from app.agents.planner import plan
 from app.agents.workflow import metrics, safety_issues
 from app.config import get_settings
+from app.agents.inference import meter
 from app.rules.haccp import HACCP_KNOWLEDGE_BASE
 
 
@@ -84,6 +85,7 @@ async def negotiate_partner_reply(
             response_format=PartnerReplyDecision,
             max_completion_tokens=600,
         )
+        meter(completion, settings.azure_openai_deployment_fast)
         parsed = completion.choices[0].message.parsed
         if not parsed:
             raise ValueError("Empty agent response")
@@ -128,8 +130,10 @@ async def retrieve_haccp_rules(query: str, top_k: int = 3) -> tuple[list[dict], 
             if _KB_EMBEDDINGS is None:
                 texts = [f"{c['rule_code']} {c['title']}: {c['content']}" for c in HACCP_KNOWLEDGE_BASE]
                 resp = await client.embeddings.create(model=settings.azure_openai_deployment_embed, input=texts)
+                meter(resp, settings.azure_openai_deployment_embed)
                 _KB_EMBEDDINGS = [d.embedding for d in resp.data]
             q_resp = await client.embeddings.create(model=settings.azure_openai_deployment_embed, input=query)
+            meter(q_resp, settings.azure_openai_deployment_embed)
             q_emb = q_resp.data[0].embedding
             scored = sorted(
                 zip(HACCP_KNOWLEDGE_BASE, _KB_EMBEDDINGS),
@@ -223,6 +227,7 @@ async def advise_haccp_case(batch: dict, question: str = "") -> tuple[dict, int]
             response_format=HACCPAdvice,
             max_completion_tokens=1100,
         )
+        meter(completion, settings.azure_openai_deployment_fast)
         parsed = completion.choices[0].message.parsed
         if not parsed:
             raise ValueError("Empty advisor response")
@@ -372,6 +377,7 @@ async def advise_dispatch_case(w: dict, b: dict, now: int, question: str = "") -
             response_format=DispatchAdvice,
             max_completion_tokens=900,
         )
+        meter(completion, settings.azure_openai_deployment_fast)
         parsed = completion.choices[0].message.parsed
         if not parsed:
             raise ValueError("Empty dispatch copilot response")

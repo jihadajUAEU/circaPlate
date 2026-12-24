@@ -51,6 +51,85 @@ class TestOperations(unittest.TestCase):
         self.send("review", batch=self.bid, decisions=["release"], note="H-101")
         return self.state()["batches"][0]
 
+    def test_interrupt_rollback_and_replay(self):
+        import sqlite3
+
+        def checkpoint():
+            db = sqlite3.connect(ledger.path)
+            try:
+                row = db.execute("SELECT data FROM operations_v2").fetchone()
+                return json.loads(row[0])["batches"][self.bid]["_graph"]
+            finally:
+                db.close()
+
+        self.submit()
+        before = checkpoint()
+        self.assertEqual(before["interrupts"][0][2][0]["value"], {"awaiting": "review"})
+        self.assertNotIn("_graph", self.state()["batches"][0])
+        self.assertNotIn("Kitchen", json.dumps(before))
+        payload = dict(action="review", request=str(uuid.uuid4()), batch=self.bid, note="H-123",
+                       version=self.state()["version"], decisions=["release"])
+        with patch("app.agents.workflow.allocate", side_effect=ValueError("Planner unavailable")):
+            self.assertEqual(self.c.post("/api/actions", json=payload).status_code, 422)
+        self.assertEqual(before, checkpoint())
+        self.assertFalse(self.state()["messages"])
+        result = self.c.post("/api/actions", json=payload)
+        self.assertEqual(result.status_code, 200)
+        after = checkpoint()
+        self.assertGreater(after["metadata"]["step"], before["metadata"]["step"])
+        self.assertEqual(after["interrupts"][0][2][0]["value"]["awaiting"], "awaiting_recipient")
+        self.assertEqual(self.c.post("/api/actions", json=payload).json(), result.json())
+        self.assertEqual(after, checkpoint())
+        batch = self.state()["batches"][0]
+        self.assertEqual([r["node"] for r in batch["activity"]], ["safety", "supervision", "allocation"])
+        limited = self.c.get("/api/workspace", headers={"x-demo-role":"recipient"}).json()
+        self.assertNotIn("activity", limited["batches"][0])
+
+    def test_model_graph_voice_to_vision_and_meter(self):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+        from app.agents.inference import meter
+        from app.adapters.ai_client import Draft, DraftLot
+
+        async def vision(**kwargs):
+            self.assertEqual(kwargs["transcript_or_text"], "Rice covered")
+            meter(SimpleNamespace(usage=SimpleNamespace(prompt_tokens=100, completion_tokens=50)), "gpt-4o")
+            return Draft(trays=[DraftLot(name="Rice")])
+
+        async def transcribe(*args):
+            from app.agents.inference import meter_voice
+            return "Rice", "en", 10, meter_voice("whisper", 5)
+        voice = AsyncMock(side_effect=transcribe)
+        with patch("app.main.transcribe_voice_note", voice), patch("app.main.analyze_surplus_multimodal", vision):
+            response = self.c.post("/api/extract", data={"note":"covered"}, files={"audio":("test.webm", b"fixture")})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertAlmostEqual(response.json()["estimated_usd"], 0.001355)
+        self.assertFalse(self.state()["batches"])
+
+    def test_production_token_meter(self):
+        from types import SimpleNamespace as NS
+        from app.agents.inference import meter
+        async def advise(*args):
+            meter(NS(usage=NS(prompt_tokens=20)), "text-embedding-3-small")
+            meter(NS(usage=NS(prompt_tokens=1500, completion_tokens=100,
+                              prompt_tokens_details=NS(cached_tokens=1024))), "gpt-4.1-mini")
+            return {"summary":"Test"}, 10
+        self.submit()
+        with patch("app.main.advise_haccp_case", advise):
+            payload = self.c.post("/api/agents/haccp-advise", json={"batch":self.bid}).json()
+        self.assertEqual(payload["model_usage"][1]["cached_tokens"], 1024)
+        self.assertAlmostEqual(payload["estimated_usd"], 0.0004532)
+
+    def test_expired_reservation_updates_cursor(self):
+        from app.agents.orchestration import transition, expired
+        w = fresh(True, 0)
+        b = new_batch(w, Offer(**OFFER), 0, "chef")
+        transition(w, b, "submit", {"auto_release": True}, 0, "chef")
+        expire(w, 601, on_expiry=expired)
+        self.assertEqual(b["activity"][-1]["node"], "replan")
+        self.assertEqual(b["_graph"]["checkpoint"]["channel_values"]["status"], b["status"])
+        self.assertEqual(b["legs"][0]["status"], "cancelled")
+
     def test_no_demo_substitution(self):
         for note in ("", "2 kg apples"):
             self.assertEqual(self.c.post("/api/extract", data={"note":note}).status_code, 422)

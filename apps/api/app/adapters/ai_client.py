@@ -18,15 +18,8 @@ from PIL import Image
 from pydantic import BaseModel, Field
 
 from app.config import get_settings
+from app.agents.inference import meter, meter_voice
 
-
-
-# Azure OpenAI approximate pricing (USD per 1M tokens)
-GPT4O_INPUT_PER_1M = 2.50
-GPT4O_OUTPUT_PER_1M = 10.00
-GPT4O_MINI_INPUT_PER_1M = 0.15
-GPT4O_MINI_OUTPUT_PER_1M = 0.60
-WHISPER_PER_MINUTE = 0.006
 
 
 def strip_exif_and_encode(image_bytes: bytes) -> tuple[bytes, str]:
@@ -61,7 +54,7 @@ def _get_azure_client() -> Optional[AsyncAzureOpenAI]:
 async def transcribe_voice_note(
     audio_bytes: bytes,
     filename: str = "voice.webm",
-) -> tuple[str, str, int, float]:
+) -> tuple[str, str, int, float | None]:
     """
     Transcribe a 5-second kitchen voice note in 50+ languages via Azure OpenAI Whisper.
     Returns (transcript, detected_lang, duration_ms, cost_usd).
@@ -84,8 +77,8 @@ async def transcribe_voice_note(
             )
             transcript = getattr(resp, "text", "") or ""
             lang = getattr(resp, "language", "en") or "en"
-            duration_s = getattr(resp, "duration", 6.0) or 6.0
-            cost = round((duration_s / 60.0) * WHISPER_PER_MINUTE, 5)
+            duration_s = getattr(resp, "duration", None)
+            cost = meter_voice(settings.azure_openai_deployment_whisper, duration_s)
             elapsed = int((time.perf_counter() - t0) * 1000)
             if not transcript.strip():
                 raise ValueError("Empty audio")
@@ -237,6 +230,7 @@ async def analyze_surplus_multimodal(
                 response_format=Draft,
                 max_completion_tokens=1800,
             )
+            meter(completion, settings.azure_openai_deployment_vision)
             manifest = completion.choices[0].message.parsed
             if manifest and manifest.trays:
                 return manifest.model_copy(update={

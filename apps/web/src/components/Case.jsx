@@ -6,6 +6,7 @@ import {Copy, ExternalLink, QrCode, Camera, Check, ShieldAlert, CheckCircle2, Sp
 import {Receipt, reasonOptions, WeightBar} from "./Outcomes";
 import {DispatchSummary, openLegs} from "./DispatchSummary";
 import {foodLabel} from "./foodLabels";
+import AgentTimeline from "./AgentTimeline";
 import Intake from "./Intake";
 import {api, post, kg, time, money, terminal, Badge, status} from "./Workspace";
 import {Modal, PromptDialog} from "./Modal";
@@ -253,6 +254,7 @@ export default function Case({ctx}) {
     try {
       setHaccpAdvice(await post("agents/haccp-advise", {batch: id, question: haccpQ}));
       setHaccpQ("");
+      await ctx.load();
     } catch (e) { setError(e.message); }
     finally { setHaccpBusy(false); }
   }
@@ -262,6 +264,7 @@ export default function Case({ctx}) {
     try {
       setDispatchAdvice(await post("agents/dispatch-advise", {batch: id, question: dispatchQ}));
       setDispatchQ("");
+      await ctx.load();
     } catch (e) { setError(e.message); }
     finally { setDispatchBusy(false); }
   }
@@ -318,6 +321,11 @@ export default function Case({ctx}) {
       <div className="bar"><Badge t={t} s={b.status}/></div>
       <p>{t("Deliver by","الموعد")} {time(b.deadline, tz, t)} · {kg(b.metrics.total)} {t("kg","كغ")} · {money(b.metrics.cost, cur)} / {money(b.budget, cur)}</p>
       <Stepper b={b} t={t}/>
+      <AgentTimeline batch={b} t={t} tz={tz} running={
+        haccpBusy ? t("Checking safety…","مراجعة السلامة…") :
+        dispatchBusy ? t("Simulating routes…","محاكاة المسارات…") :
+        ctx.busy ? t("Updating rescue…","تحديث الطلب…") : null
+      }/>
 
       {b.status === "recalled" && <div className="alert">{t("Recalled — stop distribution and notify carrier & recipient.","تم الاسترجاع — أوقف التوزيع وأبلغ الناقل والمستلم.")}</div>}
       {b.status === "paused" && <div className="alert">{t("On hold — supervisor clearance required to resume.","معلّق — يتطلب موافقة المشرف للمتابعة.")}</div>}
