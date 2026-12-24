@@ -30,6 +30,8 @@ def run(browser, width, photo):
     print(prefix, [field.input_value() for field in dishes], flush=True)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     for weight in page.get_by_label("Weight (kg)").all():
+        expect(weight).to_have_value("")
+        assert weight.evaluate("el => el.validity.valueMissing")
         weight.fill("10")
     # Leave physical checks unverified. A photograph must never authorize release.
     page.get_by_role("button", name="Submit for safety review").click()

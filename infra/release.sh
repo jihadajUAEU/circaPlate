@@ -32,6 +32,21 @@ rollback(){
   update "$web" "$old_web" || echo "Check web revision"
   exit 1
 }
+# The web proxy can reach a new API while the previous UI is still serving.
+# Check the ready revision itself before starting browser verification.
+check_revision(){
+  local app=$1 expected=$2 rev
+  for _ in {1..30}; do
+    rev=$(get "$app" 'properties.latestReadyRevisionName') || rev=''
+    if [[ -n "$rev" ]] && [[ "$(az containerapp revision show -g "$rg" -n "$app" --revision "$rev" \
+        --query '[properties.template.containers[0].image,properties.healthState,properties.trafficWeight]' -o tsv | tr '\n' ' ')" == "$expected Healthy 100 " ]]; then
+      echo "Ready: $rev"
+      return 0
+    fi
+    sleep 5
+  done
+  return 1
+}
 check_api(){
   for _ in {1..30}; do
     if curl -fsS --max-time 10 "$1/api/health" | python3 -c 'import json,sys; h=json.load(sys.stdin); assert h["version"]==2 and h["release"]==sys.argv[1] and h["database"]=="PostgreSQL"' "$tag"; then return 0; fi
@@ -48,8 +63,10 @@ check_web(){
 }
 trap rollback ERR
 update "$api" "$server/circaplate-api:$tag"
+check_revision "$api" "$server/circaplate-api:$tag"
 check_api "$api_url"
 update "$web" "$server/circaplate-web:$tag"
+check_revision "$web" "$server/circaplate-web:$tag"
 check_api "$web_url"
 check_web
 trap - ERR

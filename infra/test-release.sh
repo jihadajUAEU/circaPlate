@@ -10,6 +10,8 @@ cat >"$dir/az" <<'AZ'
 echo "$@" >>"$LOG"
 case "$*" in
   "account show"*) echo "mock";;
+  "containerapp revision show"*ca-circaplate-api*) printf 'mock.azurecr.io/circaplate-api:%s\nHealthy\n100\n' "$TEST_TAG";;
+  "containerapp revision show"*ca-circaplate-web*) printf 'mock.azurecr.io/circaplate-web:%s\nHealthy\n100\n' "$TEST_TAG";;
   "containerapp show"*image*) echo "mock.azurecr.io/old:tag";;
   "containerapp show"*) echo 'example.invalid';;
   "acr build"*) test -f "${!#}/Dockerfile" || exit 1;;

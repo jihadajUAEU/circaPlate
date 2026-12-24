@@ -89,3 +89,29 @@ require clarification.
 Receipt PDFs report measured outcomes. Meal equivalents use 400 g of confirmed
 donations. Impact reporting excludes recalls. No avoided carbon, assurance or
 landfill guarantee is inferred. PUBLIC_APP_URL must point to the web host for QR.
+
+## Intake checks and advisor behaviour
+
+For photo-only analysis the weight field stays blank. An optional visual
+range requires a stated size reference and plausible positive bounds. A
+kitchen operator enters the measured mass before submission. Spoken and
+typed weights still populate the editable draft. Review unfamiliar ingredient
+flags and add relevant allergens manually. Changing allergens resets the
+verification checkbox. An empty list never certifies absence of allergens.
+
+The advisor maps missing evidence to a hold for correction. Recorded expiry or
+a temperature block takes priority. The existing safety_issues checks and
+supervisor workflow remain authoritative. Advice cannot release a lot.
+
+## Web capacity verification
+
+The release script checks that the expected image is healthy and receiving
+100% of traffic on each single-revision app. For a bounded check use the
+desktop/mobile and correction suites concurrently with separate demo IDs.
+Record the UTC start and end and allow for Azure Monitor ingestion. Run
+`python3 infra/check_web_capacity.py --start YYYY-MM-DDTHH:MM:SSZ --end YYYY-MM-DDTHH:MM:SSZ`
+with the authenticated Azure CLI. Check response classes, per-minute maximum
+replicas and average CPU (nanocores) and memory (bytes). Include the idle
+period after the cooldown to verify scale-in. Counts include all web traffic
+during that period. Reaching the replica limit alone does not demonstrate
+saturation. This check does not benchmark maximum sustainable throughput.

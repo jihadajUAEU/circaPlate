@@ -223,13 +223,12 @@ export default function Intake({ctx, correction}) {
     const activeKitchen = kitchens.find(k => k.id === kitchenId) || defaultKitchen;
     const mapped = (res.trays || []).map(x => {
       const measuredKg = x.weight_kg;
-      const estKg = x.estimated_weight_kg;
-      const chosenKg = measuredKg ?? estKg;
+
       return {
         ...makeLot(activeKitchen),
         name: x.name || x.dish || "",
         category: x.category || "prepared_meals",
-        grams: chosenKg ? Math.round(1000 * chosenKg) : "",
+        grams: measuredKg ? Math.round(1000 * measuredKg) : "",
         temp: x.temp_c ?? x.hold_temp_c ?? "",
         hours: x.hours_held ?? "",
         packaging: x.packaging || "unknown",
@@ -237,7 +236,7 @@ export default function Intake({ctx, correction}) {
         allergens: x.allergens || [],
         halal: x.halal_likely != null ? !!x.halal_likely : !!activeKitchen?.halal_default,
         vegetarian: x.vegetarian_likely != null ? !!x.vegetarian_likely : false,
-        _aiWeight: measuredKg == null && estKg != null,
+        _aiWeight: measuredKg == null,
       };
     });
     if (mapped.length) {
@@ -303,14 +302,14 @@ export default function Intake({ctx, correction}) {
   function toggleAllergen(i, allergen) {
     const curList = d.lots[i].allergens || [];
     const next = curList.includes(allergen) ? curList.filter(a => a !== allergen) : [...curList, allergen];
-    edit(i, {allergens: next});
+    edit(i, {allergens: next, checked: false});
   }
 
   function addCustomAllergen(i) {
     const raw = (customAllergen[i] || "").trim().toLowerCase();
     if (!raw) return;
     const curList = d.lots[i].allergens || [];
-    if (!curList.includes(raw)) edit(i, {allergens: [...curList, raw]});
+    if (!curList.includes(raw)) edit(i, {allergens: [...curList, raw], checked: false});
     setCustomAllergen(prev => ({...prev, [i]: ""}));
   }
 
@@ -323,6 +322,10 @@ export default function Intake({ctx, correction}) {
     const budget = Math.max(0, Math.round(Number(selectedKitchen ? selectedKitchen.budget : d.budget)));
     const minutes = Math.max(1, Math.min(1440, Math.round(Number(d.minutes) || selectedKitchen?.minutes || 45)));
 
+    if (d.lots.some(l => l._aiWeight || !(Number(l.grams) > 0))) {
+      setError(t("Enter a measured weight for every lot.", "أدخل الوزن المقاس لكل صنف."));
+      return;
+    }
     const offer = {
       site,
       lat,
@@ -533,12 +536,14 @@ export default function Intake({ctx, correction}) {
         </small>
         <p className="scene-summary">{analysis.scene_summary || t("Check the extracted values against the original.","راجع القيم المستخرجة مع المصدر.")}</p>
         {(analysis.trays || []).map((item,i)=>{
-          const estimate=item.weight_kg==null;
-          const weight=item.weight_kg ?? item.estimated_weight_kg;
+          const range = item.estimate_low_kg != null && item.estimate_high_kg != null;
           return <div key={i} className="ai-row">
             <div className="bar"><b>{item.name}</b>
-              <span>{weight==null?t("Weight missing","الوزن غير محدد"):<> {estimate && t("Estimated","تقديري")} {weight} {t("kg","كغ")}</>}</span>
+              <span>{item.weight_kg != null ? <>{item.weight_kg} {t("kg","كغ")}</> :
+                range ? <>{t("Visual estimate","تقدير بصري")} {item.estimate_low_kg}–{item.estimate_high_kg} {t("kg","كغ")}</> :
+                t("Weigh this lot","زن هذا الصنف")}</span>
             </div>
+            {range && <small dir="auto">{item.estimate_basis}</small>}
             <small>{item.temp_c ?? item.hold_temp_c ?? "—"} °C · {item.hours_held ?? "—"} {t("h","س")} · {t("Allergens","مسببات الحساسية")} · {item.allergens?.map(a=>foodLabel(a,t)).join(", ") || t("Check manually","تحقق يدوياً")}</small>
             {item.safety_flags?.map((flag,j)=><small className="ai-flag" key={j}><ShieldAlert size={14}/> {flag}</small>)}
           </div>;
@@ -565,7 +570,7 @@ export default function Intake({ctx, correction}) {
             </span>}
           </summary>
           <div className="bar">
-            <h2>{d.lots.length>1 && <>{t("Lot","صنف")} {i + 1}</>} {l._aiWeight && <span className="pill warn">{t("AI estimate — verify","تقدير — تحقق")}</span>}</h2>
+            <h2>{d.lots.length>1 && <>{t("Lot","صنف")} {i + 1}</>} {l._aiWeight && <span className="pill warn">{t("Enter measured weight","أدخل الوزن المقاس")}</span>}</h2>
             {d.lots.length > 1 && <Button type="button" aria-label={t("Remove lot","إزالة الصنف")} onClick={() => {
               if (correction) setRemoved([...removed,l]);
               patch({lots: d.lots.filter((_, j) => j !== i)});
