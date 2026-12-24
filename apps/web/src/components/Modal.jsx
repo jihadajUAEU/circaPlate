@@ -1,4 +1,5 @@
 "use client";
+import {Button} from "./ui/button";
 import {useEffect, useId, useRef, useState} from "react";
 import {X} from "lucide-react";
 
@@ -65,9 +66,9 @@ export function Modal({open, onClose, title, children, maxWidth = 520}) {
     >
       <div className="modal-head">
         <h1 id={titleId} className="modal-title">{title}</h1>
-        <button type="button" className="icon-btn" aria-label="Close" onClick={() => ref.current?.close()}>
+        <Button type="button" className="icon-btn" aria-label="Close" onClick={() => ref.current?.close()}>
           <X size={18}/>
-        </button>
+        </Button>
       </div>
       <div className="modal-body">{children}</div>
     </dialog>
@@ -128,8 +129,8 @@ export function PromptDialog({
           onChange={(e) => setVal(e.target.value)}
         />
         <div className="modal-actions">
-          <button type="button" onClick={onClose}>{cancelLabel}</button>
-          <button type="submit" className="button">{submitLabel}</button>
+          <Button type="button" onClick={onClose}>{cancelLabel}</Button>
+          <Button type="submit" className="button">{submitLabel}</Button>
         </div>
       </form>
     </Modal>
@@ -150,14 +151,14 @@ export function ConfirmDialog({
     <Modal open={open} onClose={onClose} title={title}>
       <p className="modal-desc">{message}</p>
       <div className="modal-actions">
-        <button type="button" autoFocus onClick={onClose}>{cancelLabel}</button>
-        <button
+        <Button type="button" autoFocus onClick={onClose}>{cancelLabel}</Button>
+        <Button
           type="button"
           className={danger ? "button danger" : "button"}
           onClick={() => { onConfirm(); onClose(); }}
         >
           {confirmLabel}
-        </button>
+        </Button>
       </div>
     </Modal>
   );

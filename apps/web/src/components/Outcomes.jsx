@@ -1,3 +1,4 @@
+import {Button} from "./ui/button";
 import Link from "next/link";
 import {Download, ChevronRight} from "lucide-react";
 import {api, Badge, kg, time} from "./Workspace";
@@ -39,7 +40,7 @@ export function Receipt({b, t, setError}) {
     } catch (e) { setError(e.message); }
   }
   return <div className="receipt">
-    <strong className="quantity">{kg(received)} {t("of","من")} {kg(total)} {t("kg","كغ")}</strong>
+    <i className="ring" style={{"--portion":(100*received/total)+"%"}}/><strong className="quantity">{kg(received)} {t("of","من")} {kg(total)} {t("kg","كغ")}</strong>
     <small>{t("Received","المستلم")} · {(100 * received / total).toFixed(1)}% {t("confirmed diversion","نسبة التحويل المؤكدة")}</small>
     <WeightBar values={[received, total - received]}/>
     {received < total && <>
@@ -48,7 +49,7 @@ export function Receipt({b, t, setError}) {
         <span>{reasons[key] ? t(...reasons[key]) : key}</span><b>{kg(grams)} {t("kg","كغ")}</b>
       </div>)}
     </>}
-    <button className="button" type="button" onClick={download}><Download size={16}/>{t("Download receipt report","تحميل تقرير الاستلام")}</button>
+    <Button className="button" type="button" onClick={download}><Download size={16}/>{t("Download receipt report","تحميل تقرير الاستلام")}</Button>
   </div>;
 }
 

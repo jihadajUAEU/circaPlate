@@ -1,4 +1,5 @@
 "use client";
+import {Button} from "./ui/button";
 import {useState, useEffect} from "react";
 import Link from "next/link";
 import {Copy, ExternalLink, QrCode, Camera, Check, ShieldAlert, CheckCircle2, Sparkles, Cpu, MessageSquare, BookOpen, Compass} from "lucide-react";
@@ -70,9 +71,9 @@ function Scan({ctx: {id, t, setError}}) {
               <input type="number" step="0.001" min="0" value={weight} onChange={e => change(e.target.value)}/>
             </label>
           )}
-          <button type="button" className="button" disabled={weight === ""} onClick={() => scan(true)}>
+          <Button type="button" className="button" disabled={weight === ""} onClick={() => scan(true)}>
             {info.action === "pickup" ? t("Confirm pickup","تأكيد الجمع") : t("Confirm receipt","تأكيد الاستلام")}
-          </button>
+          </Button>
         </>
       )}
     </section>
@@ -110,7 +111,7 @@ function Route({ctx: {w, t, can, act, setError, load, ai}, l, b, onPrompt, onSho
   const active = !terminal.includes(b.status) && b.status !== "paused";
   const canNegotiate = ai && active && l.status === "offered" && ["demo","admin","operations","recipient"].includes(w.role);
   const actionBtn = (a, en, ar, primary = false) => can(a) && (
-    <button
+    <Button
       type="button"
       className={primary ? "button" : ""}
       disabled={["accept", "receive"].includes(a) && weight === ""}
@@ -130,7 +131,7 @@ function Route({ctx: {w, t, can, act, setError, load, ai}, l, b, onPrompt, onSho
       }}
     >
       {t(en, ar)}
-    </button>
+    </Button>
   );
 
   return (
@@ -146,9 +147,9 @@ function Route({ctx: {w, t, can, act, setError, load, ai}, l, b, onPrompt, onSho
           )}
           {l.status === "offered" && <>{actionBtn("accept","Accept","قبول",true)}{actionBtn("full","No space","ممتلئ")}{actionBtn("decline","Decline","رفض")}</>}
           {canNegotiate && (
-            <button type="button" onClick={() => setNlpOpen(o => !o)}>
+            <Button type="button" onClick={() => setNlpOpen(o => !o)}>
               <MessageSquare size={15}/>{t("AI Partner Reply","رد ذكي")}
-            </button>
+            </Button>
           )}
           {l.status === "accepted" && <>{actionBtn("book","Record booking","سجل الحجز",true)}{actionBtn("decline","Decline","رفض")}</>}
           {l.status === "booked" && actionBtn("pickup","Confirm pickup","تأكيد الجمع",true)}
@@ -157,14 +158,14 @@ function Route({ctx: {w, t, can, act, setError, load, ai}, l, b, onPrompt, onSho
             <>
               {actionBtn("driver_cancel","Driver cancelled","ألغى السائق")}
               {["admin","demo","operations"].includes(w.role) && (
-                <button type="button" onClick={() => onShowQr(l)}>
+                <Button type="button" onClick={() => onShowQr(l)}>
                   <QrCode size={15}/>{t("Show QR","رمز التسليم")}
-                </button>
+                </Button>
               )}
             </>
           )}
           {l.status === "discrepancy" && can("resolve") && (
-            <button type="button" className="button" onClick={() => onPrompt({
+            <Button type="button" className="button" onClick={() => onPrompt({
               title: t(`Reconcile ${kg(total-l.received)} kg`,`تسوية فرق ${kg(total-l.received)} كغ`),
               description: <>
                 <b>{l.name}</b>
@@ -180,7 +181,7 @@ function Route({ctx: {w, t, can, act, setError, load, ai}, l, b, onPrompt, onSho
               label: t("Account for the missing weight","سبب الفرق"),
               submitLabel: t(`Confirm ${kg(l.received)} kg received`,`تأكيد استلام ${kg(l.received)} كغ`),
               onSubmit: (note,reason) => act("resolve", {leg: l.id, note, reason}),
-            })}>{t("Reconcile","تسوية")}</button>
+            })}>{t("Reconcile","تسوية")}</Button>
           )}
         </div>
       )}
@@ -198,7 +199,7 @@ function Route({ctx: {w, t, can, act, setError, load, ai}, l, b, onPrompt, onSho
               "نعم، يمكننا استلام الكمية كاملة الآن",
               "الثلاجة ممتلئة اليوم",
             ].map(ex => (
-              <button type="button" key={ex} className="chip" disabled={nlpBusy} onClick={() => runNegotiate(ex)}>{ex}</button>
+              <Button type="button" key={ex} className="chip" disabled={nlpBusy} onClick={() => runNegotiate(ex)}>{ex}</Button>
             ))}
           </div>
           <div className="note-row">
@@ -207,9 +208,9 @@ function Route({ctx: {w, t, can, act, setError, load, ai}, l, b, onPrompt, onSho
               placeholder={t("e.g. We can take 8 kg, send driver now","مثال: يمكننا استلام ٨ كغ الآن")}
               onChange={e => setNlpMsg(e.target.value)}
             />
-            <button type="button" className="button" disabled={nlpBusy || !nlpMsg.trim()} onClick={() => runNegotiate()}>
+            <Button type="button" className="button" disabled={nlpBusy || !nlpMsg.trim()} onClick={() => runNegotiate()}>
               {nlpBusy ? t("Interpreting…","جارٍ التحليل…") : t("Send","إرسال")}
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -331,16 +332,16 @@ export default function Case({ctx}) {
 
       <div className="actions">
         {active && can("pause") && b.status !== "correction" && b.status !== "paused" && (
-          <button type="button" onClick={() => promptReason("pause", t("Put rescue on hold","تعليق الطلب"), t("Reason for hold","سبب التعليق"))}>{t("Put on hold","تعليق")}</button>
+          <Button type="button" onClick={() => promptReason("pause", t("Put rescue on hold","تعليق الطلب"), t("Reason for hold","سبب التعليق"))}>{t("Put on hold","تعليق")}</Button>
         )}
         {b.status === "paused" && can("resume") && (
-          <button type="button" className="button" onClick={() => promptReason("resume", t("Resume after review","متابعة بعد المراجعة"), t("Supervisor clearance reference","مرجع موافقة المشرف"))}>{t("Resume after review","متابعة")}</button>
+          <Button type="button" className="button" onClick={() => promptReason("resume", t("Resume after review","متابعة بعد المراجعة"), t("Supervisor clearance reference","مرجع موافقة المشرف"))}>{t("Resume after review","متابعة")}</Button>
         )}
         {active && b.legs.every(l => ["accepted","offered","cancelled"].includes(l.status)) && can("cancel") && (
-          <button type="button" onClick={() => promptReason("cancel", t("Cancel rescue","إلغاء الطلب"), t("Cancellation reason","سبب الإلغاء"))}>{t("Cancel rescue","إلغاء الطلب")}</button>
+          <Button type="button" onClick={() => promptReason("cancel", t("Cancel rescue","إلغاء الطلب"), t("Cancellation reason","سبب الإلغاء"))}>{t("Cancel rescue","إلغاء الطلب")}</Button>
         )}
         {(active || b.status === "completed") && can("recall") && (
-          <button type="button" onClick={() => promptReason("recall", t("Recall and stop distribution","استرجاع وإيقاف التوزيع"), t("Recall reason & incident reference","سبب الاسترجاع والمرجع"))}>{t("Recall and stop","استرجاع وإيقاف")}</button>
+          <Button type="button" onClick={() => promptReason("recall", t("Recall and stop distribution","استرجاع وإيقاف التوزيع"), t("Recall reason & incident reference","سبب الاسترجاع والمرجع"))}>{t("Recall and stop","استرجاع وإيقاف")}</Button>
         )}
       </div>
     </section>
@@ -369,9 +370,9 @@ export default function Case({ctx}) {
                 <b><CheckCircle2 size={15} style={{verticalAlign: "-2px", marginInlineEnd: 5}}/>{t("Food Safety Agent ready","وكيل سلامة الغذاء جاهز")}</b>
                 <small>{b.agent_reason}</small>
               </div>
-              <button type="button" className="button" onClick={() => act("agent_review")}>
+              <Button type="button" className="button" onClick={() => act("agent_review")}>
                 <Sparkles size={15}/>{t("Auto-release & match","إفراج تلقائي وتخصيص")}
-              </button>
+              </Button>
             </div>
           )}
           {b.lots.map((l, i) => {
@@ -415,9 +416,9 @@ export default function Case({ctx}) {
                 <input value={note} placeholder={t("e.g. HACCP #H-104","مثال: H-104")} onChange={e => setNote(e.target.value)}/>
               </label>
               <div className="actions">
-                <button type="button" className="button" disabled={!note.trim() || b.lots.some((_, i) => !choices[i])} onClick={() => act("review", {note, decisions: b.lots.map((_, i) => choices[i])})}>{t("Confirm decisions","تأكيد")}</button>
-                <button type="button" disabled={!note.trim()} onClick={() => act("return", {note})}>{t("Request correction","طلب تصحيح")}</button>
-                <button type="button" disabled={!note.trim()} onClick={() => act("reject", {note})}>{t("Reject batch","رفض الطلب")}</button>
+                <Button type="button" className="button" disabled={!note.trim() || b.lots.some((_, i) => !choices[i])} onClick={() => act("review", {note, decisions: b.lots.map((_, i) => choices[i])})}>{t("Confirm decisions","تأكيد")}</Button>
+                <Button type="button" disabled={!note.trim()} onClick={() => act("return", {note})}>{t("Request correction","طلب تصحيح")}</Button>
+                <Button type="button" disabled={!note.trim()} onClick={() => act("reject", {note})}>{t("Reject batch","رفض الطلب")}</Button>
               </div>
             </>
           )}
@@ -426,9 +427,9 @@ export default function Case({ctx}) {
             <div className="agent-card">
               <div className="bar">
                 <b><BookOpen size={15} style={{verticalAlign: "-2px", marginInlineEnd: 5}}/>{t("HACCP Food-Safety Advisor (RAG)","مستشار سلامة الغذاء (RAG)")}</b>
-                <button type="button" disabled={haccpBusy} onClick={askHaccp}>
+                <Button type="button" disabled={haccpBusy} onClick={askHaccp}>
                   <Sparkles size={14}/>{haccpBusy ? t("Analyzing…","جارٍ التحليل…") : t("Advise on lots","استشارة السلامة")}
-                </button>
+                </Button>
               </div>
               <div className="note-row" style={{marginTop: 8}}>
                 <input
@@ -490,9 +491,9 @@ export default function Case({ctx}) {
             <div className="agent-card">
               <div className="bar">
                 <b><Compass size={15} style={{verticalAlign: "-2px", marginInlineEnd: 5}}/>{t("Dispatch Exception Copilot","مساعد تحسين النقل")}</b>
-                <button type="button" disabled={dispatchBusy} onClick={askDispatch}>
+                <Button type="button" disabled={dispatchBusy} onClick={askDispatch}>
                   <Sparkles size={14}/>{dispatchBusy ? t("Simulating…","جارٍ المحاكاة…") : t("Analyze bottlenecks","تحليل المسارات")}
-                </button>
+                </Button>
               </div>
               <div className="note-row" style={{marginTop: 8}}>
                 <input
@@ -516,9 +517,9 @@ export default function Case({ctx}) {
                       <small>{rec.rationale}</small>
                       {rec.action_type === "replan" && rec.suggested_budget_minor != null && can("replan") && b.remaining > 0 && active && b.status !== "paused" && (
                         <div className="actions" style={{marginTop: 8}}>
-                          <button type="button" className="button" onClick={() => act("replan", {budget: rec.suggested_budget_minor})}>
+                          <Button type="button" className="button" onClick={() => act("replan", {budget: rec.suggested_budget_minor})}>
                             {t("Apply budget & replan","تطبيق الميزانية وإعادة التخطيط")} ({money(rec.suggested_budget_minor, cur)})
-                          </button>
+                          </Button>
                         </div>
                       )}
                     </div>
@@ -569,9 +570,9 @@ export default function Case({ctx}) {
           <small>{t("Scan with the assigned courier or recipient device to confirm chain-of-custody.","امسح الرمز بجهاز السائق أو المستلم لتوثيق التسليم.")}</small>
           {qrModal.fullUrl && (
             <div className="actions" style={{justifyContent: "center"}}>
-              <button type="button" onClick={() => { navigator.clipboard?.writeText(qrModal.fullUrl); setCopiedQr(true); }}>
+              <Button type="button" onClick={() => { navigator.clipboard?.writeText(qrModal.fullUrl); setCopiedQr(true); }}>
                 <Copy size={15}/>{copiedQr ? t("Link copied","تم النسخ") : t("Copy handoff link","نسخ الرابط")}
-              </button>
+              </Button>
               <Link className="button" href={qrModal.handoffPath} onClick={() => setQrModal(null)}>
                 <ExternalLink size={15}/>{t("Open handoff screen","فتح شاشة التسليم")}
               </Link>

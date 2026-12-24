@@ -1,4 +1,5 @@
 "use client";
+import {Button} from "./ui/button";
 import {useState, useEffect, useRef} from "react";
 import {foodLabel} from "./foodLabels";
 import {MapPin} from "lucide-react";
@@ -6,7 +7,7 @@ import {Badge, kg, money, status} from "./Workspace";
 
 const COMMON_ALLERGENS = ["milk", "gluten", "nuts", "eggs", "soy", "fish", "shellfish", "sesame"];
 
-function Locations({nodes, center, picking, pin, onPick}) {
+export function Locations({nodes, center, picking, pin, onPick}) {
   const root = useRef();
   const pinRef = useRef(null);
   const mapRef = useRef(null);
@@ -15,7 +16,7 @@ function Locations({nodes, center, picking, pin, onPick}) {
     let closed = false;
     import("leaflet").then(({default: L}) => {
       if (closed || !root.current) return;
-      const map = L.map(root.current, {scrollWheelZoom: false}).setView(center, 11);
+      const map = L.map(root.current, {scrollWheelZoom: false, zoomAnimation: false, fadeAnimation: false}).setView(center, 11);
       mapRef.current = map;
       L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
         attribution: "© OpenStreetMap contributors © CARTO",
@@ -33,7 +34,7 @@ function Locations({nodes, center, picking, pin, onPick}) {
         pinRef.current = L.circleMarker(pin, {color: "#d97706", fillColor: "#f59e0b", fillOpacity: 0.9, radius: 10}).addTo(map);
       }
       if (nodes.length) {
-        map.fitBounds(nodes.map(n => [n.lat, n.lng]), {maxZoom: 13, padding: [30, 30]});
+        map.fitBounds(nodes.map(n => [n.lat, n.lng]), {animate: false, maxZoom: 13, padding: [30, 30]});
       }
       map.on("click", e => {
         if (!onPick) return;
@@ -100,7 +101,7 @@ export function Network({ctx: {w, t, act, can}}) {
     <section>
       <div className="bar">
         <h2>{t("Receiving sites","مواقع الاستلام")}</h2>
-        {can("partner") && <button type="button" className="button" onClick={() => startEdit({tier: 1, state: "available", free: 20000, price: 2500, eta: 25})}>{t("Add recipient","إضافة مستلم")}</button>}
+        {can("partner") && <Button type="button" className="button" onClick={() => startEdit({tier: 1, state: "available", free: 20000, price: 2500, eta: 25})}>{t("Add recipient","إضافة مستلم")}</Button>}
       </div>
       <p>{t("Capacity & quotes refresh hourly.","تُحدّث السعة والأسعار كل ساعة.")}</p>
 
@@ -128,7 +129,7 @@ export function Network({ctx: {w, t, act, can}}) {
               <span className="strip-label">{t("Excluded allergens","مسببات الحساسية المستبعدة")}</span>
               <div className="chip-row">
                 {COMMON_ALLERGENS.map(a => (
-                  <button type="button" key={a} className={"chip" + (excludes.includes(a) ? " active warn" : "")} onClick={() => setExcludes(prev => prev.includes(a) ? prev.filter(x => x !== a) : [...prev, a])}>{foodLabel(a,t)}</button>
+                  <Button type="button" key={a} className={"chip" + (excludes.includes(a) ? " active warn" : "")} onClick={() => setExcludes(prev => prev.includes(a) ? prev.filter(x => x !== a) : [...prev, a])}>{foodLabel(a,t)}</Button>
                 ))}
               </div>
             </div>
@@ -141,8 +142,8 @@ export function Network({ctx: {w, t, act, can}}) {
             </div>
           </div>
           <div className="actions">
-            <button type="submit" className="button">{t("Confirm","تأكيد")}</button>
-            <button type="button" onClick={() => set(null)}>{t("Cancel","إلغاء")}</button>
+            <Button type="submit" className="button">{t("Confirm","تأكيد")}</Button>
+            <Button type="button" onClick={() => set(null)}>{t("Cancel","إلغاء")}</Button>
           </div>
         </form>
       )}
@@ -153,7 +154,7 @@ export function Network({ctx: {w, t, act, can}}) {
           <Badge s={n.state} t={t}/>
           <span>{kg(n.free)} {t("kg","كغ")}</span>
           <span>{money(n.price, cur)} · {n.eta} {t("min","دقيقة")}</span>
-          {can("partner") && <button type="button" onClick={() => startEdit(n)}>{t("Update","تحديث")}</button>}
+          {can("partner") && <Button type="button" onClick={() => startEdit(n)}>{t("Update","تحديث")}</Button>}
         </article>
       ))}
     </section>

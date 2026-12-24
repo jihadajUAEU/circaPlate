@@ -1,3 +1,4 @@
+import {Button} from "./ui/button";
 import Link from "next/link";
 import {kg, money, status} from "./Workspace";
 import {WeightBar, reasonOptions} from "./Outcomes";
@@ -25,24 +26,24 @@ export function DispatchSummary({b, ctx, prompt}) {
         <p>{t("Check capacity and delivery times before changing the budget. Replanning keeps existing commitments.","تحقق من السعة والمواعيد قبل تعديل الميزانية. تبقى الحجوزات الحالية عند إعادة التخطيط.")}</p>
         {b.reasons.map(([name, reason]) => <div className="bar outcome-line" key={name}><span>{name}</span>{status(reason,t)}</div>)}
         <div className="actions">
-          <button className="button" type="button" onClick={() => prompt({
+          <Button className="button" type="button" onClick={() => prompt({
             title: t("Replan with updated budget","إعادة التخطيط بميزانية محدثة"),
             label: t(`Transport limit (${cur})`,`حد النقل (${cur})`), type:"number", step:"0.01",
             min:String(b.metrics.cost / 100), defaultValue:String(b.budget / 100),
             submitLabel:t("Replan routes","إعادة تخطيط المسارات"),
             onSubmit:v => act("replan", {budget: Math.round(Number(v)*100)}),
-          })}>{t("Replan","إعادة التخطيط")}</button>
+          })}>{t("Replan","إعادة التخطيط")}</Button>
           <Link href="/network">{t("Manage recipients","إدارة المستلمين")}</Link>
         </div>
       </details>}
-      {ready ? <button type="button" onClick={() => prompt({
+      {ready ? <Button type="button" onClick={() => prompt({
         title: t("Document unplaced balance","توثيق الرصيد المتبقي"),
         description: t(`${kg(b.remaining)} kg will remain outside confirmed receipts. This closes the rescue.`,
           `سيبقى ${kg(b.remaining)} كغ خارج الاستلام المؤكد وسيغلق الطلب.`),
         reasons: reasonOptions(t,true), reasonLabel:t("Outcome","المصير"),
         label:t("Disposal or retention record","سجل التخلص أو الاحتفاظ"),
         onSubmit:(note, reason) => act("close_balance", {note, reason}),
-      })}>{t("Document unplaced balance","توثيق الرصيد المتبقي")}</button> :
+      })}>{t("Document unplaced balance","توثيق الرصيد المتبقي")}</Button> :
       <small>{canClose ? t("A supervisor can document the remaining balance.","يمكن للمشرف توثيق الرصيد المتبقي.") :
         t("Finish open routes before recording retention or disposal.","أكمل المسارات المفتوحة قبل تسجيل الاحتفاظ أو التخلص.")}</small>}
     </div>

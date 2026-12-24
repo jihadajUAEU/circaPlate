@@ -34,6 +34,7 @@ with sync_playwright() as pw:
     page.goto(base + "/intake")
     expect(page.locator("header .mode")).to_have_text("Demo")
     button("Load sample").click()
+    page.locator("#lot-0 > summary").click()
     weight = page.get_by_label("Weight (kg)").first
     expect(weight).to_have_value("38")
     weight.fill("0")
@@ -60,7 +61,7 @@ with sync_playwright() as pw:
     expect(page.locator("#lot-1")).to_have_attribute("open", "")
     shot("correction")
     button("عربي").click()
-    expect(button("الحليب")).to_be_visible()
+    expect(button("الحليب ×")).to_be_visible()
     expect(page.locator(".correction-notice")).to_contain_text("أدخل درجة الحرارة")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     shot("correction-ar")

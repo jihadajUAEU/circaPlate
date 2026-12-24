@@ -1,4 +1,5 @@
 "use client";
+import {Button} from "./ui/button";
 import {useEffect, useState, useRef} from "react";
 import {usePathname, useRouter} from "next/navigation";
 import Link from "next/link";
@@ -9,7 +10,7 @@ import {
   MapPin, ArrowUpRight, ShieldCheck, Eye, EyeOff, KeyRound, Copy, Trash2, ChefHat
 } from "lucide-react";
 import Intake from "./Intake";
-import {Network} from "./Network";
+import {Network, Locations} from "./Network";
 import {Collections} from "./Outcomes";
 import Case from "./Case";
 import {ConfirmDialog} from "./Modal";
@@ -164,7 +165,7 @@ function Dashboard({ctx}) {
       {[...w.messages].reverse().map((m, i) => <article key={i}>
         <div>{m.batch ? <Link href={"/rescues/" + m.batch}>{m.body}</Link> : m.body}<small>{time(m.at, tz, t)} · {status(m.status, t)}</small></div>
         {can("notify") && ["pending","failed"].includes(m.status) && rows.some(b => b.id === m.batch && b.legs.some(l => l.id === m.leg && l.status === "offered")) &&
-          <button type="button" onClick={() => ctx.act("notify", {batch: m.batch, leg: m.leg})}>{t("Send offer","إرسال العرض")}</button>}
+          <Button type="button" onClick={() => ctx.act("notify", {batch: m.batch, leg: m.leg})}>{t("Send offer","إرسال العرض")}</Button>}
       </article>)}
     </section>;
   }
@@ -194,16 +195,15 @@ function Dashboard({ctx}) {
   const showCapacity = ["demo","admin","operations"].includes(w.role);
 
   return <>
-    <div className="role-banner">
+    <div className="role-banner" hidden={w.role==="demo"}>
       <div>
         <span className="pill accent"><ShieldCheck size={14}/> {t(roleMeta.en, roleMeta.ar)}{w.partner ? ` · ${w.partners.find(p => p.id === w.partner)?.name || w.partner}` : ""}</span>
         <p>{t(...roleMeta.desc)}</p>
       </div>
-      {can("submit") && <Link className="button" href="/intake"><Plus size={16}/>{t("Snap photo & log surplus","تصوير وتسجيل فائض")}</Link>}
     </div>
 
     {(["demo","admin","analyst","supervisor","operations"].includes(w.role) || section === "esg") && (
-      <div className="stats">{stats.map(([title, num, unit]) => <div key={title}><span>{title}</span><strong>{num} <em>{unit}</em></strong></div>)}</div>
+      <div className="stats">{stats.map(([title, num, unit]) => <div key={title}><span>{title}</span><strong>{num} <em>{unit}</em>{num===diversion && diversion!=="—" && <i className="ring" style={{"--portion":diversion}}/>}</strong></div>)}</div>
     )}
 
     {section === "esg" ? (
@@ -223,7 +223,8 @@ function Dashboard({ctx}) {
             {w.demo && can("submit") && !rows.length && <Link className="button" href="/intake?sample=1">{t("Try a sample","جرّب مثالاً")} <ArrowRight size={16}/></Link>}
           </div>}
           {queue.slice(0, 6).map(b => <Link className="task" key={b.id} href={"/rescues/" + b.id}>
-            <div><b>{b.site}</b><small>{b.deadline <= w.now ? t("Window closed · ","انتهت المهلة · ") : b.deadline - w.now < 900 ? t("Due soon · ","عاجل · ") : ""}{b.remaining ? kg(b.remaining) + t(" kg · "," كغ · ") : ""}{time(b.deadline, tz, t)} · {b.id}</small></div>
+            {b.photo_url?.startsWith("/api/") && <img className="dish" src={b.photo_url} alt=""/>}
+            <div><b>{b.lots?.[0]?.name || b.site}</b><small>{b.lots?.[0]?.name && b.site+" · "}{b.deadline <= w.now ? t("Window closed · ","انتهت المهلة · ") : b.deadline - w.now < 900 ? t("Due soon · ","عاجل · ") : ""}{b.remaining ? kg(b.remaining) + t(" kg · "," كغ · ") : ""}{time(b.deadline, tz, t)} · {b.id}</small></div>
             <Badge s={b.status} t={t}/><ChevronRight size={17}/>
           </Link>)}
         </section>
@@ -231,6 +232,7 @@ function Dashboard({ctx}) {
         {showCapacity && (
           <section>
             <div className="bar"><h2>{t("Receiving capacity","سعة الاستقبال")}</h2><Link href="/network"><ArrowUpRight size={18}/></Link></div>
+            <div className="capacity-map"><Locations nodes={w.partners.filter(n=>n.tier===1 && Number.isFinite(n.lat) && Number.isFinite(n.lng))} center={[w.settings?.lat??25.2425,w.settings?.lng??55.3412]}/></div>
             {w.partners.filter(n => n.tier === 1).map(n => <div className="capacity" key={n.id}>
               <div className="bar"><span>{n.name}</span><b>{n.state === "available" ? kg(n.free) + t(" kg · "," كغ · ") + money(n.price, cur) : status(n.state, t)}</b></div>
               <progress value={n.state === "available" ? n.free : 0} max={Math.max(1, ...w.partners.filter(x => x.tier === 1).map(x => x.free))}/>
@@ -307,14 +309,14 @@ function SettingsView({ctx, health, changeKey, onResetRequest}) {
         <label htmlFor="op-key">{t("Operator key","مفتاح الدخول")}</label>
         <div className="password-wrap">
           <input id="op-key" required name="key" type={showKey ? "text" : "password"} autoComplete="current-password" placeholder={t("Paste role access key…","ألصق مفتاح الدخول…")}/>
-          <button type="button" aria-pressed={showKey} aria-label={showKey ? "Hide key" : "Show key"} onClick={() => setShowKey(s => !s)}>
+          <Button type="button" aria-pressed={showKey} aria-label={showKey ? "Hide key" : "Show key"} onClick={() => setShowKey(s => !s)}>
             {showKey ? <EyeOff size={16}/> : <Eye size={16}/>}
-          </button>
+          </Button>
         </div>
         <div className="actions">
-          <button type="submit" className="button">{t("Sign in","دخول")}</button>
-          {w.demo && isAdmin && <button type="button" onClick={onResetRequest}>{t("Reset demo","إعادة ضبط التجربة")}</button>}
-          {!w.demo && <button type="button" onClick={() => changeKey("")}>{t("Sign out","خروج")}</button>}
+          <Button type="submit" className="button">{t("Sign in","دخول")}</Button>
+          {w.demo && isAdmin && <Button type="button" onClick={onResetRequest}>{t("Reset demo","إعادة ضبط التجربة")}</Button>}
+          {!w.demo && <Button type="button" onClick={() => changeKey("")}>{t("Sign out","خروج")}</Button>}
         </div>
       </form>
       <h3>{t("Application version","إصدار التطبيق")}</h3>
@@ -330,7 +332,7 @@ function SettingsView({ctx, health, changeKey, onResetRequest}) {
         {(w.kitchens || []).map(k => (
           <article key={k.id}>
             <div><b>{k.name}</b><small>{k.address || `${k.lat}, ${k.lng}`} · {k.minutes} {t("min","دقيقة")} · {money(k.budget, w.settings?.currency)}{k.halal_default ? t(" · Halal"," · حلال") : ""}{k.resale_default ? t(" · Resale"," · إعادة بيع") : ""}</small></div>
-            <button type="button" aria-label={"Delete " + k.name} onClick={() => act("kitchen", {id: k.id, delete: true})}><Trash2 size={15}/></button>
+            <Button type="button" aria-label={"Delete " + k.name} onClick={() => act("kitchen", {id: k.id, delete: true})}><Trash2 size={15}/></Button>
           </article>
         ))}
         <form onSubmit={addKitchen} className="subform">
@@ -347,7 +349,7 @@ function SettingsView({ctx, health, changeKey, onResetRequest}) {
             <label className="tick"><input type="checkbox" checked={kForm.halal_default} onChange={e => setKForm({...kForm, halal_default: e.target.checked})}/>{t("Halal by default","حلال افتراضياً")}</label>
             <label className="tick"><input type="checkbox" checked={kForm.resale_default} onChange={e => setKForm({...kForm, resale_default: e.target.checked})}/>{t("Allow resale by default","السماح بالبيع افتراضياً")}</label>
           </div>
-          <button type="submit" className="button">{t("Save kitchen","حفظ المطبخ")}</button>
+          <Button type="submit" className="button">{t("Save kitchen","حفظ المطبخ")}</Button>
         </form>
       </section>
     )}
@@ -362,7 +364,7 @@ function SettingsView({ctx, health, changeKey, onResetRequest}) {
             <label>{t("Timezone","المنطقة الزمنية")}<select value={sForm.timezone} onChange={e => setSForm({...sForm, timezone: e.target.value})}>{["UTC","Asia/Dubai","Europe/London","America/New_York","America/Los_Angeles","Europe/Berlin","Asia/Singapore","Asia/Riyadh"].map(z => <option key={z} value={z}>{z}</option>)}</select></label>
           </div>
           <label className="tick"><input type="checkbox" checked={sForm.auto_approve_eligible !== false} onChange={e => setSForm({...sForm, auto_approve_eligible: e.target.checked})}/>{t("Allow Food Safety Agent auto-release for eligible batches (≤100 kg)","السماح بالإفراج التلقائي عبر وكيل السلامة للدفعات المؤهلة (≤١٠٠ كغ)")}</label>
-          <button type="submit" className="button">{t("Save region settings","حفظ الإعدادات")}</button>
+          <Button type="submit" className="button">{t("Save region settings","حفظ الإعدادات")}</Button>
         </form>
       </section>
     )}
@@ -377,9 +379,9 @@ function SettingsView({ctx, health, changeKey, onResetRequest}) {
             <small>{t("Copy now — shown once.","انسخه الآن — يظهر مرة واحدة فقط.")}</small>
             <div className="bar">
               <code>{newKeyResult.api_key}</code>
-              <button type="button" className="button" onClick={() => { navigator.clipboard?.writeText(newKeyResult.api_key); setCopied(true); }}>
+              <Button type="button" className="button" onClick={() => { navigator.clipboard?.writeText(newKeyResult.api_key); setCopied(true); }}>
                 <Copy size={14}/>{copied ? t("Copied","تم النسخ") : t("Copy key","نسخ")}
-              </button>
+              </Button>
             </div>
           </div>
         )}
@@ -396,7 +398,7 @@ function SettingsView({ctx, health, changeKey, onResetRequest}) {
               </select></label>
             )}
           </div>
-          <button type="submit" className="button">{t("Generate role key","إنشاء مفتاح دور")}</button>
+          <Button type="submit" className="button">{t("Generate role key","إنشاء مفتاح دور")}</Button>
         </form>
         {(w.members || []).length > 0 && (
           <div className="subform">
@@ -404,7 +406,7 @@ function SettingsView({ctx, health, changeKey, onResetRequest}) {
             {w.members.map(m => (
               <article key={m.id}>
                 <div><b>{m.name}</b><small>{m.role}{m.partner ? ` · ${m.partner}` : ""} · <code>{m.prefix}</code></small></div>
-                {m.active ? <button type="button" onClick={() => act("member", {revoke: m.id})}>{t("Revoke","إلغاء")}</button> : <span className="badge cancelled">{t("Revoked","ملغى")}</span>}
+                {m.active ? <Button type="button" onClick={() => act("member", {revoke: m.id})}>{t("Revoke","إلغاء")}</Button> : <span className="badge cancelled">{t("Revoked","ملغى")}</span>}
               </article>
             ))}
           </div>
@@ -520,7 +522,7 @@ export default function Workspace() {
 
   return <div className="workspace">
     <aside className={open ? "open" : ""}>
-      <div className="brand"><Leaf/>CircaPlate<button type="button" className="mobile" aria-label={t("Close","إغلاق")} onClick={() => setOpen(false)}><X/></button></div>
+      <div className="brand"><Leaf/>CircaPlate<Button type="button" className="mobile" aria-label={t("Close","إغلاق")} onClick={() => setOpen(false)}><X/></Button></div>
       <nav aria-label={t("Primary","التنقل الرئيسي")}>
         {visibleNav.map(item => {
           const Icon = item.icon;
@@ -538,7 +540,7 @@ export default function Workspace() {
     </aside>
     <main>
       <header>
-        <button type="button" className="mobile" aria-label={t("Menu","القائمة")} onClick={() => setOpen(!open)}><Menu/></button>
+        <Button type="button" className="mobile" aria-label={t("Menu","القائمة")} onClick={() => setOpen(!open)}><Menu/></Button>
         <span className="mode">{w?.demo ? t("Demo","تجريبي") : w ? t("Live Ops","عمليات حية") : "…"}</span>
         {w?.demo && (
           <div className="role-switcher">
@@ -554,9 +556,9 @@ export default function Workspace() {
           </div>
         )}
         <span className="spacer"/>
-        <button type="button" onClick={load} title={t("Refresh","تحديث")} aria-label={t("Refresh","تحديث")}><RefreshCw size={17}/></button>
-        <button type="button" onClick={() => { setDark(!dark); localStorage.theme = dark ? "light" : "dark"; }} title={t("Theme","المظهر")} aria-label={t("Toggle theme","تغيير المظهر")}>{dark ? <Sun size={18}/> : <Moon size={18}/>}</button>
-        <button type="button" onClick={() => { setAr(!ar); localStorage.lang = ar ? "en" : "ar"; }}><Globe size={16}/>{ar ? "EN" : "عربي"}</button>
+        <Button type="button" onClick={load} title={t("Refresh","تحديث")} aria-label={t("Refresh","تحديث")}><RefreshCw size={17}/></Button>
+        <Button type="button" onClick={() => { setDark(!dark); localStorage.theme = dark ? "light" : "dark"; }} title={t("Theme","المظهر")} aria-label={t("Toggle theme","تغيير المظهر")}>{dark ? <Sun size={18}/> : <Moon size={18}/>}</Button>
+        <Button type="button" onClick={() => { setAr(!ar); localStorage.lang = ar ? "en" : "ar"; }}><Globe size={16}/>{ar ? "EN" : "عربي"}</Button>
       </header>
       <div className="content">
         <div className="bar heading">
@@ -566,7 +568,7 @@ export default function Workspace() {
           </div>
           {w && can("submit") && section !== "intake" && <Link className="button" href="/intake"><Plus size={17}/>{t("New rescue","طلب جديد")}</Link>}
         </div>
-        {error && <div className="alert" role="alert">{error} <button type="button" onClick={load}>{t("Refresh","تحديث")}</button>{!w && <button type="button" onClick={() => changeKey("")}>Demo</button>}</div>}
+        {error && <div className="alert" role="alert">{error} <Button type="button" onClick={load}>{t("Refresh","تحديث")}</Button>{!w && <Button type="button" onClick={() => changeKey("")}>Demo</Button>}</div>}
         {w ? <fieldset disabled={busy}>
           {section === "settings" ? <SettingsView ctx={ctx} health={health} changeKey={changeKey} onResetRequest={() => setConfirmReset(true)}/>
             : section === "network" ? <Network ctx={ctx}/>
@@ -575,6 +577,10 @@ export default function Workspace() {
             : <Dashboard ctx={ctx}/>}
         </fieldset> : !error && <p>{t("Opening workspace…","جار التحميل…")}</p>}
       </div>
+      {w && section!=="intake" && <div className="dock">
+        {visibleNav.filter(n=>["","rescues","dispatch","reports"].includes(n.url)).map(n=>
+          <Link key={n.url} href={"/"+n.url} aria-current={n.url===(section||"")?"page":undefined}><n.icon size={19}/>{t(n.en,n.ar)}</Link>)}
+      </div>}
     </main>
     <ConfirmDialog
       open={confirmReset}

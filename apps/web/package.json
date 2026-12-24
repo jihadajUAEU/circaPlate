@@ -8,10 +8,13 @@
     "start": "next start -p 3000"
   },
   "dependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
     "@types/leaflet": "^1.9.23",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.469.0",
     "next": "^15.1.0",
+    "radix-ui": "^1.9.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
