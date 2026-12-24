@@ -17,6 +17,7 @@ from app.agents.orchestration import transition, record
 from app.agents.inference import infer
 from app.agents.llm_agents import advise_haccp_case, advise_dispatch_case, negotiate_partner_reply
 from app.ledger import ledger
+from app.maps import router as maps_router
 from app.config import get_settings
 from app.adapters.ai_client import transcribe_voice_note, analyze_surplus_multimodal, strip_exif_and_encode
 from app.adapters.blob_storage import upload_rescue_photo
@@ -31,6 +32,7 @@ async def lifespan(app):
 
 
 app = FastAPI(lifespan=lifespan, title="CircaPlate operations", version="2.0")
+app.include_router(maps_router)
 ACCESS = {
     "chef": {"submit", "correct"},
     "supervisor": {"review", "agent_review", "reject", "return", "resume", "recall", "resolve", "pause", "close_balance"},
@@ -145,6 +147,7 @@ def snapshot(w, role, partner, actor, now, members=None):
     perms = all_perms if role in ("demo", "admin") else sorted(ACCESS.get(role, set()))
     payload = dict(
         demo=w["demo"], role=role, actor=actor, partner=partner,
+        driving=bool(ledger.pool and os.getenv("AZURE_MAPS_KEY") and os.getenv("AZURE_MAPS_ROUTING") == "enabled"),
         batches=cases, partners=nodes,
         kitchens=list(w["kitchens"].values()) if not limited else [],
         settings=w["settings"],

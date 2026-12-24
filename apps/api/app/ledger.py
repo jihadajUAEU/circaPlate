@@ -58,6 +58,9 @@ class Ledger:
                 min_size=1, max_size=5, command_timeout=15)
             await self.pool.execute("CREATE TABLE IF NOT EXISTS operations_v2 (id TEXT PRIMARY KEY, data TEXT NOT NULL)")
             await self.pool.execute(KEYS_DDL)
+            await self.pool.execute("""CREATE TABLE IF NOT EXISTS maps_usage (
+                day DATE, meter TEXT, used INTEGER NOT NULL, PRIMARY KEY(day, meter)
+            )""")
         else:
             db = sqlite3.connect(self.path)
             try:
