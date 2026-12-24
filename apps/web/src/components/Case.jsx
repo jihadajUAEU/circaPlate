@@ -346,7 +346,7 @@ export default function Case({ctx}) {
       </div>
     </section>
 
-    {(b.photo_url || b.analysis_summary) && (
+    {((b.photo_url && b.photo_url!=="/demo-rice.jpg") || b.analysis_summary) && (
       <section className="case-photo-card">
         <h2><Camera size={17} style={{verticalAlign: "-3px", marginInlineEnd: 6}}/>{t("Intake photo & AI summary","صورة المطبخ وملخص الذكاء الاصطناعي")}</h2>
         <div className={b.photo_url ? "analysis-grid" : ""}>
@@ -375,17 +375,21 @@ export default function Case({ctx}) {
               </Button>
             </div>
           )}
+          {review && can("review") && <div className="review-count">
+            <span>{t("Decisions","القرارات")} · {b.lots.filter((_,i)=>choices[i]).length} / {b.lots.length}</span>
+            <progress max={b.lots.length} value={b.lots.filter((_,i)=>choices[i]).length}/>
+          </div>}
           {b.lots.map((l, i) => {
             const issues = b.lot_issues?.[i] || [];
             return (
-            <div className="route" key={i}>
+            <div className="route lot-review" key={i}>
               <div className="bar">
                 <b>{l.name} · {kg(l.grams)} {t("kg","كغ")}</b>
                 <span className={"pill " + (b.eligible[i] ? "ok" : "warn")}>
                   {b.eligible[i] ? <><CheckCircle2 size={13}/>{t("Eligible","مؤهل")}</> : <><ShieldAlert size={13}/>{t("Blocked","محظور")}</>}
                 </span>
               </div>
-              <p>{l.temp ?? "—"} °C · {l.hours ?? "—"} {t("h","س")} · {status(l.packaging, t)} · {status(l.category,t)} · {l.allergens.map(a => foodLabel(a,t)).join(t(", ","، ")) || t("No allergens","بلا حساسية")}</p>
+              <p className="reading-summary">{l.temp ?? "—"} °C · {l.hours ?? "—"} {t("h","س")} · {status(l.packaging, t)} · {status(l.category,t)} · {l.allergens.map(a => foodLabel(a,t)).join(t(", ","، ")) || t("No allergens","بلا حساسية")}</p>
               <small>{l.checked ? t("Verified","تم التحقق") : t("Unverified","غير مؤكد")} · {l.expired === true ? t("Expired","منتهي") : l.expired === false ? t("In date","صالح") : t("Expiry unknown","صلاحية مجهولة")}{l.halal ? t(" · Halal"," · حلال") : ""}{l.vegetarian ? t(" · Vegetarian"," · نباتي") : ""}{l.resale ? ` · ${t("Resale OK","البيع مسموح")}` : ""}</small>
               {!b.eligible[i] && (
                 <div className="alert" style={{marginTop: 10}}>
@@ -401,7 +405,7 @@ export default function Case({ctx}) {
                 </div>
               )}
               {review && can("review") ? (
-                <select aria-label={l.name} value={choices[i] || ""} onChange={e => choose({...choices, [i]: e.target.value})}>
+                <select className="lot-decision" aria-label={l.name} value={choices[i] || ""} onChange={e => choose({...choices, [i]: e.target.value})}>
                   <option value="">{t("Choose a decision","اختر قراراً")}</option>
                   {b.eligible[i] && <option value="release">{t("Release for distribution","السماح بالتوزيع")}</option>}
                   <option value="reject">{t("Exclude","استبعاد")}</option>
@@ -440,12 +444,12 @@ export default function Case({ctx}) {
               </div>
               {haccpAdvice && (
                 <div className="agent-result" aria-live="polite">
-                  <div className="pill-row" style={{marginTop: 0}}>
+                  <details className="advisor-sources"><summary>{t("Sources and model","المصادر والنموذج")}</summary><div className="pill-row" style={{marginTop: 0}}>
                     <span className="pill accent"><Sparkles size={12}/>{haccpAdvice.model} · {haccpAdvice.retrieval_mode} · {(haccpAdvice.elapsed_ms / 1000).toFixed(1)}s</span>
                     {(haccpAdvice.citations || []).map((c, ci) => (
                       <span key={ci} className="pill subtle" title={c.relevance}>{c.rule_code}</span>
                     ))}
-                  </div>
+                  </div></details>
                   <p className="scene-summary">{haccpAdvice.summary}</p>
                   {haccpAdvice.answer && <p style={{margin: "4px 0 8px", fontSize: 13}}>{haccpAdvice.answer}</p>}
                   {(haccpAdvice.lot_guidance || []).map((g, gi) => (

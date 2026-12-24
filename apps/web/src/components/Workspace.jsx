@@ -9,6 +9,8 @@ import {
   RefreshCw, Moon, Sun, Menu, X, Leaf, Globe, Check, ChevronRight,
   MapPin, ArrowUpRight, ShieldCheck, Eye, EyeOff, KeyRound, Copy, Trash2, ChefHat
 } from "lucide-react";
+import {FoodThumbnail} from "./FoodThumbnail";
+import {ApprovalQueue} from "./ApprovalQueue";
 import Intake from "./Intake";
 import {Network, Locations} from "./Network";
 import {Collections} from "./Outcomes";
@@ -115,7 +117,7 @@ function Ledger({rows, t, tz, empty, reports, setError}) {
     <>
     <Collections rows={rows} t={t} tz={tz} reports={reports} setError={setError}/>
     {!reports && <div className="scroll desktop-ledger"><table><thead><tr>{[t("Kitchen / rescue","المطبخ والطلب"),t("Deadline","الموعد"),t("Offered","المعروض"),t("Received","المستلم"),t("Status","الحالة"),""].map(x=><th key={x}>{x}</th>)}</tr></thead>
-    <tbody>{rows.map(b=><tr key={b.id}><td><Link href={"/rescues/"+b.id}>{b.site}<small>{b.id} · {b.lots.map(l=>l.name).join(", ")}</small></Link></td>
+    <tbody>{rows.map(b=><tr key={b.id}><td><Link className="food-title" href={"/rescues/"+b.id}><FoodThumbnail batch={b}/><span>{b.site}<small>{b.id} · {b.lots.map(l=>l.name).join(", ")}</small></span></Link></td>
     <td>{time(b.deadline, tz, t)}</td><td>{kg(b.metrics.total)} {t("kg","كغ")}</td><td>{kg(b.metrics.received)} {t("kg","كغ")}</td><td><Badge s={b.status} t={t}/></td><td><Link aria-label={b.id} href={"/rescues/"+b.id}><ChevronRight size={17}/></Link></td></tr>)}</tbody></table></div>}</>;
 }
 
@@ -170,6 +172,7 @@ function Dashboard({ctx}) {
     </section>;
   }
   if (section && section !== "esg") {
+    const Results = section==="approvals" ? ApprovalQueue : Ledger;
     return <section>
       <search>
         <div className="bar filter-bar">
@@ -180,7 +183,7 @@ function Dashboard({ctx}) {
           </select>
         </div>
       </search>
-      <Ledger t={t} tz={tz} rows={list.filter(b => (!filter || filter === b.status) && [b.site, b.id, ...b.lots.map(l => l.name)].join(" ").toLowerCase().includes(search.toLowerCase()))}/>
+      <Results t={t} tz={tz} rows={list.filter(b => (!filter || filter === b.status) && [b.site, b.id, ...b.lots.map(l => l.name)].join(" ").toLowerCase().includes(search.toLowerCase()))}/>
     </section>;
   }
 
@@ -203,7 +206,13 @@ function Dashboard({ctx}) {
     </div>
 
     {(["demo","admin","analyst","supervisor","operations"].includes(w.role) || section === "esg") && (
-      <div className="stats">{stats.map(([title, num, unit]) => <div key={title}><span>{title}</span><strong>{num} <em>{unit}</em>{num===diversion && diversion!=="—" && <i className="ring" style={{"--portion":diversion}}/>}</strong></div>)}</div>
+      <div className="stats">
+        {section!=="esg" && <div className="compact-metric">
+          <span>{t("Received","المستلم")}</span>
+          <strong>{kg(sum("received"))} {t("of","من")} {kg(sum("total"))} {t("kg","كغ")}</strong>
+          <b>{diversion}</b>
+        </div>}
+        {stats.map(([title, num, unit]) => <div key={title}><span>{title}</span><strong>{num} <em>{unit}</em>{num===diversion && diversion!=="—" && <i className="ring" style={{"--portion":diversion}}/>}</strong></div>)}</div>
     )}
 
     {section === "esg" ? (
@@ -223,15 +232,15 @@ function Dashboard({ctx}) {
             {w.demo && can("submit") && !rows.length && <Link className="button" href="/intake?sample=1">{t("Try a sample","جرّب مثالاً")} <ArrowRight size={16}/></Link>}
           </div>}
           {queue.slice(0, 6).map(b => <Link className="task" key={b.id} href={"/rescues/" + b.id}>
-            {b.photo_url?.startsWith("/api/") && <img className="dish" src={b.photo_url} alt=""/>}
-            <div><b>{b.lots?.[0]?.name || b.site}</b><small>{b.lots?.[0]?.name && b.site+" · "}{b.deadline <= w.now ? t("Window closed · ","انتهت المهلة · ") : b.deadline - w.now < 900 ? t("Due soon · ","عاجل · ") : ""}{b.remaining ? kg(b.remaining) + t(" kg · "," كغ · ") : ""}{time(b.deadline, tz, t)} · {b.id}</small></div>
-            <Badge s={b.status} t={t}/><ChevronRight size={17}/>
+            <FoodThumbnail batch={b}/>
+            <div><b>{b.lots?.[0]?.name || b.site}</b><small>{b.lots?.[0]?.name && b.site+" · "}{b.deadline <= w.now ? t("Window closed · ","انتهت المهلة · ") : b.deadline - w.now < 900 ? t("Due soon · ","عاجل · ") : ""}{b.remaining ? kg(b.remaining) + t(" kg unassigned · "," كغ غير مخصص · ") : kg(b.metrics.total)+t(" kg · "," كغ · ")}{time(b.deadline, tz, t)} · {b.id}</small></div>
+            <span className="queue-action">{b.status==="review"?t("Review lots","مراجعة الأصناف"):b.status==="discrepancy"?t("Reconcile","تسوية"):b.remaining?t("Review routes","مراجعة المسارات"):status(b.status,t)}<ArrowRight size={16}/></span>
           </Link>)}
         </section>
 
         {showCapacity && (
           <section>
-            <div className="bar"><h2>{t("Receiving capacity","سعة الاستقبال")}</h2><Link href="/network"><ArrowUpRight size={18}/></Link></div>
+            <div className="bar"><h2>{t("Receiving capacity","سعة الاستقبال")}</h2><Link className="queue-action" href="/network">{t("View map","عرض الخريطة")}<ArrowUpRight size={16}/></Link></div>
             <div className="capacity-map"><Locations nodes={w.partners.filter(n=>n.tier===1 && Number.isFinite(n.lat) && Number.isFinite(n.lng))} center={[w.settings?.lat??25.2425,w.settings?.lng??55.3412]}/></div>
             {w.partners.filter(n => n.tier === 1).map(n => <div className="capacity" key={n.id}>
               <div className="bar"><span>{n.name}</span><b>{n.state === "available" ? kg(n.free) + t(" kg · "," كغ · ") + money(n.price, cur) : status(n.state, t)}</b></div>
@@ -506,6 +515,7 @@ export default function Workspace() {
   const ctx = {w, t, ar, can, ai: health?.extraction, section, id, act, router, setError, load};
   const visibleNav = NAV_ITEMS.filter(item => !w || item.roles.includes(w.role));
   const navMatch = NAV_ITEMS.find(n => n.url === (section || ""));
+  const currentBatch = id && w?.batches?.find(b=>b.id===id);
   const title = section === "handoff" ? t("Handoff","التسليم") : id || (navMatch ? t(navMatch.en, navMatch.ar) : t("New rescue","طلب جديد"));
   const tz = w?.settings?.timezone || "Asia/Dubai";
   const cityLabel = w?.settings?.city || "Global Hub";
@@ -563,8 +573,10 @@ export default function Workspace() {
       <div className="content">
         <div className="bar heading">
           <div>
-            <h1>{title}</h1>
-            <small>{w && time(w.now, tz, t)} · {w?.settings?.timezone || "UTC"}</small>
+            {currentBatch ? <div className="food-title"><FoodThumbnail batch={currentBatch}/><div>
+              <h1>{currentBatch.lots[0]?.name || title}{currentBatch.lots.length>1 ? " +"+(currentBatch.lots.length-1):""}</h1>
+              <small>{currentBatch.site} · {title}</small></div></div> : <h1>{title}</h1>}
+            {!currentBatch && <small>{w && time(w.now, tz, t)} · {w?.settings?.timezone || "UTC"}</small>}
           </div>
           {w && can("submit") && section !== "intake" && <Link className="button" href="/intake"><Plus size={17}/>{t("New rescue","طلب جديد")}</Link>}
         </div>

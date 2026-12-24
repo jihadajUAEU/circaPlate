@@ -1,3 +1,4 @@
+import {FoodThumbnail} from "./FoodThumbnail";
 import {Button} from "./ui/button";
 import Link from "next/link";
 import {Download, ChevronRight} from "lucide-react";
@@ -58,7 +59,7 @@ export function Collections({rows, t, tz, reports, setError}) {
     {rows.map(b => <div key={b.id} className="collection-card">
       <Link href={"/rescues/" + b.id}>
         <div className="bar"><small dir="ltr">{b.id}</small><Badge t={t} s={b.status}/></div>
-        <h3>{b.site} <ChevronRight size={16}/></h3>
+        <h3 className="food-title"><FoodThumbnail batch={b}/>{b.site} <ChevronRight size={16}/></h3>
         <p>{b.lots.map(l => l.name).join(t(", ","، "))}</p>
         {reports ? <small>{t("Last receipt","آخر استلام")} · {time(Math.max(...b.legs.map(l => l.delivered || 0)), tz, t)}</small> :
           <><small>{t("Deadline","الموعد")} · {time(b.deadline, tz, t)}</small>

@@ -64,7 +64,7 @@ const makeSample = (kitchen) => ({
   lng: kitchen?.lng ?? 55.3412,
   minutes: kitchen?.minutes ?? 40,
   budget: kitchen?.budget ?? 6500,
-  photo_url: "",
+  photo_url: "/demo-rice.jpg",
   analysis_summary: "",
   lots: [
     {...makeLot(kitchen), _collapsed:true, name: "Vegetable rice", grams: 38000, temp: 67, hours: 1, expired: false, packaging: "sealed", vegetarian: true, halal: true, checked: true},
@@ -101,6 +101,7 @@ export default function Intake({ctx, correction}) {
   const [sound, setSound] = useState(null);
   const [file, setFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState("");
+  const [reapply,setReapply]=useState(false);
   const [analysis, setAnalysis] = useState(null);
   const [dragOver, setDragOver] = useState(false);
   const [posOpen, setPosOpen] = useState(false);
@@ -126,6 +127,7 @@ export default function Intake({ctx, correction}) {
       if (photo_url) setPreviewUrl(photo_url);
     } else if (w.demo && new URLSearchParams(location.search).has("sample")) {
       set(makeSample(defaultKitchen));
+      setPreviewUrl("/demo-rice.jpg");
     } else if (saved) {
       try {
         const old = JSON.parse(saved);
@@ -141,6 +143,7 @@ export default function Intake({ctx, correction}) {
             if (merged.budget === "" || merged.budget == null) merged.budget = k.budget;
           }
           set(merged);
+          if(merged.photo_url) setPreviewUrl(merged.photo_url);
         }
         if (old?.note) setNote(old.note);
       } catch {}
@@ -179,6 +182,7 @@ export default function Intake({ctx, correction}) {
     }
     setError("");
     if (previewUrl && previewUrl.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
+    patch({photo_url:"",analysis_summary:""});
     setFile(f);
     setPreviewUrl(URL.createObjectURL(f));
     setAnalysis(null);
@@ -228,8 +232,8 @@ export default function Intake({ctx, correction}) {
         grams: chosenKg ? Math.round(1000 * chosenKg) : "",
         temp: x.temp_c ?? x.hold_temp_c ?? "",
         hours: x.hours_held ?? "",
-        packaging: x.packaging && x.packaging !== "unknown" ? x.packaging : "sealed",
-        expired: x.expired ?? false,
+        packaging: x.packaging || "unknown",
+        expired: x.expired ?? null,
         allergens: x.allergens || [],
         halal: x.halal_likely != null ? !!x.halal_likely : !!activeKitchen?.halal_default,
         vegetarian: x.vegetarian_likely != null ? !!x.vegetarian_likely : false,
@@ -287,6 +291,7 @@ export default function Intake({ctx, correction}) {
           allergens: x.allergens || [],
         })),
       });
+      clearPhoto();
       setPosOpen(false);
       setPosText("");
       setError("");
@@ -391,7 +396,7 @@ export default function Intake({ctx, correction}) {
         <small>{t("Draft saved in this tab","تم حفظ المسودة في علامة التبويب")}</small>
         <div className="actions" style={{margin: 0}}>
           <Button type="button" onClick={() => setPosOpen(true)}><FileJson size={15}/>{t("POS import","نقاط البيع")}</Button>
-          <Button type="button" onClick={() => { set(makeSample(defaultKitchen)); setAnalysis(null); }}>{t("Load sample","تحميل المثال")}</Button>
+          <Button type="button" onClick={() => { clearPhoto(); set(makeSample(defaultKitchen)); setPreviewUrl("/demo-rice.jpg"); setNote(""); setSound(null); }}>{t("Load sample","تحميل المثال")}</Button>
         </div>
       </div>
     )}
@@ -400,7 +405,7 @@ export default function Intake({ctx, correction}) {
       <small>{t("Photo and voice analysis unavailable. Enter food details manually.","تحليل الصور والصوت غير متاح. أدخل البيانات يدوياً.")}</small>
       {!w.demo && <Button type="button" onClick={() => setPosOpen(true)}>{t("POS import","استيراد من نقاط البيع")}</Button>}
     </div>}
-    <div className="intake-grid">
+    <div className={"intake-grid"+(previewUrl==="/demo-rice.jpg" ? " sample-intake":"")}>
     {ctx.ai && <details className="capture-wrap" open={!correction}>
     <summary hidden={!correction}>{t("Update photo or voice notes","تحديث الصورة أو الملاحظات الصوتية")}</summary>
     <section className="capture-card">
@@ -422,7 +427,7 @@ export default function Intake({ctx, correction}) {
             <div className="photo-preview">
               <img src={previewUrl} alt={t("Uploaded surplus food","صورة الطعام الفائض")}/>
               <div className="photo-meta">
-                <span>{analysis?.exif_stripped ? t("EXIF GPS removed","تمت إزالة الموقع") : (file?.name || t("Photo","صورة"))}</span>
+                <span>{previewUrl==="/demo-rice.jpg" ? t("Demo image","صورة تجريبية") : analysis?.exif_stripped ? t("EXIF GPS removed","تمت إزالة الموقع") : (file?.name || t("Photo","صورة"))}</span>
                 {analysis?.elapsed_ms && <span>{(analysis.elapsed_ms / 1000).toFixed(1)}s</span>}
               </div>
               <div className="actions">
@@ -447,6 +452,8 @@ export default function Intake({ctx, correction}) {
             </div>
           )}
 
+          <details className="capture-extra" open={!previewUrl || !!file || !!note || !!sound}>
+          <summary>{t("Add note or voice memo","إضافة ملاحظة أو تسجيل")}</summary>
           <div className="capture-note">
             <label htmlFor="ai-note">{t("Note or voice memo","ملاحظة أو صوت")}</label>
             <div className="note-row">
@@ -467,51 +474,9 @@ export default function Intake({ctx, correction}) {
               <Sparkles size={16}/>{working ? t("Analyzing…","جارٍ التحليل…") : t("Analyze & show details","تحليل وعرض التفاصيل")}
             </Button>
           </div>
+          </details>
         </div>
 
-        {/* Right: Structured AI Visual Analysis Details */}
-        {analysis && (
-          <div className="analysis-panel" aria-live="polite">
-            <div className="bar">
-              <h3>{t("Visual analysis","التحليل البصري")}</h3>
-              <Button type="button" onClick={() => applyAnalysis(analysis)}>{t("Re-apply","إعادة التطبيق")}</Button>
-            </div>
-            {analysis.scene_summary && <p className="scene-summary">{analysis.scene_summary}</p>}
-            {analysis.transcript && <p className="scene-meta"><b>{t("Voice:","الصوت:")}</b> {analysis.transcript}</p>}
-            {analysis.image_quality_notes && <small>{analysis.image_quality_notes}</small>}
-
-            <div className="detected-list">
-              {(analysis.trays || []).map((item, idx) => (
-                <div className="detected-item" key={idx}>
-                  <div className="bar">
-                    <b>{item.name}</b>
-                    <span className="pill">{Math.round((item.confidence ?? 0.85) * 100)}%</span>
-                  </div>
-                  <div className="pill-row">
-                    <span className="pill subtle">{item.category?.replace("_", " ")}</span>
-                    {item.weight_kg != null
-                      ? <span className="pill ok">{item.weight_kg} kg</span>
-                      : item.estimated_weight_kg != null && <span className="pill warn">~{item.estimated_weight_kg} kg ({t("est.","تقدير")})</span>}
-                    {item.estimated_portions != null && <span className="pill subtle">~{item.estimated_portions} {t("portions","وجبة")}</span>}
-                    <span className="pill subtle">{item.packaging}{item.container_description && item.container_description.toLowerCase() !== "unknown" ? ` · ${item.container_description}` : ""}</span>
-                    {item.halal_likely && <span className="pill ok">Halal</span>}
-                    {item.vegetarian_likely && <span className="pill ok">Vegetarian</span>}
-                  </div>
-                  {item.allergens?.length > 0 && (
-                    <small><b>{t("Allergens:","الحساسية:")}</b> {item.allergens.map(a => foodLabel(a,t)).join(t(", ","، "))}</small>
-                  )}
-                  {item.freshness_notes && <small>{item.freshness_notes}</small>}
-                  {item.safety_flags?.length > 0 && (
-                    <ul className="safety-flags">
-                      {item.safety_flags.map((flag, fi) => <li key={fi}><ShieldAlert size={13}/>{flag}</li>)}
-                    </ul>
-                  )}
-                </div>
-              ))}
-            </div>
-            <small className="verify-note"><CheckCircle2 size={13}/> {t("Pre-filled below — verify weight, °C, and packaging.","تم التعبئة أدناه — تحقق من الوزن والحرارة والتغليف.")}</small>
-          </div>
-        )}
       </div>
     </section>
 
@@ -558,6 +523,32 @@ export default function Intake({ctx, correction}) {
 
       </details>
       <div className="lots">
+      {analysis && <div className="analysis-panel" aria-live="polite">
+        <div className="bar">
+          <h2><Sparkles size={17}/> {t("AI findings","نتائج التحليل")} · {analysis.trays?.length || 0}</h2>
+          {!!analysis.trays?.length && <Button type="button" onClick={()=>setReapply(true)}>{t("Re-apply","إعادة التطبيق")}</Button>}
+        </div>
+        <p className="scene-summary">{analysis.scene_summary || t("Check the extracted values against the original.","راجع القيم المستخرجة مع المصدر.")}</p>
+        {(analysis.trays || []).map((item,i)=>{
+          const estimate=item.weight_kg==null;
+          const weight=item.weight_kg ?? item.estimated_weight_kg;
+          return <div key={i} className="ai-row">
+            <div className="bar"><b>{item.name}</b>
+              <span>{weight==null?t("Weight missing","الوزن غير محدد"):<> {estimate && t("Estimated","تقديري")} {weight} {t("kg","كغ")}</>}</span>
+            </div>
+            <small>{item.temp_c ?? item.hold_temp_c ?? "—"} °C · {item.hours_held ?? "—"} {t("h","س")} · {t("Allergens","مسببات الحساسية")} · {item.allergens?.map(a=>foodLabel(a,t)).join(", ") || t("Check manually","تحقق يدوياً")}</small>
+            {item.safety_flags?.map((flag,j)=><small className="ai-flag" key={j}><ShieldAlert size={14}/> {flag}</small>)}
+          </div>;
+        })}
+        <details><summary>{t("Source details","تفاصيل المصدر")}</summary>
+          {analysis.transcript && <p dir="auto">{analysis.transcript}</p>}
+          {analysis.image_quality_notes && <p>{analysis.image_quality_notes}</p>}
+          {analysis.trays?.map((item,i)=><small key={i}>{[item.name,item.category,item.packaging,item.container_description,item.freshness_notes,
+            item.estimated_portions && t("Estimated portions","الحصص التقديرية")+" "+item.estimated_portions,
+            item.halal_likely && t("Possibly halal","قد يكون حلالاً"),item.vegetarian_likely && t("Possibly vegetarian","قد يكون نباتياً")].filter(Boolean).join(" · ")}</small>)}
+        </details>
+        <small className="verify-note">{t("Verify weight, temperature and packaging before submission.","تحقق من الوزن والحرارة والتغليف قبل الإرسال.")}</small>
+      </div>}
       <h2 className="lot-title">{t("Food lots","الأصناف")}</h2>
       {d.lots.map((l, i) => (
         <section key={l._originalIndex ?? `new-${i}`} className="lot-card">
@@ -735,6 +726,11 @@ export default function Intake({ctx, correction}) {
           </div>
         </>;
       })()}
+    </Modal>
+    <Modal open={reapply} title={t("Replace edited lots?","استبدال الأصناف المعدلة؟")} onClose={()=>setReapply(false)}>
+      <p>{t("This restores the AI results and replaces current lot edits.","سيتم استبدال تعديلات الأصناف بنتائج التحليل.")}</p>
+      <div className="modal-actions"><Button type="button" onClick={()=>setReapply(false)}>{t("Cancel","إلغاء")}</Button>
+      <Button type="button" variant="primary" onClick={()=>{applyAnalysis(analysis);setReapply(false);}}>{t("Replace lots","استبدال الأصناف")}</Button></div>
     </Modal>
     <Modal open={posOpen} onClose={() => setPosOpen(false)} title={t("Import from POS JSON","استيراد من نقاط البيع")}>
       <form onSubmit={importPos}>
