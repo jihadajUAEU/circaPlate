@@ -5,6 +5,8 @@ RUN npm ci
 COPY . .
 ARG INTERNAL_API_URL=http://ca-circaplate-api
 ENV INTERNAL_API_URL=$INTERNAL_API_URL
+ARG RELEASE_SHA=local
+ENV NEXT_PUBLIC_RELEASE_SHA=$RELEASE_SHA
 RUN npm run build
 
 FROM node:22-alpine AS runner

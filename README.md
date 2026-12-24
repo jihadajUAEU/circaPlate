@@ -7,7 +7,7 @@ either mode. Use fictional inputs for demonstrations.
 
 ## Try it
 
-1. Select **Try a sample banquet**. Submit the 38 kg rice and 4 kg dairy lots.
+1. Select **Try a sample**. Submit the 38 kg rice and 4 kg dairy lots.
 2. Choose release for the rice and exclude the incomplete dairy lot. Enter a
    supervisor reference. A real release requires independent review of the site's
    records. The application cannot certify food eligibility.
@@ -15,6 +15,12 @@ either mode. Use fictional inputs for demonstrations.
    retained commitments. Adjust the budget or add a recipient and replan.
 4. Accept a weight, record a carrier confirmation, confirm pickup, then receipt.
    Reconcile discrepancies before downloading a report. Only receipts count.
+5. Document any remaining weight after the last active route is complete. On
+   Reports, compare the receipt with the breakdown of unconfirmed weight.
+   Historical notes without a reason code stay unclassified.
+6. For a correction, enter a supervisor note and choose Request correction.
+   Review the note as the chef, edit or remove the affected lot, then select
+   Review changes to check the revised offer before resubmitting.
 
 ## Run and test
 
@@ -23,6 +29,11 @@ with a virtual environment, `pip install .` and `uvicorn app.main:app`.
 In apps/web run `npm ci && npm run dev`. Open http://localhost:3000.
 For an isolated CI runner, `bash infra/verify.sh` installs test dependencies and
 browser libraries, runs unit tests, builds Next.js, then tests desktop and mobile.
+The browser suites create isolated demo records. To run them against a deployment,
+set BROWSER_TEST_URL to its web origin and run both infra/browser_test.py and
+infra/correction_test.py using Playwright Python with Chromium. Optionally set
+BROWSER_EVIDENCE_DIR to an existing folder for screenshots and receipts. Setting
+TEST_AI_ADVISOR=1 calls the configured AI service with the sample lot data.
 Backend only: from apps/api run `python -m unittest discover -s tests -v`.
 
 ## Deployment and migration
@@ -31,7 +42,9 @@ From a clean checkout in Azure Cloud Shell or a signed-in Azure CLI with
 Container Apps and ACR build rights, select the intended subscription and run
 `bash infra/release.sh`. The script uses the existing rg-circaplate-prod,
 discovers the registry, builds both images by commit, updates existing apps
-without replacing their settings and checks health. Allow a maintenance window
+without replacing their settings and checks API version, commit and PostgreSQL
+connectivity. Settings shows the web and API commit tags. Local untagged builds
+display "local". Allow a maintenance window
 for the API and web cutover. Retain previous revisions for rollback.
 
 Version 2 replaces the prior simulation API and uses a separate operations_v2

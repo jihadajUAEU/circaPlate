@@ -219,6 +219,37 @@ def run_safety_agent(w, b, now):
     allocate(w, b, now)
 
 
+SHORTAGE_REASONS = {
+    "spill": "Spillage in transit", "refusal": "Partially declined",
+    "scale": "Scale difference", "damage": "Damaged packaging", "other": "Other shortage",
+}
+BALANCE_REASONS = {"retained": "Retained by kitchen", "disposed": "Disposed", "other_balance": "Other unplaced balance"}
+RECEIPT_LABELS = {**SHORTAGE_REASONS, **BALANCE_REASONS, "excluded": "Excluded at review",
+                  "unplaced": "Unplaced (reason not classified)", "shortage": "Shortage (reason not classified)"}
+
+
+def outcome(payload, options, fallback):
+    # Clients predating structured reasons only send a note.
+    if "reason" not in payload:
+        return fallback
+    reason = payload["reason"]
+    check(isinstance(reason, str) and reason in options, "Choose a valid reason")
+    return reason
+
+
+def without_receipt(b):
+    """Disjoint weights in grams. Never infer a disposition from a legacy note."""
+    if b["status"] != "completed":
+        return {}
+    parts = {"excluded": sum(l["grams"] for l in b["lots"] if l["decision"] == "reject"),
+             b.get("balance_reason", "unplaced"): b["remaining"]}
+    for leg in b["legs"]:
+        if leg["status"] == "received":
+            code = leg.get("shortage_reason", "shortage")
+            parts[code] = parts.get(code, 0) + sum(leg["split"].values()) - leg["received"]
+    return {key: value for key, value in parts.items() if value > 0}
+
+
 def metrics(b):
     total = sum(l["grams"] for l in b["lots"])
     confirmed = [sum(l["received"] for l in b["legs"] if l["tier"] == t
@@ -328,6 +359,7 @@ def command(w, b, action, p, now, actor):
     if action == "close_balance":
         check(status in ("partial", "unplaced") and note, "Document the unresolved balance")
         check(all(l["status"] in ("received","cancelled") for l in b["legs"]), "Finish active routes first")
+        b["balance_reason"] = outcome(p, BALANCE_REASONS, "unplaced")
         b["status"] = "completed" if metrics(b)["received"] else "cancelled"
     elif action in ("cancel", "recall", "pause"):
         check(note, "Record a reason")
@@ -436,7 +468,8 @@ def command(w, b, action, p, now, actor):
                 leg.update(received=g, delivered=now, status="received" if g == amount else "discrepancy")
             elif action == "resolve":
                 check(ls == "discrepancy" and note, "Record the outcome")
-                leg.update(status="received", resolution=note)
+                leg.update(status="received", resolution=note,
+                           shortage_reason=outcome(p, SHORTAGE_REASONS, "shortage"))
             else:
                 raise ValueError("Unknown action")
             refresh(b)

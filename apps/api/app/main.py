@@ -10,7 +10,7 @@ from io import BytesIO
 from fastapi import FastAPI, Request, HTTPException, Response, UploadFile, Form
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
-from app.agents.workflow import (Offer, Partner, Kitchen, WorkspaceSettings, fresh, ensure_defaults,
+from app.agents.workflow import (RECEIPT_LABELS, without_receipt, Offer, Partner, Kitchen, WorkspaceSettings, fresh, ensure_defaults,
                                  check, uid, command, new_batch, metrics, releaseable, safety_issues,
                                  can_agent_release, run_safety_agent, CLOSED, log)
 from app.agents.llm_agents import advise_haccp_case, advise_dispatch_case, negotiate_partner_reply
@@ -91,7 +91,7 @@ async def health():
     if ledger.pool:
         await ledger.pool.fetchval("SELECT 1")
     s = get_settings()
-    return dict(version=2, database="PostgreSQL" if ledger.pool else "SQLite",
+    return dict(version=2, release=os.getenv("RELEASE_SHA", "local"), database="PostgreSQL" if ledger.pool else "SQLite",
                 extraction=s.has_azure_openai, messaging=s.whatsapp_provider)
 
 
@@ -113,7 +113,13 @@ def snapshot(w, role, partner, actor, now, members=None):
                    lot_issues=[safety_issues(t) for t in b["lots"]],
                    agent_eligible=agent_ok and bool(w["settings"].get("auto_approve_eligible", True)),
                    agent_reason=agent_msg if w["settings"].get("auto_approve_eligible", True) else "Auto-release disabled in workspace settings.")
+        if not limited:
+            row["without_receipt"] = without_receipt(b)
         if limited:
+            row.pop("balance_reason", None)
+            for leg in legs:
+                leg.pop("shortage_reason", None)
+                leg.pop("resolution", None)
             indexes = sorted({int(i) for l in legs for i, g in l["split"].items() if g})
             own = [dict(b["lots"][i], grams=sum(l["split"].get(str(i), 0) for l in legs)) for i in indexes]
             for l in legs:
@@ -542,6 +548,10 @@ async def report(bid: str, request: Request):
                  "Estimated meal equivalents (400 g)     "+str(m["meals"]),
                  "Confirmed diversion     %.1f%%"%(100*m["received"]/m["total"]),
                  "This report records receipts. It does not certify avoided emissions."]
+        breakdown = without_receipt(b)
+        if breakdown:
+            lines.append("Without receipt, by reason")
+            lines.extend(f"  {RECEIPT_LABELS[code]}: {grams/1000:g} kg" for code, grams in breakdown.items())
         for i, line in enumerate(lines):
             pdf.drawString(48, 700-32*i, line)
         pdf.save()

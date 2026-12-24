@@ -3,6 +3,7 @@ cd "$(dirname "$0")/.."
 set -eu
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
+export TEST_TAG=$(git rev-parse --short=12 HEAD)
 export PATH="$dir:$PATH" LOG="$dir/az-log"
 cat >"$dir/az" <<'AZ'
 #!/bin/bash
@@ -19,7 +20,7 @@ AZ
 cat >"$dir/curl" <<'CURL'
 #!/bin/bash
 case "$*" in
-  *api/health*) echo '{"version":2}';;
+  *api/health*) printf '{"version":2,"database":"PostgreSQL","release":"%s"}' "$TEST_TAG";;
   *) echo 'CircaPlate · Food rescue';;
 esac
 CURL

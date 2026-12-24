@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import Intake from "./Intake";
 import {Network} from "./Network";
+import {Collections} from "./Outcomes";
 import Case from "./Case";
 import {ConfirmDialog} from "./Modal";
 
@@ -27,17 +28,21 @@ const NAV_ITEMS = [
 ];
 
 export const ROLE_META = {
-  demo: {en: "All Roles (Demo)", ar: "كل الصلاحيات (تجريبي)", desc: "Full workflow across all roles."},
-  admin: {en: "Admin", ar: "مدير النظام", desc: "Manage operations, kitchens, settings, and team keys."},
-  chef: {en: "Kitchen / Chef", ar: "المطبخ / الطاهي", desc: "Snap photos, log surplus, and fix returned lots."},
-  supervisor: {en: "Food Safety Supervisor", ar: "مشرف سلامة الغذاء", desc: "Review safety checks, release lots, or handle holds."},
-  operations: {en: "Operations / Dispatch", ar: "العمليات والنقل", desc: "Manage recipients, replan budgets, and book transport."},
-  recipient: {en: "Recipient Partner", ar: "جهة الاستلام", desc: "Accept offers and confirm received weight."},
-  courier: {en: "Courier / Driver", ar: "السائق / الناقل", desc: "Confirm pickups and report delivery issues."},
-  analyst: {en: "ESG Analyst", ar: "محلل الأثر", desc: "Read-only impact metrics and receipt PDFs."},
+  demo: {en: "All Roles (Demo)", ar: "كل الصلاحيات (تجريبي)", desc: ["Full workflow across all roles.","جميع الصلاحيات في مساحة تجريبية."]},
+  admin: {en: "Admin", ar: "مدير النظام", desc: ["Manage operations, kitchens, settings, and team keys.","إدارة الموقع والإعدادات وصلاحيات الفريق."]},
+  chef: {en: "Kitchen / Chef", ar: "المطبخ / الطاهي", desc: ["Snap photos, log surplus, and fix returned lots.","تصوير الفائض وتسجيله وتصحيح الطلبات."]},
+  supervisor: {en: "Food Safety Supervisor", ar: "مشرف سلامة الغذاء", desc: ["Review safety checks, release lots, or handle holds.","مراجعة السلامة والموافقة والاستبعاد وتسوية الفروقات."]},
+  operations: {en: "Operations / Dispatch", ar: "العمليات والنقل", desc: ["Manage recipients, replan budgets, and book transport.","إدارة الجهات المستلمة والميزانية والنقل."]},
+  recipient: {en: "Recipient Partner", ar: "جهة الاستلام", desc: ["Accept offers and confirm received weight.","قبول العروض وتأكيد الوزن المستلم."]},
+  courier: {en: "Courier / Driver", ar: "السائق / الناقل", desc: ["Confirm pickups and report delivery issues.","تأكيد الاستلام من المطبخ والإبلاغ عن مشكلات التوصيل."]},
+  analyst: {en: "ESG Analyst", ar: "محلل الأثر", desc: ["Read-only impact metrics and receipt PDFs.","عرض مؤشرات الأثر وتقارير الاستلام."]},
 };
 
 const labels = {
+  declined:["Declined","تم الرفض"], corrected:["Corrected","تم التصحيح"],
+  prepared_meals:["Prepared meals","وجبات جاهزة"],protein_meat:["Meat & poultry","لحوم ودواجن"],
+  seafood:["Seafood","بحريات"],dairy:["Dairy","ألبان"],produce:["Produce","خضار وفواكه"],
+  bakery:["Bakery","مخبوزات"],beverages:["Beverages","مشروبات"],
   decisions_recorded:["Review completed","اكتملت المراجعة"],driver_cancel:["Driver cancelled","ألغى السائق"],
   replan:["Replanned","إعادة التخطيط"],pause:["Paused","معلّق"],resume:["Resumed","استئناف"],
   correct:["Corrected","تم التصحيح"],return:["Returned to kitchen","إعادة للمطبخ"],resolve:["Reconciled","تمت التسوية"],
@@ -70,11 +75,11 @@ export const money = (v, currency) => {
   return currency ? `${currency} ${num}` : num;
 };
 export function status(s, t) { return labels[s] ? t(...labels[s]) : String(s || "").replaceAll("_"," "); }
-export function time(ts, tz = "Asia/Dubai") {
+export function time(ts, tz = "Asia/Dubai", t = en => en) {
   try {
-    return new Date(ts*1000).toLocaleString("en-GB",{timeZone:tz,hour:"2-digit",minute:"2-digit",day:"numeric",month:"short"});
+    return new Date(ts*1000).toLocaleString(t("en-GB","ar-AE"),{timeZone:tz,hour:"2-digit",minute:"2-digit",day:"numeric",month:"short"});
   } catch {
-    return new Date(ts*1000).toLocaleString("en-GB",{hour:"2-digit",minute:"2-digit",day:"numeric",month:"short"});
+    return new Date(ts*1000).toLocaleString(t("en-GB","ar-AE"),{hour:"2-digit",minute:"2-digit",day:"numeric",month:"short"});
   }
 }
 export function Badge({s, t}) { return <span className={"badge "+s}>{status(s, t)}</span>; }
@@ -104,12 +109,17 @@ export async function api(path, options = {}) {
 }
 export const post = (path, body) => api(path, {method:"POST", body:JSON.stringify(body), headers:{"Content-Type":"application/json"}});
 
-function Ledger({rows, t, tz, empty}) {
+function Ledger({rows, t, tz, empty, reports, setError}) {
   return !rows.length ? <p className="empty">{empty || t("No matching collections.","لا توجد طلبات مطابقة.")}</p> :
-    <div className="scroll"><table><thead><tr>{[t("Kitchen / rescue","المطبخ والطلب"),t("Deadline","الموعد"),t("Offered","المعروض"),t("Received","المستلم"),t("Status","الحالة"),""].map(x=><th key={x}>{x}</th>)}</tr></thead>
+    <>
+    <Collections rows={rows} t={t} tz={tz} reports={reports} setError={setError}/>
+    {!reports && <div className="scroll desktop-ledger"><table><thead><tr>{[t("Kitchen / rescue","المطبخ والطلب"),t("Deadline","الموعد"),t("Offered","المعروض"),t("Received","المستلم"),t("Status","الحالة"),""].map(x=><th key={x}>{x}</th>)}</tr></thead>
     <tbody>{rows.map(b=><tr key={b.id}><td><Link href={"/rescues/"+b.id}>{b.site}<small>{b.id} · {b.lots.map(l=>l.name).join(", ")}</small></Link></td>
-    <td>{time(b.deadline, tz)}</td><td>{kg(b.metrics.total)} kg</td><td>{kg(b.metrics.received)} kg</td><td><Badge s={b.status} t={t}/></td><td><Link aria-label={b.id} href={"/rescues/"+b.id}><ChevronRight size={17}/></Link></td></tr>)}</tbody></table></div>;
+    <td>{time(b.deadline, tz, t)}</td><td>{kg(b.metrics.total)} {t("kg","كغ")}</td><td>{kg(b.metrics.received)} {t("kg","كغ")}</td><td><Badge s={b.status} t={t}/></td><td><Link aria-label={b.id} href={"/rescues/"+b.id}><ChevronRight size={17}/></Link></td></tr>)}</tbody></table></div>}</>;
 }
+
+const readyToClose = b => ["partial","unplaced"].includes(b.status) &&
+  b.legs.every(l => ["received","cancelled"].includes(l.status));
 
 function Dashboard({ctx}) {
   const {w, t, section, can} = ctx;
@@ -120,10 +130,11 @@ function Dashboard({ctx}) {
   const sum = k => rows.reduce((n, b) => n + b.metrics[k], 0);
   const pending = rows.filter(b => !terminal.includes(b.status)).sort((a, b) => a.deadline - b.deadline);
 
+
   // Role-specific attention queue
   const queue = pending.filter(b => {
     if (w.role === "chef") return ["correction", "review", "booked", "in_transit"].includes(b.status);
-    if (w.role === "supervisor") return ["review", "paused", "discrepancy"].includes(b.status);
+    if (w.role === "supervisor") return readyToClose(b) || ["review", "paused", "discrepancy"].includes(b.status);
     if (w.role === "operations") return ["booking_required", "partial", "unplaced", "awaiting_recipient"].includes(b.status);
     if (w.role === "recipient") return b.legs.some(l => ["offered", "picked", "discrepancy"].includes(l.status));
     if (w.role === "courier") return b.legs.some(l => ["booked", "picked"].includes(l.status));
@@ -132,26 +143,26 @@ function Dashboard({ctx}) {
 
   const diversion = sum("total") ? (100 * sum("received") / sum("total")).toFixed(1) + "%" : "—";
   const stats = [
-    [t("Surplus offered","الفائض المعروض"), kg(sum("total")), "kg"],
-    [t("Donation receipts","التبرعات المستلمة"), kg(sum("donated")), "kg"],
+    [t("Surplus offered","الفائض المعروض"), kg(sum("total")), t("kg","كغ")],
+    [t("Donation receipts","التبرعات المستلمة"), kg(sum("donated")), t("kg","كغ")],
     [t("Meal equivalents","ما يعادل وجبات"), Math.floor(sum("donated") / 400), ""],
     [t("Confirmed diversion","نسبة التحويل المؤكدة"), diversion, ""],
   ];
 
   const list = section === "dispatch"
-    ? pending.filter(b => b.legs.some(l => !["cancelled","received"].includes(l.status)))
+    ? pending.filter(b => ["partial","unplaced"].includes(b.status) || b.legs.some(l => !["cancelled","received"].includes(l.status)))
     : section === "approvals"
-      ? pending.filter(b => ["review","paused","correction","discrepancy"].includes(b.status))
+      ? pending.filter(b => ["review","paused","correction","discrepancy"].includes(b.status) || readyToClose(b))
       : rows;
 
   if (section === "reports") {
-    return <section><h2>{t("Reconciled collections","الطلبات المكتملة")}</h2><Ledger rows={rows.filter(b => b.status === "completed")} t={t} tz={tz}/></section>;
+    return <section><h2>{t("Reconciled collections","الطلبات المكتملة")}</h2><Ledger reports setError={ctx.setError} rows={rows.filter(b => b.status === "completed")} t={t} tz={tz}/></section>;
   }
   if (section === "messages") {
     return <section><h2>{t("Partner messages","رسائل الشركاء")}</h2>
       {!w.messages.length && <p className="empty">{t("No messages yet.","لا توجد رسائل.")}</p>}
       {[...w.messages].reverse().map((m, i) => <article key={i}>
-        <div>{m.batch ? <Link href={"/rescues/" + m.batch}>{m.body}</Link> : m.body}<small>{time(m.at, tz)} · {status(m.status, t)}</small></div>
+        <div>{m.batch ? <Link href={"/rescues/" + m.batch}>{m.body}</Link> : m.body}<small>{time(m.at, tz, t)} · {status(m.status, t)}</small></div>
         {can("notify") && ["pending","failed"].includes(m.status) && rows.some(b => b.id === m.batch && b.legs.some(l => l.id === m.leg && l.status === "offered")) &&
           <button type="button" onClick={() => ctx.act("notify", {batch: m.batch, leg: m.leg})}>{t("Send offer","إرسال العرض")}</button>}
       </article>)}
@@ -162,7 +173,7 @@ function Dashboard({ctx}) {
       <search>
         <div className="bar filter-bar">
           <input type="search" placeholder={t("Find kitchen, food or ID","البحث بالمطبخ أو الطعام")} value={search} onChange={e => setSearch(e.target.value)}/>
-          <select aria-label="Status" value={filter} onChange={e => setFilter(e.target.value)}>
+          <select aria-label={t("Status","الحالة")} value={filter} onChange={e => setFilter(e.target.value)}>
             <option value="">{t("All statuses","كل الحالات")}</option>
             {[...new Set(list.map(b => b.status))].map(s => <option value={s} key={s}>{status(s, t)}</option>)}
           </select>
@@ -186,7 +197,7 @@ function Dashboard({ctx}) {
     <div className="role-banner">
       <div>
         <span className="pill accent"><ShieldCheck size={14}/> {t(roleMeta.en, roleMeta.ar)}{w.partner ? ` · ${w.partners.find(p => p.id === w.partner)?.name || w.partner}` : ""}</span>
-        <p>{roleMeta.desc}</p>
+        <p>{t(...roleMeta.desc)}</p>
       </div>
       {can("submit") && <Link className="button" href="/intake"><Plus size={16}/>{t("Snap photo & log surplus","تصوير وتسجيل فائض")}</Link>}
     </div>
@@ -198,7 +209,7 @@ function Dashboard({ctx}) {
     {section === "esg" ? (
       <section><h2>{t("Receipt breakdown","تفاصيل الاستلام")}</h2>
         {[[t("Donations","التبرعات"), sum("donated")],[t("Commercial sales","المبيعات"), sum("sold")],[t("Organic recovery","إعادة التدوير"), sum("recycled")],[t("Without receipt","بدون إيصال"), sum("total") - sum("received")]].map(([label, v]) =>
-          <article key={label}>{label}<progress value={v} max={sum("total") || 1}/><b>{kg(v)} kg</b></article>)}
+          <article key={label}>{label}<progress value={v} max={sum("total") || 1}/><b>{kg(v)} {t("kg","كغ")}</b></article>)}
         <p>{t("400 g confirmed donation = 1 meal equivalent · Recalls excluded.","٤٠٠ غرام تبرع مؤكد = وجبة واحدة · تستبعد الطلبات المسترجعة.")}</p>
       </section>
     ) : (
@@ -212,7 +223,7 @@ function Dashboard({ctx}) {
             {w.demo && can("submit") && !rows.length && <Link className="button" href="/intake?sample=1">{t("Try a sample","جرّب مثالاً")} <ArrowRight size={16}/></Link>}
           </div>}
           {queue.slice(0, 6).map(b => <Link className="task" key={b.id} href={"/rescues/" + b.id}>
-            <div><b>{b.site}</b><small>{b.deadline <= w.now ? t("Window closed · ","انتهت المهلة · ") : b.deadline - w.now < 900 ? t("Due soon · ","عاجل · ") : ""}{b.remaining ? kg(b.remaining) + " kg · " : ""}{time(b.deadline, tz)} · {b.id}</small></div>
+            <div><b>{b.site}</b><small>{b.deadline <= w.now ? t("Window closed · ","انتهت المهلة · ") : b.deadline - w.now < 900 ? t("Due soon · ","عاجل · ") : ""}{b.remaining ? kg(b.remaining) + t(" kg · "," كغ · ") : ""}{time(b.deadline, tz, t)} · {b.id}</small></div>
             <Badge s={b.status} t={t}/><ChevronRight size={17}/>
           </Link>)}
         </section>
@@ -221,7 +232,7 @@ function Dashboard({ctx}) {
           <section>
             <div className="bar"><h2>{t("Receiving capacity","سعة الاستقبال")}</h2><Link href="/network"><ArrowUpRight size={18}/></Link></div>
             {w.partners.filter(n => n.tier === 1).map(n => <div className="capacity" key={n.id}>
-              <div className="bar"><span>{n.name}</span><b>{n.state === "available" ? kg(n.free) + " kg · " + money(n.price, cur) : status(n.state, t)}</b></div>
+              <div className="bar"><span>{n.name}</span><b>{n.state === "available" ? kg(n.free) + t(" kg · "," كغ · ") + money(n.price, cur) : status(n.state, t)}</b></div>
               <progress value={n.state === "available" ? n.free : 0} max={Math.max(1, ...w.partners.filter(x => x.tier === 1).map(x => x.free))}/>
             </div>)}
             {!w.partners.length && <Link href="/network">{t("Set up recipients","أضف المستلمين")}</Link>}
@@ -306,6 +317,8 @@ function SettingsView({ctx, health, changeKey, onResetRequest}) {
           {!w.demo && <button type="button" onClick={() => changeKey("")}>{t("Sign out","خروج")}</button>}
         </div>
       </form>
+      <h3>{t("Application version","إصدار التطبيق")}</h3>
+      <p dir="ltr">Web · <code>{process.env.NEXT_PUBLIC_RELEASE_SHA || "local"}</code>　 API · <code>{health?.release || "—"}</code></p>
       <h3>{t("Service configuration","إعدادات الخدمة")}</h3>
       <p>{health ? `${health.database} · ${health.extraction ? t("AI Vision configured","الذكاء الاصطناعي مهيأ") : t("Manual intake","إدخال يدوي")} · ${health.messaging}` : t("Status unknown","الحالة غير معروفة")}</p>
     </section>
@@ -316,7 +329,7 @@ function SettingsView({ctx, health, changeKey, onResetRequest}) {
         <p>{t("Defaults auto-fill location and transport limit at intake.","تُعبّأ المواقع والميزانية تلقائياً عند الإدخال.")}</p>
         {(w.kitchens || []).map(k => (
           <article key={k.id}>
-            <div><b>{k.name}</b><small>{k.address || `${k.lat}, ${k.lng}`} · {k.minutes} min · {money(k.budget, w.settings?.currency)}{k.halal_default ? " · Halal" : ""}{k.resale_default ? " · Resale" : ""}</small></div>
+            <div><b>{k.name}</b><small>{k.address || `${k.lat}, ${k.lng}`} · {k.minutes} {t("min","دقيقة")} · {money(k.budget, w.settings?.currency)}{k.halal_default ? t(" · Halal"," · حلال") : ""}{k.resale_default ? t(" · Resale"," · إعادة بيع") : ""}</small></div>
             <button type="button" aria-label={"Delete " + k.name} onClick={() => act("kitchen", {id: k.id, delete: true})}><Trash2 size={15}/></button>
           </article>
         ))}
@@ -488,7 +501,7 @@ export default function Workspace() {
   }
 
   const can = a => ["demo","admin"].includes(w?.role) || w?.permissions?.includes(a);
-  const ctx = {w, t, ar, can, section, id, act, router, setError, load};
+  const ctx = {w, t, ar, can, ai: health?.extraction, section, id, act, router, setError, load};
   const visibleNav = NAV_ITEMS.filter(item => !w || item.roles.includes(w.role));
   const navMatch = NAV_ITEMS.find(n => n.url === (section || ""));
   const title = section === "handoff" ? t("Handoff","التسليم") : id || (navMatch ? t(navMatch.en, navMatch.ar) : t("New rescue","طلب جديد"));
@@ -502,13 +515,13 @@ export default function Workspace() {
     location.assign("/");
   }
 
-  const reviewCount = w?.batches.filter(b => b.status === "review").length || 0;
+  const reviewCount = w?.batches.filter(b => ["review","discrepancy","paused"].includes(b.status) || readyToClose(b)).length || 0;
   const dispatchCount = w?.batches.filter(b => ["booking_required","partial","unplaced"].includes(b.status)).length || 0;
 
   return <div className="workspace">
     <aside className={open ? "open" : ""}>
-      <div className="brand"><Leaf/>CircaPlate<button type="button" className="mobile" onClick={() => setOpen(false)}><X/></button></div>
-      <nav aria-label="Primary">
+      <div className="brand"><Leaf/>CircaPlate<button type="button" className="mobile" aria-label={t("Close","إغلاق")} onClick={() => setOpen(false)}><X/></button></div>
+      <nav aria-label={t("Primary","التنقل الرئيسي")}>
         {visibleNav.map(item => {
           const Icon = item.icon;
           const badge = item.url === "approvals" ? reviewCount : item.url === "dispatch" ? dispatchCount : 0;
@@ -525,7 +538,7 @@ export default function Workspace() {
     </aside>
     <main>
       <header>
-        <button type="button" className="mobile" aria-label="Menu" onClick={() => setOpen(!open)}><Menu/></button>
+        <button type="button" className="mobile" aria-label={t("Menu","القائمة")} onClick={() => setOpen(!open)}><Menu/></button>
         <span className="mode">{w?.demo ? t("Demo","تجريبي") : w ? t("Live Ops","عمليات حية") : "…"}</span>
         {w?.demo && (
           <div className="role-switcher">
@@ -534,22 +547,22 @@ export default function Workspace() {
               {Object.entries(ROLE_META).map(([k, v]) => <option key={k} value={k}>{t(v.en, v.ar)}</option>)}
             </select>
             {["recipient","courier"].includes(demoRole) && (w.demo_partners?.length > 0) && (
-              <select aria-label="Partner" value={demoPartner} onChange={e => switchDemoRole(demoRole, e.target.value)}>
+              <select aria-label={t("Partner","الشريك")} value={demoPartner} onChange={e => switchDemoRole(demoRole, e.target.value)}>
                 {w.demo_partners.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             )}
           </div>
         )}
         <span className="spacer"/>
-        <button type="button" onClick={load} title="Refresh" aria-label="Refresh"><RefreshCw size={17}/></button>
-        <button type="button" onClick={() => { setDark(!dark); localStorage.theme = dark ? "light" : "dark"; }} title="Theme" aria-label="Toggle theme">{dark ? <Sun size={18}/> : <Moon size={18}/>}</button>
+        <button type="button" onClick={load} title={t("Refresh","تحديث")} aria-label={t("Refresh","تحديث")}><RefreshCw size={17}/></button>
+        <button type="button" onClick={() => { setDark(!dark); localStorage.theme = dark ? "light" : "dark"; }} title={t("Theme","المظهر")} aria-label={t("Toggle theme","تغيير المظهر")}>{dark ? <Sun size={18}/> : <Moon size={18}/>}</button>
         <button type="button" onClick={() => { setAr(!ar); localStorage.lang = ar ? "en" : "ar"; }}><Globe size={16}/>{ar ? "EN" : "عربي"}</button>
       </header>
       <div className="content">
         <div className="bar heading">
           <div>
             <h1>{title}</h1>
-            <small>{w && time(w.now, tz)} · {w?.settings?.timezone || "UTC"}</small>
+            <small>{w && time(w.now, tz, t)} · {w?.settings?.timezone || "UTC"}</small>
           </div>
           {w && can("submit") && section !== "intake" && <Link className="button" href="/intake"><Plus size={17}/>{t("New rescue","طلب جديد")}</Link>}
         </div>

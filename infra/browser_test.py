@@ -61,7 +61,13 @@ with sync_playwright() as p:
         page.reload()
         expect(page.get_by_text("Partly allocated", exact=True)).to_be_visible()
         expect(page.get_by_text("8 kg unassigned")).to_be_visible()
+        expect(page.get_by_text("AED 5", exact=True)).to_be_visible()
+        expect(button("Document unplaced balance")).to_have_count(0)
+        check_width()
         capture("replan")
+        page.get_by_text("Review options", exact=True).click()
+        button("Replan").click()
+        page.get_by_role("dialog").get_by_role("button", name="Cancel").click()
         case_url = page.url
         dialog = page.get_by_role("dialog")
         for shelter in ["Shelter B", "Shelter C"]:
@@ -79,8 +85,12 @@ with sync_playwright() as p:
                 route.get_by_label("Weight (kg)").fill("15")
                 button("Confirm receipt").click()
                 button("Reconcile").click()
+                expect(dialog.get_by_text("Reconcile 1 kg")).to_be_visible()
+                dialog.get_by_role("combobox").select_option("spill")
                 dialog.get_by_label("Account for the missing weight").fill("1 kg lost in transit")
-                dialog.get_by_role("button", name="Reconcile").click()
+                if evidence:
+                    page.screenshot(path=os.path.join(evidence, f"{width}-mismatch.png"))
+                dialog.get_by_role("button", name="Confirm 15 kg received").click()
             else:
                 for action in ["Confirm pickup", "Confirm receipt"]:
                     if action == "Confirm receipt":
@@ -92,12 +102,23 @@ with sync_playwright() as p:
                     page.goto(case_url)
             expect(route.get_by_text("Received", exact=True)).to_be_visible()
 
+        page.goto(base + "/dispatch")
+        page.get_by_role("link").filter(has_text="Creekside banquet kitchen").first.click()
+        expect(page).to_have_url(case_url)
         button("Document unplaced balance").click()
+        dialog.get_by_role("combobox").select_option("retained")
         dialog.get_by_label("Disposal or retention record").fill("8 kg retained by kitchen")
         dialog.get_by_role("button", name="Confirm", exact=True).click()
         expect(page.get_by_text("Completed", exact=True)).to_be_visible()
         expect(page.get_by_text("Confirmed receipts: 29 kg")).to_be_visible()
+        expect(page.get_by_text("0 active routes", exact=False)).to_be_visible()
         capture("completed")
+        page.goto(base + "/reports")
+        for label in ["29 of 42 kg", "13 kg without receipt", "Retained by kitchen",
+                      "Spillage in transit", "Excluded at review"]:
+            expect(page.get_by_text(label, exact=True)).to_be_visible()
+        check_width()
+        capture("reports")
         with page.expect_download() as report:
             button("Download receipt report").click()
         pdf = report.value
@@ -107,6 +128,7 @@ with sync_playwright() as p:
         button("عربي").click()
         expect(page.locator("html")).to_have_attribute("dir", "rtl")
         check_width()
+        expect(page.get_by_text("احتفظ به المطبخ")).to_be_visible()
         capture("arabic")
         for route in ["approvals", "rescues", "messages", "reports", "settings", "esg", "dispatch", "network"]:
             page.goto(f"{base}/{route}")
@@ -116,6 +138,9 @@ with sync_playwright() as p:
         button("EN").click()
         expect(page.get_by_text("69.0%", exact=True)).to_be_visible()
         check_width()
+        if width == 390:
+            expect(page.locator(".compact-ledger").get_by_text("Completed")).to_be_visible()
+            expect(page.locator(".desktop-ledger")).not_to_be_visible()
         capture("overview")
         assert not errors, errors
         print(f"PASS {width}px: {case_url}, 29 kg received, 69.0% diversion")

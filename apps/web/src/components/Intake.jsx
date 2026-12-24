@@ -4,7 +4,8 @@ import {
   Plus, Mic, Trash2, Camera, Upload, Sparkles, ShieldAlert,
   CheckCircle2, FileJson, ChevronDown, Clock, Thermometer
 } from "lucide-react";
-import {api, money} from "./Workspace";
+import {foodLabel} from "./foodLabels";
+import {api, kg, money} from "./Workspace";
 import {Modal} from "./Modal";
 
 const COMMON_ALLERGENS = ["milk", "gluten", "nuts", "eggs", "soy", "fish", "shellfish", "sesame"];
@@ -32,21 +33,21 @@ const WINDOW_PRESETS = [30, 45, 60, 120, 240];
 
 const HIGH_RISK_CATS = new Set(["prepared_meals", "protein_meat", "seafood", "dairy"]);
 
-function previewSafetyIssues(l) {
+function previewSafetyIssues(l, t = en => en) {
   const issues = [];
   const temp = l.temp === "" || l.temp == null ? null : Number(l.temp);
   const hours = l.hours === "" || l.hours == null ? null : Number(l.hours);
-  if (temp === null) issues.push("Enter measured °C");
-  if (hours === null) issues.push("Enter hours held");
+  if (temp === null) issues.push(foodLabel("missing_temp", t, "Enter measured °C"));
+  if (hours === null) issues.push(foodLabel("missing_hours", t, "Enter hours held"));
   if (HIGH_RISK_CATS.has(l.category) && temp !== null && temp > 5 && temp < 60) {
-    issues.push(`${temp} °C is in the 5–60 °C danger zone for ${l.category.replace("_", " ")}`);
+    issues.push(foodLabel("danger_zone", t, `${temp} °C is in the 5–60 °C danger zone for ${l.category.replace("_", " ")}`));
   }
   if (!["sealed", "covered"].includes(l.packaging)) {
-    issues.push(`Packaging is ${l.packaging} — switch to Covered or Sealed to donate`);
+    issues.push(foodLabel("packaging", t, `Packaging is ${l.packaging} — switch to Covered or Sealed to donate`));
   }
-  if (l.expired === true) issues.push("Marked expired — processing or exclude only");
-  else if (l.expired === null) issues.push("Confirm use-by status is In date");
-  if (!l.checked) issues.push("Tick verification box below");
+  if (l.expired === true) issues.push(foodLabel("expired", t, "Marked expired — processing or exclude only"));
+  else if (l.expired === null) issues.push(foodLabel("expiry_unknown", t, "Confirm use-by status is In date"));
+  if (!l.checked) issues.push(foodLabel("unchecked", t, "Confirm the verification above"));
   return issues;
 }
 
@@ -99,6 +100,9 @@ export default function Intake({ctx, correction}) {
 
   const [d, set] = useState(initialDraft);
   const [kitchenId, setKitchenId] = useState(defaultKitchen?.id || "custom");
+  const [reviewOffer, setReviewOffer] = useState(null);
+  const [removed, setRemoved] = useState([]);
+  const returned = correction?.events?.findLast(e => e.action === "return");
   const [ready, setReady] = useState(false);
   const [note, setNote] = useState("");
   const [working, setWorking] = useState(false);
@@ -126,7 +130,7 @@ export default function Intake({ctx, correction}) {
       setKitchenId(match ? match.id : "custom");
       set({
         site, lat, lng, minutes, budget, photo_url, analysis_summary,
-        lots: lots.map(({left, decision, ...l}) => ({...l, temp: l.temp ?? "", hours: l.hours ?? "", _aiWeight: false})),
+        lots: lots.map(({left, decision, ...l}, i) => ({...l, _originalIndex: i, temp: l.temp ?? "", hours: l.hours ?? "", _aiWeight: false})),
       });
       if (photo_url) setPreviewUrl(photo_url);
     } else if (w.demo && new URLSearchParams(location.search).has("sample")) {
@@ -346,6 +350,15 @@ export default function Intake({ctx, correction}) {
         resale: Boolean(l.resale),
       })),
     };
+    if (correction) {
+      setReviewOffer(offer);
+      return;
+    }
+    await save(offer);
+  }
+
+  async function save(offer) {
+    setReviewOffer(null);
     const result = await act(correction ? "correct" : "submit", {
       offer,
       auto_release: Boolean(autoRelease && w.settings?.auto_approve_eligible !== false),
@@ -358,6 +371,30 @@ export default function Intake({ctx, correction}) {
   }
 
   return <>
+    {correction && <section className="correction-notice">
+      <div className="bar"><h2>{t("Correction requested","طلب تصحيح")}</h2>
+        <span className="pill warn">{t("Kitchen","المطبخ")}</span></div>
+      <div className="attention">
+        <b>{t("Supervisor’s note","ملاحظة المشرف")}</b>
+        <div dir="auto">{returned?.note || t("Review the submission before resending.","راجع الطلب قبل إعادة الإرسال.")}</div>
+      </div>
+      {d.lots.map((lot,i) => {
+        const issues = previewSafetyIssues(lot,t);
+        return issues.length ? <div className="outcome-line" key={i}>
+          <a href={`#lot-${i}`} onClick={() => {document.getElementById(`lot-${i}`).open=true;}}>
+            {lot.name} · {kg(lot.grams)} {t("kg","كغ")} ↓
+          </a>
+          <small>{issues.join(" · ")}</small>
+        </div> : null;
+      })}
+      {removed.map((lot,i) => <div className="bar outcome-line" key={i}>
+        <span>{lot.name} · {t("Removed","تمت الإزالة")}</span>
+        <button type="button" onClick={() => {
+          patch({lots:[...d.lots,lot]});
+          setRemoved(removed.filter((_, j) => j !== i));
+        }}>{t("Undo","تراجع")}</button>
+      </div>)}
+    </section>}
     {w.demo && !correction && (
       <div className="bar hint">
         <span/>
@@ -368,7 +405,12 @@ export default function Intake({ctx, correction}) {
       </div>
     )}
 
-    {/* Smart Photo & Voice Analysis Card */}
+    {ctx.ai === false && !correction && <div className="bar hint">
+      <small>{t("Photo and voice analysis unavailable. Enter food details manually.","تحليل الصور والصوت غير متاح. أدخل البيانات يدوياً.")}</small>
+      {!w.demo && <button type="button" onClick={() => setPosOpen(true)}>{t("POS import","استيراد من نقاط البيع")}</button>}
+    </div>}
+    {ctx.ai && <details className="capture-wrap" open={!correction}>
+    <summary hidden={!correction}>{t("Update photo or voice notes","تحديث الصورة أو الملاحظات الصوتية")}</summary>
     <section className="capture-card">
       <div className="bar">
         <div>
@@ -464,7 +506,7 @@ export default function Intake({ctx, correction}) {
                     {item.vegetarian_likely && <span className="pill ok">Vegetarian</span>}
                   </div>
                   {item.allergens?.length > 0 && (
-                    <small><b>{t("Allergens:","الحساسية:")}</b> {item.allergens.join(", ")}</small>
+                    <small><b>{t("Allergens:","الحساسية:")}</b> {item.allergens.map(a => foodLabel(a,t)).join(t(", ","، "))}</small>
                   )}
                   {item.freshness_notes && <small>{item.freshness_notes}</small>}
                   {item.safety_flags?.length > 0 && (
@@ -481,8 +523,10 @@ export default function Intake({ctx, correction}) {
       </div>
     </section>
 
-    {/* Streamlined Kitchen + 4-Field Lot Form */}
+    </details>}
     <form onSubmit={submit}>
+      <details className="kitchen-details" open={!correction}>
+        <summary hidden={!correction}>{d.site} · {d.minutes} {t("min","دقيقة")}</summary>
       <section>
         <h2>{t("Kitchen & pickup window","المطبخ ومهلة الاستلام")}</h2>
         <div className="fields">
@@ -501,7 +545,7 @@ export default function Intake({ctx, correction}) {
             <div className="chip-row">
               {WINDOW_PRESETS.map(m => (
                 <button type="button" key={m} className={"chip" + (Number(d.minutes) === m ? " active" : "")} onClick={() => patch({minutes: m})}>
-                  {m >= 60 ? `${m / 60}h` : `${m}m`}
+                  {m >= 60 ? m/60 + t("h"," س") : m + t("m"," د")}
                 </button>
               ))}
               <input id="pickup-mins" className="compact-num" type="number" required min={1} max={1440} value={d.minutes} onChange={e => patch({minutes: e.target.value === "" ? "" : Number(e.target.value)})}/>
@@ -511,7 +555,7 @@ export default function Intake({ctx, correction}) {
 
         {kitchenId === "custom" && (
           <div className="fields subform">
-            <label>{t("Kitchen name","اسم المطبخ")}<input required value={d.site} onChange={e => patch({site: e.target.value})} placeholder="Main Hotel Kitchen"/></label>
+            <label>{t("Kitchen name","اسم المطبخ")}<input required value={d.site} onChange={e => patch({site: e.target.value})} placeholder={t("Main Hotel Kitchen","المطبخ الرئيسي للفندق")}/></label>
             <label>{t("Latitude","خط العرض")}<input type="number" required step="any" min={-90} max={90} value={d.lat} onChange={e => patch({lat: e.target.value === "" ? "" : Number(e.target.value)})}/></label>
             <label>{t("Longitude","خط الطول")}<input type="number" required step="any" min={-180} max={180} value={d.lng} onChange={e => patch({lng: e.target.value === "" ? "" : Number(e.target.value)})}/></label>
             <label>{t(`Transport limit (${cur})`,"ميزانية النقل")}<input type="number" required min={0} max={100000} step="0.01" value={d.budget === "" ? "" : d.budget / 100} onChange={e => patch({budget: e.target.value === "" ? "" : Math.round(Number(e.target.value) * 100)})}/></label>
@@ -519,11 +563,22 @@ export default function Intake({ctx, correction}) {
         )}
       </section>
 
+      </details>
       {d.lots.map((l, i) => (
-        <section key={i} className="lot-card">
+        <section key={l._originalIndex ?? `new-${i}`} className="lot-card">
+          <details id={`lot-${i}`} open={!correction || l._originalIndex == null || !correction.eligible[l._originalIndex]}>
+          <summary hidden={!correction} className="section-title">
+            {l.name || t("New lot","صنف جديد")} · {kg(l.grams)} {t("kg","كغ")}
+            <span className={"pill " + (previewSafetyIssues(l).length ? "warn":"ok")}>
+              {previewSafetyIssues(l).length ? t("Check details","راجع البيانات") : t("Eligible","مؤهل")}
+            </span>
+          </summary>
           <div className="bar">
             <h2>{t("Lot","صنف")} {i + 1} {l._aiWeight && <span className="pill warn">{t("AI estimate — verify","تقدير — تحقق")}</span>}</h2>
-            {d.lots.length > 1 && <button type="button" aria-label="Remove lot" onClick={() => patch({lots: d.lots.filter((_, j) => j !== i)})}><Trash2 size={16}/></button>}
+            {d.lots.length > 1 && <button type="button" aria-label={t("Remove lot","إزالة الصنف")} onClick={() => {
+              if (correction) setRemoved([...removed,l]);
+              patch({lots: d.lots.filter((_, j) => j !== i)});
+            }}><Trash2 size={16}/>{correction && t("Remove from offer","إزالة من العرض")}</button>}
           </div>
 
           {/* Core 4 Fields */}
@@ -556,10 +611,10 @@ export default function Intake({ctx, correction}) {
               <div className="chip-row">
                 {HOUR_PRESETS.map(p => (
                   <button type="button" key={p.value} className={"chip" + (Number(l.hours) === p.value ? " active" : "")} onClick={() => edit(i, {hours: p.value})}>
-                    {p.label}
+                    {t(p.label,p.label.replace("h"," س"))}
                   </button>
                 ))}
-                <input id={`hours-${i}`} className="compact-num" type="number" min={0} max={10000} step={0.1} placeholder="h" value={l.hours} onChange={e => edit(i, {hours: e.target.value === "" ? "" : Number(e.target.value)})}/>
+                <input id={`hours-${i}`} className="compact-num" type="number" min={0} max={10000} step={0.1} placeholder={t("h","س")} value={l.hours} onChange={e => edit(i, {hours: e.target.value === "" ? "" : Number(e.target.value)})}/>
               </div>
             </div>
           </div>
@@ -585,7 +640,7 @@ export default function Intake({ctx, correction}) {
               <span className="strip-label">{t("Allergens","مسببات الحساسية")}</span>
               <div className="chip-row">
                 {COMMON_ALLERGENS.map(a => (
-                  <button type="button" key={a} className={"chip" + ((l.allergens || []).includes(a) ? " active warn" : "")} onClick={() => toggleAllergen(i, a)}>{a}</button>
+                  <button type="button" key={a} className={"chip" + ((l.allergens || []).includes(a) ? " active warn" : "")} onClick={() => toggleAllergen(i, a)}>{foodLabel(a,t)}</button>
                 ))}
                 {(l.allergens || []).filter(a => !COMMON_ALLERGENS.includes(a)).map(a => (
                   <button type="button" key={a} className="chip active warn" onClick={() => toggleAllergen(i, a)}>{a} ×</button>
@@ -613,7 +668,7 @@ export default function Intake({ctx, correction}) {
               <div>
                 <label htmlFor={`custom-all-${i}`}>{t("Other allergen","حساسية أخرى")}</label>
                 <div className="note-row">
-                  <input id={`custom-all-${i}`} value={customAllergen[i] || ""} placeholder="e.g. mustard" onChange={e => setCustomAllergen(prev => ({...prev, [i]: e.target.value}))}/>
+                  <input id={`custom-all-${i}`} value={customAllergen[i] || ""} placeholder={t("e.g. mustard","مثال: الخردل")} onChange={e => setCustomAllergen(prev => ({...prev, [i]: e.target.value}))}/>
                   <button type="button" onClick={() => addCustomAllergen(i)}>{t("Add","إضافة")}</button>
                 </div>
               </div>
@@ -627,7 +682,7 @@ export default function Intake({ctx, correction}) {
           </label>
 
           {(() => {
-            const issues = previewSafetyIssues(l);
+            const issues = previewSafetyIssues(l,t);
             return issues.length === 0 ? (
               <div className="lot-gate ok"><CheckCircle2 size={15}/> {t("Eligible for human donation","مؤهل للتبرع البشري")}</div>
             ) : (
@@ -637,6 +692,7 @@ export default function Intake({ctx, correction}) {
               </div>
             );
           })()}
+        </details>
         </section>
       ))}
 
@@ -670,13 +726,36 @@ export default function Intake({ctx, correction}) {
           {(() => {
             const totalGrams = d.lots.reduce((sum, l) => sum + (Number(l.grams) || 0), 0);
             const willAuto = autoRelease && w.settings?.auto_approve_eligible !== false && d.lots.every(l => previewSafetyIssues(l).length === 0) && totalGrams > 0 && totalGrams <= 100000;
-            if (correction) return willAuto ? t("Resubmit & auto-release","إعادة إرسال وإفراج تلقائي") : t("Resubmit for review","إعادة إرسال للمراجعة");
+            if (correction) return t("Review changes","مراجعة التعديلات");
             return willAuto ? t("Submit & auto-release","إرسال وإفراج تلقائي") : t("Submit for safety review","إرسال لمراجعة السلامة");
           })()}
         </button>
       </div>
     </form>
 
+    <Modal open={!!reviewOffer} onClose={() => setReviewOffer(null)} title={t("Review changes","مراجعة التعديلات")}>
+      {reviewOffer && (() => {
+        const total = reviewOffer.lots.reduce((n,l) => n+l.grams,0);
+        const immediate = autoRelease && w.settings?.auto_approve_eligible !== false && total <= 100000 &&
+          reviewOffer.lots.every(l => !previewSafetyIssues(l).length);
+        return <>
+          <b>{reviewOffer.site} · {reviewOffer.minutes} {t("min","دقيقة")}</b>
+          {reviewOffer.lots.map((l,i) => <div className="bar outcome-line" key={i}>{l.name}<b>{kg(l.grams)} {t("kg","كغ")}</b></div>)}
+          {removed.map((l,i) => <small key={i}>{t("Removed","تمت الإزالة")} · {l.name} · {kg(l.grams)} {t("kg","كغ")}</small>)}
+          <div className="attention">
+            <b>{kg(correction.metrics.total)} → {kg(total)} {t("kg","كغ")}</b>
+            <div>{immediate ? t("Eligible lots will be released and matched immediately.","سيتم الإفراج عن الأصناف المؤهلة وتخصيصها فوراً.") :
+              t("The supervisor will review these changes.","سيراجع المشرف هذه التعديلات.")}</div>
+          </div>
+          <div className="modal-actions">
+            <button type="button" onClick={() => setReviewOffer(null)}>{t("Back","رجوع")}</button>
+            <button type="button" className="button" onClick={() => save(reviewOffer)}>
+              {immediate ? t("Resubmit & auto-release","إعادة إرسال وإفراج تلقائي") : t("Resubmit for review","إعادة إرسال للمراجعة")}
+            </button>
+          </div>
+        </>;
+      })()}
+    </Modal>
     <Modal open={posOpen} onClose={() => setPosOpen(false)} title={t("Import from POS JSON","استيراد من نقاط البيع")}>
       <form onSubmit={importPos}>
         <label htmlFor="pos-json">{t("Paste POS payload with near_expiry_items","ألصق بيانات JSON")}</label>

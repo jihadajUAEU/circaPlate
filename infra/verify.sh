@@ -23,3 +23,4 @@ web=$!
 trap 'kill "$web" "$api" 2>/dev/null || true; rm -rf "$temp"' EXIT
 curl --retry-connrefused --retry 8 --retry-delay 2 -fsS http://127.0.0.1:3000/api/health
 python "$root/infra/browser_test.py"
+python "$root/infra/correction_test.py"

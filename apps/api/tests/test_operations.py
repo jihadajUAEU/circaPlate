@@ -105,9 +105,32 @@ class TestOperations(unittest.TestCase):
         b=self.state()["batches"][0]
         self.assertEqual((b["status"],b["metrics"]["donated"]),("discrepancy",11000))
         self.send("resolve",batch=self.bid,leg=l["id"],note="1 kg retained")
+        self.assertEqual(self.state()["batches"][0]["without_receipt"], {"shortage": 1000})
         self.assertTrue(self.c.get("/api/report/"+self.bid).content.startswith(b"%PDF"))
         self.send("recall",batch=self.bid,note="Withdrawn")
         self.assertEqual(self.state()["batches"][0]["metrics"]["donated"],0)
+
+    def test_breakdown_only_counts_active_receipts_and_classified_weights(self):
+        self.submit(lots=[LOT, dict(LOT, name="Sauce", grams=4000)])
+        self.send("review", batch=self.bid, decisions=["release","reject"], note="Review")
+        self.send("full", batch=self.bid, leg=self.state()["batches"][0]["legs"][0]["id"])
+        for leg in self.state()["batches"][0]["legs"]:
+            if leg["status"] == "cancelled":
+                continue
+            ref = dict(batch=self.bid, leg=leg["id"])
+            self.send("accept", **ref)
+            self.send("book", **ref, note=leg["id"])
+            self.send("pickup", **ref)
+            grams = sum(leg["split"].values())
+            self.send("receive", **ref, grams=min(grams,15000))
+            if grams > 15000:
+                self.send("resolve", code=422, **ref, note="Test", reason="retained")
+                self.send("resolve", **ref, note="Lost in transit", reason="spill")
+        self.send("close_balance", code=422, batch=self.bid, note="Test", reason="spill")
+        self.send("close_balance", batch=self.bid, note="Kitchen record", reason="retained")
+        b = self.state()["batches"][0]
+        self.assertEqual(b["without_receipt"], {"retained":8000,"excluded":4000,"spill":1000})
+        self.assertEqual(b["metrics"]["received"] + sum(b["without_receipt"].values()), 42000)
 
     def test_demo_isolation_roles_and_message_correlation(self):
         self.submit()

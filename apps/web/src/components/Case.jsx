@@ -2,6 +2,9 @@
 import {useState, useEffect} from "react";
 import Link from "next/link";
 import {Copy, ExternalLink, QrCode, Camera, Check, ShieldAlert, CheckCircle2, Sparkles, Cpu, MessageSquare, BookOpen, Compass} from "lucide-react";
+import {Receipt, reasonOptions, WeightBar} from "./Outcomes";
+import {DispatchSummary, openLegs} from "./DispatchSummary";
+import {foodLabel} from "./foodLabels";
 import Intake from "./Intake";
 import {api, post, kg, time, money, terminal, Badge, status} from "./Workspace";
 import {Modal, PromptDialog} from "./Modal";
@@ -27,7 +30,8 @@ function Stepper({b, t}) {
   const idx = stepIndex(b);
   if (idx < 0) return null;
   return (
-    <nav aria-label="Progress" className="stepper-wrap">
+    <nav aria-label={t("Progress","التقدم")} className="stepper-wrap">
+      <div className="step-compact">{t(`Step ${idx+1} of 5`,`الخطوة ${idx+1} من ٥`)} · {t(STEPS[idx].en, STEPS[idx].ar)}</div>
       <ol className="stepper">
         {STEPS.map((s, i) => {
           const state = i < idx ? "done" : i === idx ? "active" : "todo";
@@ -56,7 +60,7 @@ function Scan({ctx: {id, t, setError}}) {
   return info ? (
     <section>
       <h2>{info.name} · {info.batch}</h2>
-      <p>{kg(info.grams)} kg</p>
+      <p>{kg(info.grams)} {t("kg","كغ")}</p>
       {info.confirmed ? (
         <p className="pill ok">{t("Handoff recorded","تم تسجيل التسليم")}</p>
       ) : (
@@ -75,7 +79,7 @@ function Scan({ctx: {id, t, setError}}) {
   ) : null;
 }
 
-function Route({ctx: {w, t, can, act, setError, load}, l, b, onPrompt, onShowQr}) {
+function Route({ctx: {w, t, can, act, setError, load, ai}, l, b, onPrompt, onShowQr}) {
   const cur = w.settings?.currency || "AED";
   const tz = w.settings?.timezone || "Asia/Dubai";
   const total = Object.values(l.split).reduce((a, v) => a + v, 0);
@@ -104,7 +108,7 @@ function Route({ctx: {w, t, can, act, setError, load}, l, b, onPrompt, onShowQr}
   }
 
   const active = !terminal.includes(b.status) && b.status !== "paused";
-  const canNegotiate = active && l.status === "offered" && ["demo","admin","operations","recipient"].includes(w.role);
+  const canNegotiate = ai && active && l.status === "offered" && ["demo","admin","operations","recipient"].includes(w.role);
   const actionBtn = (a, en, ar, primary = false) => can(a) && (
     <button
       type="button"
@@ -114,7 +118,7 @@ function Route({ctx: {w, t, can, act, setError, load}, l, b, onPrompt, onShowQr}
         if (a === "book") {
           onPrompt({
             title: t("Record confirmed booking","تسجيل تأكيد الحجز"),
-            description: `${l.name} · ${kg(total)} kg`,
+            description: `${l.name} · ${kg(total)} ${t("kg","كغ")}`,
             label: t("Carrier confirmation reference","رقم تأكيد الناقل"),
             defaultValue: w.demo ? "SIM-" + l.id : "",
             submitLabel: t("Save booking","حفظ الحجز"),
@@ -131,10 +135,10 @@ function Route({ctx: {w, t, can, act, setError, load}, l, b, onPrompt, onShowQr}
 
   return (
     <div className="route">
-      <div className="bar"><b>{l.name} · {kg(total)} kg</b><Badge s={l.status} t={t}/></div>
-      <p>{Object.entries(l.split).filter(([, v]) => v).map(([i, v]) => b.lots[i]?.name + " " + kg(v) + " kg").join(", ")} · {money(l.price, cur)} · {l.eta} min · {l.distance} {t("km","كم")}</p>
+      <div className="bar"><b>{l.name} · {kg(total)} {t("kg","كغ")}</b><Badge s={l.status} t={t}/></div>
+      <p>{Object.entries(l.split).filter(([, v]) => v).map(([i, v]) => b.lots[i]?.name + " " + kg(v) + t(" kg"," كغ")).join(t(", ","، "))} · {money(l.price, cur)} · {l.eta} {t("min","دقيقة")} · {l.distance} {t("km","كم")}</p>
       {l.booking && <small>{t("Carrier ref:","مرجع الناقل:")} {l.booking}</small>}
-      {l.delivered && <p>{t("Received","المستلم")} {kg(l.received)} kg · {time(l.delivered, tz)}</p>}
+      {l.delivered && <p>{t("Received","المستلم")} {kg(l.received)} {t("kg","كغ")} · {time(l.delivered, tz, t)}</p>}
       {active && (
         <div className="actions">
           {((l.status === "offered" && can("accept")) || (l.status === "picked" && can("receive"))) && (
@@ -161,11 +165,21 @@ function Route({ctx: {w, t, can, act, setError, load}, l, b, onPrompt, onShowQr}
           )}
           {l.status === "discrepancy" && can("resolve") && (
             <button type="button" className="button" onClick={() => onPrompt({
-              title: t("Reconcile weight mismatch","تسوية فرق الوزن"),
-              description: `${l.name} — ${t("Expected","المتوقع")} ${kg(total)} kg, ${t("received","المستلم")} ${kg(l.received)} kg`,
+              title: t(`Reconcile ${kg(total-l.received)} kg`,`تسوية فرق ${kg(total-l.received)} كغ`),
+              description: <>
+                <b>{l.name}</b>
+                <div className="bar outcome-line">
+                  <span>{t("Expected","المتوقع")}<strong className="quantity">{kg(total)} {t("kg","كغ")}</strong></span>
+                  <span>{t("Received","المستلم")}<strong className="quantity">{kg(l.received)} {t("kg","كغ")}</strong></span>
+                </div>
+                <WeightBar values={[l.received, total-l.received]}/>
+                {t("Only the weight actually received counts toward diversion.","يُحتسب الوزن المستلم فعلياً فقط في نسبة التحويل.")}
+                {b.remaining > 0 && <p>{kg(b.remaining)} {t("kg unassigned is separate from this shortage.","كغ غير مخصصة منفصلة عن هذا النقص.")}</p>}
+              </>,
+              reasons: reasonOptions(t), reasonLabel: t("Reason for shortage","سبب النقص"),
               label: t("Account for the missing weight","سبب الفرق"),
-              submitLabel: t("Reconcile","تسوية"),
-              onSubmit: note => act("resolve", {leg: l.id, note}),
+              submitLabel: t(`Confirm ${kg(l.received)} kg received`,`تأكيد استلام ${kg(l.received)} كغ`),
+              onSubmit: (note,reason) => act("resolve", {leg: l.id, note, reason}),
             })}>{t("Reconcile","تسوية")}</button>
           )}
         </div>
@@ -260,16 +274,6 @@ export default function Case({ctx}) {
 
   const review = b.status === "review", active = !terminal.includes(b.status);
 
-  async function pdf() {
-    try {
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(await api("report/" + id));
-      a.download = id + ".pdf";
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    } catch (e) { setError(e.message); }
-  }
-
   async function openQr(leg) {
     const phase = leg.status === "booked" ? "pickup" : "dropoff";
     try {
@@ -304,29 +308,14 @@ export default function Case({ctx}) {
   return <>
     <section>
       <div className="bar"><h2>{b.site}</h2><Badge t={t} s={b.status}/></div>
-      <p>{t("Deliver by","الموعد")} {time(b.deadline, tz)} · {kg(b.metrics.total)} kg · {money(b.metrics.cost, cur)} / {money(b.budget, cur)}</p>
+      <p>{t("Deliver by","الموعد")} {time(b.deadline, tz, t)} · {kg(b.metrics.total)} {t("kg","كغ")} · {money(b.metrics.cost, cur)} / {money(b.budget, cur)}</p>
       <Stepper b={b} t={t}/>
 
       {b.status === "recalled" && <div className="alert">{t("Recalled — stop distribution and notify carrier & recipient.","تم الاسترجاع — أوقف التوزيع وأبلغ الناقل والمستلم.")}</div>}
       {b.status === "paused" && <div className="alert">{t("On hold — supervisor clearance required to resume.","معلّق — يتطلب موافقة المشرف للمتابعة.")}</div>}
-      {b.remaining > 0 && active && (
-        <div className="alert bar">
-          <span>{kg(b.remaining)} kg {t("unassigned","غير مخصص")}</span>
-          {can("replan") && b.status !== "paused" && (
-            <button type="button" onClick={() => setDialog({
-              title: t("Replan with updated budget","إعادة التخطيط"),
-              label: t(`Transport limit (${cur})`,"ميزانية النقل"),
-              type: "number",
-              step: "0.01",
-              min: String(b.metrics.cost / 100),
-              defaultValue: String(b.budget / 100),
-              submitLabel: t("Replan routes","إعادة التخطيط"),
-              onSubmit: v => act("replan", {budget: Math.round(Number(v) * 100)}),
-            })}>{t("Replan","أعد التخطيط")}</button>
-          )}
-        </div>
-      )}
-
+      {b.remaining > 0 && active && <DispatchSummary b={b} ctx={ctx} prompt={setDialog}/>}
+      {b.status === "completed" && ["admin","demo","operations","supervisor","analyst"].includes(w.role) &&
+        <Receipt b={b} t={t} setError={setError}/>}
       {(() => {
         const autoReleased = (b.events || []).some(e => e.action === "decisions_recorded" && e.actor === "Food Safety Agent");
         return (
@@ -335,18 +324,12 @@ export default function Case({ctx}) {
             <span className={"pill " + (b.eligible.every(Boolean) ? "ok" : "warn")}>
               <ShieldAlert size={13}/>{t("Safety Agent:","السلامة:")} {autoReleased ? t("Auto-released","إفراج تلقائي") : `${b.eligible.filter(Boolean).length}/${b.lots.length} ${t("eligible","مؤهل")}`}
             </span>
-            <span className="pill subtle"><Cpu size={13}/>{t("Planner:","المخطط:")} {b.legs.length ? `${b.legs.filter(l => l.status !== "cancelled").length} ${t("active route(s)","مسار نشط")}` : t("Waiting for release","بانتظار الموافقة")}</span>
+            <span className="pill subtle"><Cpu size={13}/>{t("Planner:","المخطط:")} {!["review","correction"].includes(b.status) ? `${active ? openLegs(b).length : 0} ${t("active routes","مسارات نشطة")}` : t("Waiting for release","بانتظار الموافقة")}</span>
           </div>
         );
       })()}
 
       <div className="actions">
-        {b.status === "completed" && ["admin","demo","operations","supervisor","analyst"].includes(w.role) && (
-          <button type="button" className="button" onClick={pdf}>{t("Download receipt report","تحميل التقرير")}</button>
-        )}
-        {["partial","unplaced"].includes(b.status) && can("close_balance") && (
-          <button type="button" onClick={() => promptReason("close_balance", t("Document unplaced balance","توثيق الكمية المتبقية"), t("Disposal or retention record","سجل التخلص أو الاحتفاظ"))}>{t("Document unplaced balance","توثيق الكمية المتبقية")}</button>
-        )}
         {active && can("pause") && b.status !== "correction" && b.status !== "paused" && (
           <button type="button" onClick={() => promptReason("pause", t("Put rescue on hold","تعليق الطلب"), t("Reason for hold","سبب التعليق"))}>{t("Put on hold","تعليق")}</button>
         )}
@@ -378,7 +361,8 @@ export default function Case({ctx}) {
     <div className="split">
       <div>
         <section>
-          <h2>{t("Food lots","الأصناف")}</h2>
+          <details open={review || !b.legs.length}>
+          <summary className="section-title">{t("Food lots","الأصناف")} · {b.lots.length}</summary>
           {review && b.agent_eligible && (can("agent_review") || can("review")) && (
             <div className="agent-banner">
               <div>
@@ -395,19 +379,19 @@ export default function Case({ctx}) {
             return (
             <div className="route" key={i}>
               <div className="bar">
-                <b>{l.name} · {kg(l.grams)} kg</b>
+                <b>{l.name} · {kg(l.grams)} {t("kg","كغ")}</b>
                 <span className={"pill " + (b.eligible[i] ? "ok" : "warn")}>
                   {b.eligible[i] ? <><CheckCircle2 size={13}/>{t("Eligible","مؤهل")}</> : <><ShieldAlert size={13}/>{t("Blocked","محظور")}</>}
                 </span>
               </div>
-              <p>{l.temp ?? "—"} °C · {l.hours ?? "—"} h · {status(l.packaging, t)} · {l.category.replace("_", " ")} · {l.allergens.join(", ") || t("No allergens","بلا حساسية")}</p>
-              <small>{l.checked ? t("Verified","تم التحقق") : t("Unverified","غير مؤكد")} · {l.expired === true ? t("Expired","منتهي") : l.expired === false ? t("In date","صالح") : t("Expiry unknown","صلاحية مجهولة")}{l.halal ? " · Halal" : ""}{l.vegetarian ? " · Vegetarian" : ""}{l.resale ? ` · ${t("Resale OK","البيع مسموح")}` : ""}</small>
+              <p>{l.temp ?? "—"} °C · {l.hours ?? "—"} {t("h","س")} · {status(l.packaging, t)} · {status(l.category,t)} · {l.allergens.map(a => foodLabel(a,t)).join(t(", ","، ")) || t("No allergens","بلا حساسية")}</p>
+              <small>{l.checked ? t("Verified","تم التحقق") : t("Unverified","غير مؤكد")} · {l.expired === true ? t("Expired","منتهي") : l.expired === false ? t("In date","صالح") : t("Expiry unknown","صلاحية مجهولة")}{l.halal ? t(" · Halal"," · حلال") : ""}{l.vegetarian ? t(" · Vegetarian"," · نباتي") : ""}{l.resale ? ` · ${t("Resale OK","البيع مسموح")}` : ""}</small>
               {!b.eligible[i] && (
                 <div className="alert" style={{marginTop: 10}}>
                   <b>{t("Why donation is blocked:","سبب حظر التبرع:")}</b>
                   {issues.length > 0 ? (
                     <ul className="safety-flags">
-                      {issues.map((iss, j) => <li key={j}><ShieldAlert size={13}/><span><b>{iss.rule}</b> — {iss.message}</span></li>)}
+                      {issues.map((iss, j) => <li key={j}><ShieldAlert size={13}/><span><b>{iss.rule}</b> — {foodLabel(iss.code, t, iss.message)}</span></li>)}
                     </ul>
                   ) : (
                     <p style={{margin: "4px 0 0"}}>{t("Check temperature, packaging, expiry, and verification.","راجع الحرارة والتغليف والصلاحية والتحقق.")}</p>
@@ -438,7 +422,7 @@ export default function Case({ctx}) {
             </>
           )}
 
-          {["demo","admin","supervisor","chef","operations"].includes(w.role) && (
+          {ctx.ai && active && ["demo","admin","supervisor","chef","operations"].includes(w.role) && (
             <div className="agent-card">
               <div className="bar">
                 <b><BookOpen size={15} style={{verticalAlign: "-2px", marginInlineEnd: 5}}/>{t("HACCP Food-Safety Advisor (RAG)","مستشار سلامة الغذاء (RAG)")}</b>
@@ -482,26 +466,27 @@ export default function Case({ctx}) {
               )}
             </div>
           )}
+          </details>
         </section>
-        {b.legs.length > 0 && (
+        {b.legs.some(l => l.status !== "cancelled") && (
           <section>
             <h2>{t("Routes","المسارات")}</h2>
-            {b.legs.map(l => <Route key={l.id} ctx={ctx} l={l} b={b} onPrompt={setDialog} onShowQr={openQr}/>)}
+            {b.legs.filter(l => l.status !== "cancelled").map(l => <Route key={l.id} ctx={ctx} l={l} b={b} onPrompt={setDialog} onShowQr={openQr}/>)}
           </section>
         )}
       </div>
       <div>
         <section>
           <div className="bar"><h2>{t("Planning","التخطيط")}</h2><span className="pill subtle">{t("Charity → Buyer → Processor","جمعية ← مشترٍ ← معالج")}</span></div>
-          {b.alternatives?.length > 0 && <>
+          {active && b.alternatives?.length > 0 && <>
             <h3>{t("Backup options","خيارات بديلة")}</h3>
-            {b.alternatives.map((n, i) => <article key={i}>{n.name}<small>{kg(n.grams)} kg · {money(n.price, cur)} · {n.eta} min</small></article>)}
+            {b.alternatives.map((n, i) => <article key={i}>{n.name}<small>{kg(n.grams)} {t("kg","كغ")} · {money(n.price, cur)} · {n.eta} {t("min","دقيقة")}</small></article>)}
           </>}
-          {b.reasons.length > 0 && <h3>{t("Skipped partners","شركاء مستبعدون")}</h3>}
-          {b.reasons.map(([n, r]) => <article key={n}>{n}<small>{status(r, t)}</small></article>)}
-          <p>{t("Confirmed receipts:","الاستلام المؤكد:")} <b>{kg(b.metrics.received)} kg</b></p>
+          {active && b.reasons.length > 0 && !b.remaining && <h3>{t("Skipped partners","شركاء مستبعدون")}</h3>}
+          {active && !b.remaining && b.reasons.map(([n, r]) => <article key={n}>{n}<small>{status(r, t)}</small></article>)}
+          <p>{t("Confirmed receipts:","الاستلام المؤكد:")} <b>{kg(b.metrics.received)} {t("kg","كغ")}</b></p>
 
-          {["demo","admin","operations","supervisor"].includes(w.role) && (
+          {ctx.ai && active && ["demo","admin","operations","supervisor"].includes(w.role) && (
             <div className="agent-card">
               <div className="bar">
                 <b><Compass size={15} style={{verticalAlign: "-2px", marginInlineEnd: 5}}/>{t("Dispatch Exception Copilot","مساعد تحسين النقل")}</b>
@@ -544,8 +529,12 @@ export default function Case({ctx}) {
           )}
         </section>
         <section>
-          <h2>{t("Activity","النشاط")}</h2>
-          {[...b.events].reverse().map((e, i) => <div className="event" key={i}><b>{status(e.action, t)}</b> {e.note}<small>{e.actor} · {time(e.at, tz)}</small></div>)}
+          <details><summary className="section-title">{t("Activity","النشاط")}</summary>
+          {b.legs.filter(l => l.status === "cancelled").map(l => <div key={l.id} className="event">
+            <b>{t("Cancelled route","مسار ملغى")}</b> · {l.name} · {kg(Object.values(l.split).reduce((a,v) => a+v,0))} {t("kg","كغ")}
+          </div>)}
+          {[...b.events].reverse().map((e, i) => <div className="event" key={i}><b>{status(e.action, t)}</b> {e.note}<small>{e.actor} · {time(e.at, tz, t)}</small></div>)}
+          </details>
         </section>
       </div>
     </div>
@@ -553,7 +542,10 @@ export default function Case({ctx}) {
     <PromptDialog
       open={!!dialog}
       onClose={() => setDialog(null)}
-      onSubmit={val => dialog?.onSubmit?.(val)}
+      onSubmit={(val,reason) => dialog?.onSubmit?.(val,reason)}
+      reasons={dialog?.reasons}
+      reasonLabel={dialog?.reasonLabel}
+      reasonPlaceholder={t("Choose a reason","اختر السبب")}
       title={dialog?.title || ""}
       description={dialog?.description}
       label={dialog?.label || ""}
@@ -572,7 +564,7 @@ export default function Case({ctx}) {
     >
       {qrModal && (
         <div className="qr-modal-body">
-          <p><b>{qrModal.partnerName}</b> · {kg(qrModal.grams)} kg</p>
+          <p><b>{qrModal.partnerName}</b> · {kg(qrModal.grams)} {t("kg","كغ")}</p>
           <img src={qrModal.imgUrl} width={220} height={220} alt="Handoff QR code"/>
           <small>{t("Scan with the assigned courier or recipient device to confirm chain-of-custody.","امسح الرمز بجهاز السائق أو المستلم لتوثيق التسليم.")}</small>
           {qrModal.fullUrl && (

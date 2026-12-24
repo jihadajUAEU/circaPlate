@@ -1,5 +1,6 @@
 "use client";
 import {useState, useEffect, useRef} from "react";
+import {foodLabel} from "./foodLabels";
 import {MapPin} from "lucide-react";
 import {Badge, kg, money, status} from "./Workspace";
 
@@ -127,7 +128,7 @@ export function Network({ctx: {w, t, act, can}}) {
               <span className="strip-label">{t("Excluded allergens","مسببات الحساسية المستبعدة")}</span>
               <div className="chip-row">
                 {COMMON_ALLERGENS.map(a => (
-                  <button type="button" key={a} className={"chip" + (excludes.includes(a) ? " active warn" : "")} onClick={() => setExcludes(prev => prev.includes(a) ? prev.filter(x => x !== a) : [...prev, a])}>{a}</button>
+                  <button type="button" key={a} className={"chip" + (excludes.includes(a) ? " active warn" : "")} onClick={() => setExcludes(prev => prev.includes(a) ? prev.filter(x => x !== a) : [...prev, a])}>{foodLabel(a,t)}</button>
                 ))}
               </div>
             </div>
@@ -150,8 +151,8 @@ export function Network({ctx: {w, t, act, can}}) {
         <article key={n.id}>
           <div><b>{n.name}</b><small>{tiers[n.tier - 1]} · {n.id}{n.origin ? ` · ${n.origin}` : ""}</small></div>
           <Badge s={n.state} t={t}/>
-          <span>{kg(n.free)} kg</span>
-          <span>{money(n.price, cur)} · {n.eta} min</span>
+          <span>{kg(n.free)} {t("kg","كغ")}</span>
+          <span>{money(n.price, cur)} · {n.eta} {t("min","دقيقة")}</span>
           {can("partner") && <button type="button" onClick={() => startEdit(n)}>{t("Update","تحديث")}</button>}
         </article>
       ))}

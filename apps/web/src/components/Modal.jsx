@@ -81,6 +81,7 @@ export function PromptDialog({
   title,
   description,
   label,
+  reasons, reasonLabel, reasonPlaceholder,
   placeholder = "",
   defaultValue = "",
   type = "text",
@@ -100,14 +101,20 @@ export function PromptDialog({
     e.preventDefault();
     const cleaned = typeof val === "string" ? val.trim() : val;
     if (required && (cleaned === "" || cleaned === null || cleaned === undefined)) return;
-    onSubmit(cleaned);
+    onSubmit(cleaned, e.currentTarget.elements.reason?.value);
     onClose();
   }
 
   return (
     <Modal open={open} onClose={onClose} title={title}>
       <form onSubmit={handleSubmit}>
-        {description && <p className="modal-desc">{description}</p>}
+        {description && <div className="modal-desc">{description}</div>}
+        {reasons && <label>{reasonLabel}
+          <select name="reason" required defaultValue="">
+            <option value="" disabled>{reasonPlaceholder}</option>
+            {reasons.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
+          </select>
+        </label>}
         <label htmlFor={inputId}>{label}</label>
         <input
           id={inputId}

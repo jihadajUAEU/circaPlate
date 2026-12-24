@@ -22,8 +22,8 @@ web_url=https://$(fqdn "$web")
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 git archive HEAD apps | tar -x -C "$tmp"
-az acr build -r "$acr" -t "circaplate-api:$tag" "$tmp/apps/api"
-az acr build -r "$acr" -t "circaplate-web:$tag" --build-arg INTERNAL_API_URL="$api_url" "$tmp/apps/web"
+az acr build -r "$acr" -t "circaplate-api:$tag" --build-arg RELEASE_SHA="$tag" "$tmp/apps/api"
+az acr build -r "$acr" -t "circaplate-web:$tag" --build-arg RELEASE_SHA="$tag" --build-arg INTERNAL_API_URL="$api_url" "$tmp/apps/web"
 update(){ az containerapp update -g "$rg" -n "$1" --image "$2" --only-show-errors -o none; }
 rollback(){
   trap - ERR
@@ -34,7 +34,7 @@ rollback(){
 }
 check_api(){
   for _ in {1..30}; do
-    if curl -fsS --max-time 10 "$1/api/health" | python3 -c 'import json,sys; assert json.load(sys.stdin)["version"]==2'; then return 0; fi
+    if curl -fsS --max-time 10 "$1/api/health" | python3 -c 'import json,sys; h=json.load(sys.stdin); assert h["version"]==2 and h["release"]==sys.argv[1] and h["database"]=="PostgreSQL"' "$tag"; then return 0; fi
     sleep 5
   done
   return 1
