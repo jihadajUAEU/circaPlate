@@ -14,8 +14,8 @@ function addRoadMap(L, map) {
     pending?.abort();
     tiles.remove();
     if (credit) map.attributionControl.removeAttribution(credit);
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
-      attribution: "© OpenStreetMap contributors © CARTO",
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>',
     }).addTo(map);
   }
   async function refresh() {
