@@ -1,4 +1,4 @@
-"""Exercise the actual Next.js build against a disposable SQLite ledger."""
+"""Exercise a fresh demo workspace through the Next.js UI at two widths."""
 import os
 import traceback
 import sys
@@ -17,6 +17,24 @@ def annotate(kind, exc, tb):
 
 sys.excepthook = annotate
 width=0
+base = os.environ.get("BROWSER_TEST_URL", "http://127.0.0.1:3000").rstrip("/")
+evidence = os.environ.get("BROWSER_EVIDENCE_DIR")
+
+
+def capture(name):
+    if evidence:
+        page.screenshot(path=os.path.join(evidence, f"{width}-{name}.png"), full_page=True)
+
+
+def check_width():
+    size = page.evaluate("document.documentElement.scrollWidth")
+    assert size <= width, f"{page.url}: content width {size} exceeds {width}"
+
+
+def button(name):
+    return page.get_by_role("button", name=name, exact=True)
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch()
     for width in [1440, 390]:
@@ -24,33 +42,82 @@ with sync_playwright() as p:
         errors = []
         page.on("pageerror", lambda exc: errors.append(str(exc)))
         page.set_default_timeout(15000)
-        page.goto("http://127.0.0.1:3000")
-        page.get_by_text("Try a sample banquet").click()
-        expect(page.get_by_label("Kitchen", exact=True)).to_have_value("Creekside banquet kitchen")
-        page.get_by_text("Submit for review").click()
-        page.get_by_label("Vegetable rice").select_option("release")
-        page.get_by_label("Dairy sauce").select_option("reject")
-        page.get_by_label("Supervisor record or reason").fill("TEST-101")
-        page.get_by_text("Confirm decisions").click()
-        page.get_by_role("button",name="No space", exact=True).first.click()
-        expect(page.get_by_text("Partly allocated")).to_be_visible()
+        expect.set_options(timeout=15000)
+        page.goto(base)
+        expect(page.locator("header .mode")).to_have_text("Demo")
+        page.get_by_role("link", name="Try a sample", exact=True).click()
+        expect(page.get_by_label("Kitchen", exact=True)).to_have_value("kitchen-creekside")
+        expect(page.get_by_label("Weight (kg)").first).to_have_value("38")
+        check_width()
+        capture("intake")
+        button("Submit for safety review").click()
+        page.get_by_label("Vegetable rice", exact=True).select_option("release")
+        page.get_by_label("Dairy sauce", exact=True).select_option("reject")
+        page.get_by_label("Supervisor log / note").fill("TEST-101")
+        button("Confirm decisions").click()
+        page.locator(".route").filter(has_text="Shelter A").get_by_role(
+            "button", name="No space", exact=True).click()
+        expect(page.get_by_text("Partly allocated", exact=True)).to_be_visible()
         page.reload()
-        expect(page.get_by_text("Partly allocated")).to_be_visible()
-        page.get_by_role("button", name="Accept", exact=True).first.click()
-        page.once("dialog", lambda d: d.accept("CARRIER-100"))
-        page.get_by_role("button",name="Record confirmed booking").first.click()
-        page.get_by_role("button",name="Show QR").first.click()
-        expect(page.locator('img[alt="QR"]').first).to_be_visible()
-        page.get_by_role("button",name="Confirm pickup").first.click()
-        page.get_by_role("button",name="Confirm receipt").first.click()
-        expect(page.get_by_text("Received", exact=True).first).to_be_visible()
-        page.get_by_role("button", name="عربي").click()
+        expect(page.get_by_text("Partly allocated", exact=True)).to_be_visible()
+        expect(page.get_by_text("8 kg unassigned")).to_be_visible()
+        capture("replan")
+        case_url = page.url
+        dialog = page.get_by_role("dialog")
+        for shelter in ["Shelter B", "Shelter C"]:
+            route = page.locator(".route").filter(has_text=shelter)
+            route.get_by_role("button", name="Accept", exact=True).click()
+            button("Record booking").click()
+            dialog.get_by_label("Carrier confirmation reference").fill("TEST-" + shelter[-1])
+            dialog.get_by_role("button", name="Save booking").click()
+            button("Show QR").click()
+            expect(dialog.get_by_alt_text("Handoff QR code")).to_be_visible()
+            if shelter == "Shelter B":
+                page.keyboard.press("Escape")
+                button("Confirm pickup").click()
+                expect(button("Confirm receipt")).to_be_visible()
+                route.get_by_label("Weight (kg)").fill("15")
+                button("Confirm receipt").click()
+                button("Reconcile").click()
+                dialog.get_by_label("Account for the missing weight").fill("1 kg lost in transit")
+                dialog.get_by_role("button", name="Reconcile").click()
+            else:
+                for action in ["Confirm pickup", "Confirm receipt"]:
+                    if action == "Confirm receipt":
+                        button("Show QR").click()
+                    dialog.get_by_role("link", name="Open handoff screen").click()
+                    expect(page.get_by_role("heading", name="Handoff", exact=True)).to_be_visible()
+                    button(action).click()
+                    expect(page.get_by_text("Handoff recorded")).to_be_visible()
+                    page.goto(case_url)
+            expect(route.get_by_text("Received", exact=True)).to_be_visible()
+
+        button("Document unplaced balance").click()
+        dialog.get_by_label("Disposal or retention record").fill("8 kg retained by kitchen")
+        dialog.get_by_role("button", name="Confirm", exact=True).click()
+        expect(page.get_by_text("Completed", exact=True)).to_be_visible()
+        expect(page.get_by_text("Confirmed receipts: 29 kg")).to_be_visible()
+        capture("completed")
+        with page.expect_download() as report:
+            button("Download receipt report").click()
+        pdf = report.value
+        assert pdf.path().read_bytes().startswith(b"%PDF-")
+        if evidence:
+            pdf.save_as(os.path.join(evidence, f"{width}-receipt.pdf"))
+        button("عربي").click()
         expect(page.locator("html")).to_have_attribute("dir", "rtl")
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        check_width()
+        capture("arabic")
         for route in ["approvals", "rescues", "messages", "reports", "settings", "esg", "dispatch", "network"]:
-            page.goto("http://127.0.0.1:3000/"+route)
+            page.goto(f"{base}/{route}")
             expect(page.locator("fieldset")).to_be_visible()
             expect(page.locator(".alert")).to_have_count(0)
+        page.goto(base)
+        button("EN").click()
+        expect(page.get_by_text("69.0%", exact=True)).to_be_visible()
+        check_width()
+        capture("overview")
         assert not errors, errors
+        print(f"PASS {width}px: {case_url}, 29 kg received, 69.0% diversion")
         page.close()
     browser.close()

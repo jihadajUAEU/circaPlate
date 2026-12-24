@@ -247,8 +247,9 @@ dialog.modal-dialog::backdrop{overflow:hidden;overscroll-behavior:contain;backgr
   .stats>div{padding:0 12px}
   .stats span{font-size:12px}
   section{padding:16px}
-  header{gap:6px;padding:0 3%}
-  .role-switcher select{max-width:145px}
+  header{height:auto;min-height:64px;flex-wrap:wrap;gap:6px;padding:8px 3%}
+  .role-switcher{order:1;flex-basis:100%;min-width:0}
+  .role-switcher select{flex:1;min-width:0}
   .task{flex-wrap:wrap}
   .heading{padding:20px 0 16px}
   .filter-bar input,.filter-bar select{width:100%}
