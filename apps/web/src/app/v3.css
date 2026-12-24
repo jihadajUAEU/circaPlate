@@ -83,3 +83,16 @@ button,.button,.chip{min-height:42px}
 .intake-grid .lot-card .fields{margin-top:6px}
 .lot-card .bar h2{font-size:15px}
 @media(min-width:1181px){.lot-card .quick-strip>div:last-child{display:block}}
+.sheet-backdrop{position:fixed;inset:0;background:#081c1840;z-index:1100}
+.options-sheet{position:fixed;inset-block:0;inset-inline-end:0;width:min(440px,100%);padding:24px;overflow:auto;z-index:1101;background:var(--paper);color:var(--ink);box-shadow:0 0 30px #081c1820}
+.options-sheet h3{margin-top:24px}
+.options-sheet progress{margin:12px 0}
+.options-sheet .actions{justify-content:space-between}
+@media(max-width:1180px){
+.reading:has(select) label{grid-row:1;grid-column:1}
+.reading select{min-height:44px}
+}
+@media(max-width:660px){
+.options-sheet{inset-block-start:auto;width:100%;max-height:88dvh;border-radius:18px 18px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom))}
+.capture-card .dropzone{padding:12px}
+}

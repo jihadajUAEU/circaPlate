@@ -1,4 +1,5 @@
 "use client";
+import {Measurement} from "./Measurement";
 import {Button} from "./ui/button";
 import {useState, useRef, useEffect} from "react";
 import {
@@ -19,7 +20,6 @@ const CATEGORIES = [
   ["bakery", "Bakery", "مخبوزات"],
   ["beverages", "Beverages", "مشروبات"],
 ];
-import {Measurement} from "./Measurement";
 const WINDOW_PRESETS = [30, 45, 60, 120, 240];
 
 const HIGH_RISK_CATS = new Set(["prepared_meals", "protein_meat", "seafood", "dairy"]);
@@ -698,7 +698,7 @@ export default function Intake({ctx, correction}) {
 
       </div>
       <div className="bar submit-bar">
-        <strong>{d.lots.length} {t("lots","أصناف")} · {kg(d.lots.reduce((sum,l)=>sum+Number(l.grams||0),0))} {t("kg","كغ")}</strong>
+        <strong>{d.lots.length} {d.lots.length===1 ? t("lot","صنف") : t("lots","أصناف")} · {kg(d.lots.reduce((sum,l)=>sum+Number(l.grams||0),0))} {t("kg","كغ")}</strong>
         <Button type="button" onClick={() => patch({lots: [...d.lots, makeLot(kitchens.find(k => k.id === kitchenId) || defaultKitchen)]})}>
           <Plus size={16}/>{t("Add lot","إضافة صنف")}
         </Button>

@@ -79,6 +79,9 @@ with sync_playwright() as p:
         check_width()
         capture("replan")
         page.get_by_text("Review options", exact=True).click()
+        expect(page.get_by_role("dialog",name="Route options")).to_contain_text("Receiving capacity")
+        if evidence:
+            page.screenshot(path=os.path.join(evidence, f"{width}-route-options.png"))
         button("Replan").click()
         page.get_by_role("dialog").get_by_role("button", name="Cancel").click()
         case_url = page.url

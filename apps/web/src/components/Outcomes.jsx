@@ -21,9 +21,9 @@ export const reasonOptions = (t, balance = false) =>
   (balance ? ["retained","disposed","other_balance"] : ["spill","refusal","scale","damage","other"])
     .map(code => [code, t(...reasons[code])]);
 
-export function WeightBar({values}) {
+export function WeightBar({values, colors}) {
   return <div className="weight-bar" aria-hidden="true">
-    {values.map((grams, i) => grams > 0 && <i key={i} style={{flex: grams}}/>)}
+    {values.map((grams, i) => grams > 0 && <i key={i} style={{flex: grams,background:colors?.[i]}}/>)}
   </div>;
 }
 
