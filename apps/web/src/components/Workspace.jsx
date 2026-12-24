@@ -4,7 +4,7 @@ import {useEffect, useState, useRef} from "react";
 import {usePathname, useRouter} from "next/navigation";
 import Link from "next/link";
 import {
-  LayoutDashboard, Truck, Inbox, ClipboardList, Users, Settings,
+  Box, Clock3, Layers, LayoutDashboard, Truck, Inbox, ClipboardList, Users, Settings,
   ChartNoAxesCombined, FileText, ClipboardCheck, Plus, ArrowRight,
   RefreshCw, Moon, Sun, Menu, X, Leaf, Globe, Check, ChevronRight,
   MapPin, ArrowUpRight, ShieldCheck, Eye, EyeOff, KeyRound, Copy, Trash2, ChefHat
@@ -125,6 +125,23 @@ const loadGrams = leg => Object.values(leg.split).reduce((n,v)=>n+v,0);
 const readyToClose = b => ["partial","unplaced"].includes(b.status) &&
   b.legs.every(l => ["received","cancelled"].includes(l.status));
 
+function RecentRescues({rows,t,tz}) {
+  if (!rows.length) return <p>{t("New rescues will appear here.","ستظهر الطلبات الجديدة هنا.")}</p>;
+  return <>
+    <Collections rows={rows} t={t} tz={tz}/>
+    <div className="scroll desktop-ledger"><table>
+      <thead><tr>{["ID", t("Source","المصدر"), t("Recipient","المستلم"), t("Weight","الوزن"), t("Status","الحالة")].map(label=><th key={label}>{label}</th>)}</tr></thead>
+      <tbody>{rows.map(b=><tr key={b.id}>
+        <td><Link href={"/rescues/"+b.id}>{b.id}</Link></td>
+        <td>{b.site}</td>
+        <td>{b.legs.filter(l=>l.status!=="cancelled").map(l=>l.name).join(", ") || "—"}</td>
+        <td>{kg(b.metrics.total)} {t("kg","كغ")}</td>
+        <td><Badge s={b.status} t={t}/></td>
+      </tr>)}</tbody>
+    </table></div>
+  </>;
+}
+
 function Dashboard({ctx}) {
   const {w, t, section, can} = ctx;
   const tz = w.settings?.timezone || "Asia/Dubai";
@@ -158,7 +175,8 @@ function Dashboard({ctx}) {
     return b.deadline - w.now < 900 || ["review","paused","correction","partial","discrepancy","unplaced","booking_required"].includes(b.status);
   });
 
-  const recent = section==="esg" || w.role==="analyst" ? rows : rows.filter(b=>!queue.slice(0,6).includes(b));
+  const overview = !section && ["demo","admin","operations"].includes(w.role);
+  const recent = overview || section==="esg" || w.role==="analyst" ? rows : rows.filter(b=>!queue.slice(0,6).includes(b));
   const diversion = sum("total") ? (100 * sum("received") / sum("total")).toFixed(1) + "%" : "—";
   const stats = [
     [t("Surplus offered","الفائض المعروض"), kg(sum("total")), t("kg","كغ")],
@@ -224,7 +242,13 @@ function Dashboard({ctx}) {
       </div>
     </div>
 
-    {(["demo","admin","analyst"].includes(w.role) && rows.length>0 || section === "esg") && (
+    {overview && <div className="stats overview-stats">
+      <div><Box/><span>{t("Active rescues","الطلبات النشطة")}</span><strong>{pending.length}</strong></div>
+      <div><Clock3/><span>{t("Awaiting review","بانتظار المراجعة")}</span><strong>{pending.filter(b=>b.status==="review").length}</strong></div>
+      <div><Layers/><span>{t("Food rescued","الطعام المُنقذ")}</span><strong>{kg(sum("received"))} {t("kg","كغ")}</strong>
+        {sum("total")>0 && <small><b>{diversion}</b> {t("of offered weight","من الوزن المعروض")}</small>}</div>
+    </div>}
+    {((w.role==="analyst" && rows.length>0) || section === "esg") && (
       <div className="stats">
         {section!=="esg" && w.role!=="analyst" && <div className="compact-metric">
           <span>{t("Received","المستلم")}</span>
@@ -251,7 +275,7 @@ function Dashboard({ctx}) {
         <Link href="/reports">{t("All reports","كل التقارير")}</Link>
       </section>
     ) : (
-      <div className={showCapacity ? "split" : ""}>
+      <div className={showCapacity ? "split overview-grid" : ""}>
         <section>
           <h2>{queueHeading} <em>{queue.length}</em></h2>
           {!queue.length && <div className="blank"><Check/><h3>{t("All clear","لا توجد مهام معلقة")}</h3>
@@ -294,18 +318,20 @@ function Dashboard({ctx}) {
 
         {showCapacity && (
           <section>
-            <div className="bar"><h2>{t("Receiving capacity","سعة الاستقبال")}</h2><Link className="queue-action" href="/network?view=map">{t("View map","عرض الخريطة")}<ArrowUpRight size={16}/></Link></div>
-            <div className="capacity-map"><Locations nodes={w.partners.filter(n=>n.tier===1 && Number.isFinite(n.lat) && Number.isFinite(n.lng))} center={[w.settings?.lat??25.2425,w.settings?.lng??55.3412]}/></div>
+            <div className="bar"><h2>{t("Recipient network","شبكة المستلمين")}</h2><Link className="queue-action" href="/network?view=map">{t("View map","عرض الخريطة")}<ArrowUpRight size={16}/></Link></div>
+            <div className="capacity-map"><Locations nodes={w.partners.filter(n=>Number.isFinite(n.lat) && Number.isFinite(n.lng))} center={[w.settings?.lat??25.2425,w.settings?.lng??55.3412]}/></div>
+            <details className="capacity-details"><summary>{t("Receiving capacity","سعة الاستقبال")}</summary>
             {w.partners.filter(n => n.tier === 1).map(n => <div className="capacity" key={n.id}>
               <div className="bar"><span>{n.name}</span><b>{n.state === "available" ? kg(n.free) + t(" kg · "," كغ · ") + money(n.price, cur) : status(n.state, t)}</b></div>
               <progress value={n.state === "available" ? n.free : 0} max={Math.max(1, ...w.partners.filter(x => x.tier === 1).map(x => x.free))}/>
             </div>)}
+            </details>
             {!w.partners.length && <Link href="/network">{t("Set up recipients","أضف المستلمين")}</Link>}
           </section>
         )}
       </div>
     )}
-    {recent.length>0 && <section><div className="bar"><h2>{t("Recent collections","أحدث الطلبات")}</h2><Link href="/rescues">{t("View all","عرض الكل")}</Link></div><Ledger t={t} tz={tz} rows={recent.slice(0,6)}/></section>}
+    {(recent.length>0 || overview) && <section><div className="bar"><h2>{t("Recent rescues","أحدث الطلبات")}</h2><Link href="/rescues">{t("View all","عرض الكل")}</Link></div>{overview ? <RecentRescues rows={recent.slice(0,6)} t={t} tz={tz}/> : <Ledger t={t} tz={tz} rows={recent.slice(0,6)}/>}</section>}
   </>;
 }
 
@@ -313,7 +339,11 @@ function SettingsView({ctx, health, changeKey, onResetRequest}) {
   const {w, t, act} = ctx;
   const isAdmin = ["admin","demo"].includes(w.role);
   const canKitchen = isAdmin || w.role === "operations";
-  const [panel,setPanel] = useState(()=>isAdmin && new URLSearchParams(location.search).get("panel")==="team" ? "team" : canKitchen ? "kitchens" : "access");
+  const [panel,setPanel] = useState(()=>{
+    const tab = new URLSearchParams(location.search).get("panel");
+    if (tab==="access" || !canKitchen) return "access";
+    return isAdmin && tab==="team" ? "team" : "kitchens";
+  });
   const [showKey, setShowKey] = useState(false);
   const [newKeyResult, setNewKeyResult] = useState(null);
   const [memberRole, setMemberRole] = useState("chef");
@@ -577,7 +607,7 @@ export default function Workspace() {
   const visibleNav = NAV_ITEMS.filter(item => !w || item.roles.includes(w.role));
   const navMatch = NAV_ITEMS.find(n => n.url === (section || ""));
   const currentBatch = id && w?.batches?.find(b=>b.id===id);
-  const title = section === "handoff" ? t("Handoff","التسليم") : id || (navMatch ? t(navMatch.en, navMatch.ar) : t("New rescue","طلب جديد"));
+  const title = !section ? t("Rescue overview","نظرة عامة على الإنقاذ") : section === "handoff" ? t("Handoff","التسليم") : id || (navMatch ? t(navMatch.en, navMatch.ar) : t("New rescue","طلب جديد"));
   const tz = w?.settings?.timezone || "Asia/Dubai";
   const cityLabel = w?.settings?.city || "Global Hub";
 

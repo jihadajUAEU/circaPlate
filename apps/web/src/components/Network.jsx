@@ -83,11 +83,15 @@ export function Locations({nodes, center, picking, pin, onPick}) {
       for (const n of nodes) {
         const label = document.createElement("span");
         label.textContent = n.name;
-        L.circleMarker([n.lat, n.lng], {
-          color: n.state === "available" ? "#087f5b" : "#aa5a20",
-          fillOpacity: 0.65,
-          radius: 8,
-        }).bindTooltip(label).addTo(map);
+        const pinIcon = L.divIcon({
+          className: "recipient-pin", iconSize: [26, 32], iconAnchor: [13, 31],
+          html: `<svg width="26" height="32" viewBox="0 0 26 32" aria-hidden="true">
+            <path fill="${n.state === "available" ? "#075af5" : "#995411"}" stroke="white" stroke-width="1.5"
+              d="M13 31C10 27 1 19 1 13a12 12 0 1 1 24 0c0 6-9 14-12 18Z"/>
+            <circle fill="white" cx="13" cy="13" r="4.5"/>
+          </svg>`,
+        });
+        L.marker([n.lat,n.lng], {icon:pinIcon, title:n.name}).bindTooltip(label).addTo(map);
       }
       if (pin && Number.isFinite(pin[0]) && Number.isFinite(pin[1])) {
         pinRef.current = L.circleMarker(pin, {color: "#d97706", fillColor: "#f59e0b", fillOpacity: 0.9, radius: 10}).addTo(map);

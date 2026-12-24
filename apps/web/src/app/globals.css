@@ -1,14 +1,14 @@
 @import "leaflet/dist/leaflet.css";
 :root{
   color-scheme:light;
-  --bg:#f6f7f4;
+  --bg:#f7f9fc;
   --paper:#ffffff;
-  --ink:#1a2e2a;
-  --muted:#5a6c67;
-  --line:#d8e1dc;
-  --accent:#086649;
-  --accent-hover:#07533d;
-  --tint:#e6f3eb;
+  --ink:#0a122c;
+  --muted:#4a5873;
+  --line:#dce2ed;
+  --accent:#075af5;
+  --accent-hover:#0644c6;
+  --tint:#dceaff;
   --warm:#fff2de;
   --warn:#90500c;
   --danger:#b42318;
@@ -16,14 +16,14 @@
 }
 html.dark{
   color-scheme:dark;
-  --bg:#101917;
-  --paper:#192521;
-  --ink:#f1f5f2;
-  --muted:#aec0ba;
-  --line:#32453e;
-  --accent:#4fd19b;
-  --accent-hover:#3ab883;
-  --tint:#1d4136;
+  --bg:#0a1020;
+  --paper:#121d32;
+  --ink:#f4f7ff;
+  --muted:#b7c3da;
+  --line:#2e3b57;
+  --accent:#81b2ff;
+  --accent-hover:#a7c9ff;
+  --tint:#1b335e;
   --warm:#44351c;
   --warn:#ffd396;
   --danger:#f97066;
@@ -42,7 +42,7 @@ nav{overflow:auto}
 nav a{padding:10px 14px;color:#c8ddd6;border-radius:8px;margin:3px 0;font-weight:500;gap:12px}
 nav a.current,nav a:hover{background:#245849;color:#fff}
 nav a:last-child{margin-top:20px}
-.nav-count{margin-inline-start:auto;background:#ffbd67;color:#1a2e2a;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;line-height:1.5}
+.nav-count{margin-inline-start:auto;background:#ffbd67;color:#0a122c;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;line-height:1.5}
 footer{margin-top:auto;padding:18px 8px;border-top:1px solid #ffffff22;font-size:12px;flex-wrap:wrap}
 footer small{color:#c8ddd6;width:100%;margin-top:2px}
 a{text-decoration:none;color:var(--accent);font-weight:600}
@@ -113,8 +113,8 @@ button,.button,input,select,textarea{font:inherit;padding:9px 12px;border-radius
 button,.button{font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;justify-content:center;min-height:40px;transition:background .15s,border-color .15s}
 button:hover{background:var(--bg)}
 header button{border:none;min-height:36px;padding:6px 10px}
-.button,.button:hover{background:#086649;color:#fff;border-color:#086649}
-.button:hover{background:#07533d}
+.button,.button:hover{background:#075af5;color:#fff;border-color:#075af5}
+.button:hover{background:#0644c6}
 .button.danger{background:var(--danger);border-color:var(--danger);color:#fff}
 .icon-btn{border:none;padding:6px;min-height:34px;min-width:34px}
 button:disabled{opacity:.45;cursor:default}
@@ -259,7 +259,7 @@ dialog.modal-dialog::backdrop{overflow:hidden;overscroll-behavior:contain;backgr
 .quantity{display:block;font-size:clamp(22px,2.4vw,28px);line-height:1.25;letter-spacing:-.035em}
 .weight-bar{display:flex;gap:2px;height:10px;border-radius:6px;overflow:hidden;margin:12px 0 16px}
 .weight-bar i{background:var(--accent)}
-.weight-bar i:nth-child(even){background:#75b699}
+.weight-bar i:nth-child(even){background:#73a6ff}
 .receipt .weight-bar i:nth-child(2),.modal-body .weight-bar i:nth-child(2){background:#e2a143}
 .allocation .weight-bar i:nth-last-child(2){background:#e2a143}
 .allocation .weight-bar i:last-child{background:#a6b4b0}
