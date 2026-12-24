@@ -1,0 +1,214 @@
+import "@fontsource-variable/dm-sans";
+import "./style.css";
+import {
+  createIcons,
+  Leaf,
+  ArrowRight,
+  ArrowUpRight,
+  Play,
+  X,
+  Menu,
+  RotateCcw,
+} from "lucide";
+const $ = (s) => document.querySelector(s);
+const ar = new URLSearchParams(location.search).has("ar");
+const t = (en, arabic) => (ar ? arabic : en);
+document.documentElement.dir = t("ltr", "rtl");
+document.documentElement.lang = t("en", "ar");
+const icon = (n) => '<i data-lucide="' + n + '"></i>';
+const button =
+  '<button class="pill pilot">' +
+  t("Request a pilot", "اطلب تجربة") +
+  icon("arrow-right") +
+  "</button>";
+const logo =
+  '<a class="logo" href="#home" dir="ltr">' +
+  icon("leaf") +
+  "CircaPlate</a>";
+const appUrl =
+  "https://ca-circaplate-web.wonderfulbush-b74cbed4.uaenorth.azurecontainerapps.io/";
+const signIn = `<a href="${appUrl}settings?panel=access">${t("Sign in","تسجيل الدخول")}${icon("arrow-up-right")}</a>`;
+const menu =
+  ["solutions", "journey", "impact", "about"]
+    .map(
+      (id, i) =>
+        '<a href="#' +
+        id +
+        '">' +
+        t(
+          ["Solutions", "How it works", "Impact", "About"][i],
+          ["الحلول", "كيف نعمل", "الأثر", "من نحن"][i],
+        ) +
+        "</a>",
+    )
+    .join("") + signIn;
+const lang =
+  '<a class="lang" href="' +
+  t("?ar", "./") +
+  '">' +
+  t("العربية", "English") +
+  "</a>";
+const paths = t(
+  ["Community kitchen", "Commercial buyer", "Composting site"],
+  ["مطبخ مجتمعي", "مشترٍ تجاري", "مركز تسميد"],
+);
+const cities = t(["Dubai", "Abu Dhabi"], ["دبي", "أبوظبي"]);
+const cards = [
+  [
+    "donate",
+    t("Donate to communities", "تبرّع للمجتمع"),
+    t(
+      "Connect with charities and community kitchens that can accept your surplus.",
+      "تواصل مع الجمعيات والمطابخ المجتمعية القادرة على استلام فائض الطعام.",
+    ),
+  ],
+  [
+    "market",
+    t("Recover value", "استردّ القيمة"),
+    t(
+      "Find approved business buyers for stock eligible for resale.",
+      "اعثر على مشترين معتمدين للمخزون المؤهل لإعادة البيع.",
+    ),
+  ],
+  [
+    "soil",
+    t("Compost responsibly", "حوّل المخلفات إلى سماد"),
+    t(
+      "Send suitable food scraps to a local composting partner.",
+      "أرسل بقايا الطعام المناسبة إلى شريك محلي للتسميد.",
+    ),
+  ],
+];
+const fields = [
+  ["sites", t("Locations", "المواقع"), 1, 1, 1000],
+  [
+    "kg",
+    t("Daily surplus per site (kg)", "الفائض اليومي لكل موقع (كغ)"),
+    20,
+    0,
+    100000,
+  ],
+  ["days", t("Days per month", "أيام العمل شهرياً"), 30, 1, 31],
+  ["cost", t("Disposal cost (AED/kg)", "تكلفة التخلص (درهم/كغ)"), 0, 0, 10000],
+];
+$("main").innerHTML = `
+<section id="home">
+<header>${logo}<nav>
+<a href="#solutions">${t("Platform","المنصة")}</a>
+<a href="#impact">${t("Impact","الأثر")}</a>
+${signIn}</nav>${lang}<button id="toggle" aria-label="${t("Menu", "القائمة")}" aria-expanded="false">${icon("menu")}</button></header>
+<div class="copy">
+<h1>${t("Every surplus meal","كل وجبة فائضة")}<br><em>${t("deserves a destination.","تستحق وجهة.")}</em></h1>
+<p>${t("AI-powered food rescue across the UAE.","إنقاذ الطعام بالذكاء الاصطناعي في جميع أنحاء الإمارات.")}</p>
+<div class="actions">
+<a class="pill" href="${appUrl}" target="_blank" rel="noopener noreferrer">${t("Try live demo","جرّب العرض المباشر")}${icon("arrow-right")}</a>
+<button class="pill pilot">${t("Request a pilot","اطلب تجربة")}</button>
+</div></div>
+</section>
+<section id="solutions"><h2>${t("Three ways to make a difference.", "ثلاث طرق لإحداث فرق.")}</h2>
+<div class="cards">${cards.map(([img, title, desc], i) => `<a href="#journey" data-path="${i}"><img src="/${img}.webp" loading="lazy" alt=""><h3>${title}${icon("arrow-right")}</h3><p>${desc}</p></a>`).join("")}</div></section>
+<section id="journey"><div class="split"><div class="panel">
+<h2>${t("See where your surplus goes.", "تتبّع رحلة الفائض.")}</h2>
+<p>${t("Follow a sample collection from a UAE hotel.", "تابع مثالاً لجمع الفائض من فندق في الإمارات.")}</p>
+<div class="cities">${cities.map((c, i) => `<button aria-pressed="${!i}">${c}</button>`).join("")}</div>
+<label>${t("Destination", "الوجهة")}<select id="destination">${paths.map((s) => "<option>" + s + "</option>").join("")}</select></label>
+<button id="play"><span class="circle">${icon("play")}</span><span></span></button>
+</div><div class="scene"><div id="model"></div><button id="reset" class="circle" aria-label="${t("Reset view", "إعادة ضبط العرض")}">${icon("rotate-ccw")}</button><div id="stage" role="status"></div></div></div>
+<div id="impact"><h3>${t("Impact calculator", "حاسبة الأثر")}</h3>
+<div class="inputs">${fields.map(([id, title, value, min, max]) => `<label>${title}<input type="number" id="${id}" min="${min}" max="${max}" value="${value}" step="${["cost", "kg"].includes(id) ? "0.01" : "1"}" required></label>`).join("")}</div>
+<output></output><small>${t("Monthly estimates assume all surplus is donated at 400 g per meal equivalent. Potential disposal savings exclude transport and handling.", "تقديرات شهرية بافتراض التبرع بكامل الفائض واحتساب ٤٠٠ غرام لكل وجبة مكافئة. لا تشمل الوفورات المحتملة تكاليف النقل والمناولة.")}</small></div></section>
+<section id="about"><div><h2>${t("Born in the UAE.<br><em>Built for the world.</em>", "انطلقنا من الإمارات.<br><em>لخدمة العالم.</em>")}</h2><p>${t("CircaPlate AI helps hotels, caterers and retailers coordinate collections and track what partners receive. Your team decides what to release.", "نساعد الفنادق وشركات التموين والمتاجر على تنسيق عمليات الجمع وتتبّع ما يستلمه الشركاء. فريقكم يقرر ما يمكن تسليمه.")}</p></div>${button}</section>
+<footer>${logo}<nav>${menu}</nav>${lang}</footer>
+<dialog aria-labelledby="title"><button id="close" aria-label="${t("Close", "إغلاق")}">${icon("x")}</button><h3 id="title">${t("Let’s work together", "لنعمل معاً")}</h3>
+<form><label>${t("I’m interested in", "أرغب في")}<select name="interest"><option>${t("A 30-day pilot", "تجربة لمدة ٣٠ يوماً")}</option><option>${t("Becoming a partner", "الانضمام كشريك")}</option></select></label>
+${["name", "company", "email"].map((n, i) => `<label>${t(["Name", "Organisation", "Work email"][i], ["الاسم", "المؤسسة", "البريد الإلكتروني للعمل"][i])}<input name="${n}" required maxlength="150" type="${i === 2 ? "email" : "text"}"></label>`).join("")}
+<input hidden name="website">
+<small>${t("We’ll use your details to discuss your request. Enquiries are deleted after 90 days.", "سنستخدم بياناتك لمناقشة طلبك ونحذفها بعد ٩٠ يوماً.")}</small>
+<button class="pill">${t("Send request", "إرسال الطلب")}${icon("arrow-right")}</button></form><p role="status"></p></dialog>`;
+createIcons({
+  icons: { Leaf, ArrowRight, ArrowUpRight, Play, X, Menu, RotateCcw },
+});
+function toggle() {
+  $("#toggle").setAttribute(
+    "aria-expanded",
+    $("header nav").classList.toggle("open"),
+  );
+}
+$("#toggle").onclick = toggle;
+$("header nav").onclick = () => {
+  if ($(".open")) toggle();
+};
+const dialog = $("dialog"),
+  form = $("form");
+document.querySelectorAll(".pilot").forEach(
+  (b) =>
+    (b.onclick = () => {
+      form.hidden = false;
+      $("dialog p").textContent = "";
+      dialog.showModal();
+    }),
+);
+$("#close").onclick = () => dialog.close();
+form.onsubmit = async (e) => {
+  e.preventDefault();
+  const message = $("dialog p");
+  e.submitter.disabled = true;
+  message.textContent = t("Sending…", "جارٍ الإرسال…");
+  try {
+    const res = await fetch("/api/pilot", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(Object.fromEntries(new FormData(form))),
+    });
+    if (res.status === 429) {
+      message.textContent = t(
+        "Please wait 30 seconds before trying again.",
+        "يرجى الانتظار ٣٠ ثانية قبل المحاولة.",
+      );
+      return;
+    }
+    if (res.status !== 201) throw Error();
+    form.reset();
+    form.hidden = true;
+    message.textContent = t(
+      "Thank you. We’ve received your request.",
+      "شكراً. تلقينا طلبك.",
+    );
+  } catch {
+    message.textContent = t(
+      "Request could not be sent. Check your details and try again.",
+      "تعذّر الإرسال. تحقق من البيانات وحاول مجدداً.",
+    );
+  } finally {
+    e.submitter.disabled = false;
+  }
+};
+function calculate() {
+  const inputs = [...document.querySelectorAll(".inputs input")];
+  if (inputs.some((i) => !i.validity.valid)) {
+    $("output").textContent = t(
+      "Check the highlighted values.",
+      "تحقّق من القيم المحددة.",
+    );
+    return;
+  }
+  const [sites, kg, days, cost] = inputs.map((i) => i.valueAsNumber);
+  const total = sites * kg * days;
+  $("output").innerHTML = [total, Math.floor(total / 0.4 + 1e-7), total * cost]
+    .map(
+      (n, i) =>
+        "<div><strong>" +
+        n.toLocaleString("en", { maximumFractionDigits: 2 }) +
+        "</strong>" +
+        t(
+          ["kg per month", "meal equivalents", "AED potential savings"][i],
+          ["كغ شهرياً", "وجبة مكافئة", "درهم وفورات محتملة"][i],
+        ) +
+        "</div>",
+    )
+    .join("");
+}
+$(".inputs").oninput = calculate;
+calculate();
+import { journey } from "./journey.js";
+journey($, t, cities, paths);

@@ -1,0 +1,17 @@
+{
+  "name": "circaplate-public",
+  "main": "worker.js",
+  "compatibility_date": "2026-01-01",
+  "assets": { "directory": "./dist" },
+  "observability": {
+    "enabled": true,
+    "traces": { "enabled": true }
+  },
+  "routes": [
+    { "pattern": "cplate.jihadaj.com", "custom_domain": true }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "LEADS", "class_name": "Inbox" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Inbox"] }]
+}
