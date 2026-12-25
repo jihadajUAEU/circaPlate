@@ -16,6 +16,10 @@ def layout(page, name):
 with sync_playwright() as p:
     browser = p.chromium.launch()
     page = browser.new_page(viewport={"width":1366,"height":768})
+    # The primary stage must arrive in HTML, before client hydration.
+    for lang in ("en", "ar"):
+        html = page.request.get(base+"/live?lang="+lang).text()
+        assert 'class="stage-play"' in html
     page.goto(base)
     expect(page.locator(".stage-play")).to_be_visible()
     layout(page,"stage")
@@ -59,6 +63,16 @@ with sync_playwright() as p:
     sidebar.locator('a[href="/reports"]').click()
     expect(page.locator(".report-grid")).to_be_visible()
     original = sidebar.element_handle()
+    sidebar.locator('a[href="/network"]').click()
+    expect(page.locator(".site-count")).to_contain_text("33 / 33")
+    expect(page.locator("article .badge.available")).to_have_count(33)
+    sidebar.locator('a[href="/"]').click()
+    group = page.locator(".recipient-pin").filter(has=page.locator("span:not(:empty)")).first
+    # Verify grouping even when the CI runner cannot fetch external tiles.
+    expect(group).to_be_attached()
+    group.dispatch_event("click")
+    expect(page.locator(".map-sites p").nth(1)).to_be_attached()
+
     sidebar.locator('a[href="/approvals"]').click()
     expect(page.locator(".queue-view")).to_be_visible()
     assert original.evaluate("el=>el.isConnected")

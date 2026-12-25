@@ -41,6 +41,10 @@ def add_history(w, now):
     check(w["demo"] and not w["batches"], "Use an empty practice workspace")
     midnight = (now + 14400) // 86400 * 86400 - 14400
     batches, messages, farms = deepcopy(_completed_shifts(midnight))
+    # Past deliveries belong to a different shift. Give each reviewed demo
+    # farm a new simulated quote without changing any completed receipt.
+    for farm in farms.values():
+        farm.update(free=30000, until=now+3600)
     w["partners"].update(farms)
     for b, msg in zip(batches, messages, strict=True):
         # Allocate identifiers and handoff codes per workspace, even for closed examples.

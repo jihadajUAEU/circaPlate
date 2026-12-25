@@ -92,25 +92,49 @@ export function Locations({nodes, center, picking, pin, onPick}) {
       const map = L.map(root.current, {maxZoom: 19, scrollWheelZoom: false, zoomAnimation: false, fadeAnimation: false}).setView(center, 11);
       mapRef.current = map;
       const nodes = JSON.parse(sites);
-      for (const n of nodes) {
-        const label = document.createElement("span");
-        label.textContent = n.name;
-        const pinIcon = L.divIcon({
-          className: "recipient-pin", iconSize: [26, 32], iconAnchor: [13, 31],
-          html: `<svg width="26" height="32" viewBox="0 0 26 32" aria-hidden="true">
-            <path fill="${n.state!=="available"?"#74786f":n.kind==="farm"?pinColors[4]:pinColors[n.tier]||"#74786f"}" stroke="white" stroke-width="1.5"
-              d="M13 31C10 27 1 19 1 13a12 12 0 1 1 24 0c0 6-9 14-12 18Z"/>
-            <circle fill="white" cx="13" cy="13" r="4.5"/>
-          </svg>`,
-        });
-        L.marker([n.lat,n.lng], {icon:pinIcon, title:n.name}).bindTooltip(label).addTo(map);
+      const markers=L.layerGroup().addTo(map);
+      function renderSites(){
+        markers.clearLayers();
+        // Group in screen pixels so pins separate as the user zooms in.
+        const groups=[];
+        for(const site of nodes){
+          const point=map.latLngToLayerPoint([site.lat,site.lng]);
+          const nearby=groups.find(g=>g.point.distanceTo(point)<36);
+          if(nearby)nearby.sites.push(site);
+          else groups.push({point,sites:[site]});
+        }
+        for(const {sites} of groups){
+          const n=sites[0],multiple=sites.length>1;
+          const color=multiple?"#23382a":n.state!=="available"?pinColors[0]:pinColors[n.kind==="farm"?4:n.tier]||pinColors[0];
+          const size=multiple?32:20;
+          const icon=L.divIcon({className:"recipient-pin",iconSize:[size,size],
+            html:'<span style="background:'+color+'">'+(multiple?sites.length:"")+'</span>'});
+          const label=document.createElement("div");
+          label.className="map-sites";
+          const t=(en,ar)=>document.documentElement.lang==="ar"?ar:en;
+          if(multiple && map.getZoom()<map.getMaxZoom()){
+            const zoom=document.createElement("button");
+            zoom.textContent=t("Zoom in","تكبير");
+            zoom.onclick=()=>{map.closePopup();map.setView([n.lat,n.lng],Math.min(map.getMaxZoom(),map.getZoom()+2))};
+            label.append(zoom);
+          }
+          for(const site of sites){
+            const row=document.createElement("p");
+            row.textContent=site.name+" · "+status(site.state,t);
+            label.append(row);
+          }
+          const title=multiple?sites.length+t(" sites"," مواقع"):n.name;
+          L.marker([n.lat,n.lng],{icon,title,alt:title}).bindPopup(label,{maxWidth:215}).addTo(markers);
+        }
       }
+      map.on("zoomend",renderSites);
       if (pin && Number.isFinite(pin[0]) && Number.isFinite(pin[1])) {
         pinRef.current = L.circleMarker(pin, {color: "#d97706", fillColor: "#f59e0b", fillOpacity: 0.9, radius: 10}).addTo(map);
       }
       if (nodes.length) {
         map.fitBounds(nodes.map(n => [n.lat, n.lng]), {animate: false, maxZoom: 13, padding: [30, 30]});
       }
+      renderSites();
       addRoadMap(L, map, show);
       map.on("click", e => {
         if (!onPick) return;
@@ -194,7 +218,8 @@ export function Network({ctx: {w, t, act, can}}) {
       {w.demo && can("partner") && <Button type="button" onClick={()=>startEdit({kind:"farm",tier:3,state:"unconfirmed",price:0,eta:30})}>{t("Register a farm","تسجيل مزرعة")}</Button>}
       </div>
       {w.demo && <p>{t("Demo directory · fictional hotels, sample locations and estimates. Staff dining is a commercial recipient. Farm applications require separate site and lot reviews.","دليل تجريبي · فنادق افتراضية ومواقع وتقديرات توضيحية. مطاعم الموظفين جهات شراء. تتطلب المزارع مراجعة الموقع وكل دفعة على حدة.")}</p>}
-      <small>{t("Capacity and quotes expire after one hour.","تنتهي صلاحية السعة والسعر بعد ساعة.")}</small>
+      <small>{w.demo?t("Built-in demo sites renew hourly. Manual quotes expire after one hour.","تتجدد سعة المواقع التجريبية كل ساعة. تنتهي العروض اليدوية بعد ساعة."):t("Capacity and quotes expire after one hour.","تنتهي صلاحية السعة والسعر بعد ساعة.")}</small>
+      <p className="site-count" role="status">{matches.filter(n=>n.state==="available").length} / {matches.length} {t("sites available","مواقع متاحة")}</p>
 
       {edit && (
         <form key={edit.id || "new"} onSubmit={save} className="subform" onInvalid={e=>showIssue(e.target.validationMessage)} onInput={()=>showIssue("")}>

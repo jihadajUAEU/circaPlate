@@ -107,14 +107,14 @@ export function GuidedChecks({d,t,edit,ai,categories,issues,previewUrl,onReady})
       <small>{t("Lot","صنف")} {i+1} / {d.lots.length}</small></div>
     <progress max={total} value={Math.max(0,complete)}/>
     <div className="guided-body">
-      <div className="check-summary">
+      <details className="check-history" open={!active}><summary>{t("Review answers","مراجعة الإجابات")}</summary><div className="check-summary">
         {previewUrl && !d.photo_url && <small>{t("Local preview only until analyzed","معاينة محلية حتى التحليل")}</small>}
         <Button type="button" onClick={()=>select(i+"-name")}>{lot.name || t("New lot","صنف جديد")} · {t("Edit","تعديل")}</Button>
         {all.filter(q=>q.i===i && q.field!=="name").map(q=>
           <Button key={q.id} type="button" aria-pressed={q.field===field} onClick={()=>select(q.id)}>
             {t(...labels[q.field])}<strong>{displayValue(q.field,lot,t)}</strong>
           </Button>)}
-      </div>
+      </div></details>
       <div className="check-step" key={active?.id||"review"} onKeyDown={event=>{
         if (event.key==="Enter" && event.target.tagName==="INPUT") {
           event.preventDefault();
@@ -122,7 +122,7 @@ export function GuidedChecks({d,t,edit,ai,categories,issues,previewUrl,onReady})
         }
       }}>
         <small aria-live="polite">{active?t(remaining+" checks left",remaining+" متبقية"):t("Summary","ملخص")}</small>
-        <h2>{title}</h2>
+        <h2 aria-live="polite">{title}</h2>
         {field==="temp" && <p>{t("Use a thermometer reading for this batch.","استخدم قراءة ميزان الحرارة لهذه الدفعة.")}</p>}
         {active && <>
           {field!=="checked" && <CheckInput {...{field,lot,change,t,categories,ai}}/>}

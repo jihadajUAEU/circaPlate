@@ -239,6 +239,30 @@ class TestOperations(unittest.TestCase):
         self.c.headers["x-demo-role"]="recipient"
         self.assertNotIn("exercise",self.state())
 
+    def test_demo_seed_capacity(self):
+        from app.agents.workflow import ensure_defaults
+        from app.seed.rescues import add_history
+        w = fresh(True, 100)
+        add_history(w, 100)
+        sites = w["partners"]
+        self.assertEqual(len(sites), 33)
+        self.assertTrue(all(n["until"] > 100 and n["state"] == "available" and n["free"] > 0
+                            for n in sites.values()))
+        sites["shelter-a"].update(state="full", free=0)
+        sites["shelter-b"].update(state="suspended")
+        sites["shelter-c"].update(manual_capacity=True)
+        sites["history-farm-16"].pop("approval")
+        sites["hotel-dining-01"]["free"] = 1500
+        ensure_defaults(w, 3800)
+        for pid in ("shelter-a", "shelter-b", "shelter-c", "history-farm-16"):
+            self.assertLess(sites[pid]["until"], 3800)
+        self.assertEqual(sites["hotel-dining-01"]["free"], 1500)
+        self.assertGreater(sites["hotel-dining-01"]["until"], 3800)
+        self.assertGreater(sites["history-farm-17"]["until"], 3800)
+        w["demo"] = False
+        ensure_defaults(w, 8000)
+        self.assertLess(sites["hotel-dining-01"]["until"], 8000)
+
     def test_demo_history(self):
         self.send("walkthrough", step="practice")
         rows = [b for b in self.state()["batches"] if "illustration" in b]

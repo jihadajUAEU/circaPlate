@@ -181,6 +181,7 @@ def snapshot(w, role, partner, actor, now, members=None):
     nodes = [dict(n, state="unconfirmed") if n["until"] <= now else n.copy()
              for n in w["partners"].values() if not limited or n["id"] == partner]
     for n in nodes:
+        n.pop("manual_capacity", None)
         if n["state"]=="available" and not n["free"]:
             n["state"]="full"
         if role not in ("demo","admin","supervisor","operations") and n.get("approval"):
@@ -260,6 +261,8 @@ def edit_partner(w, data, now):
     check(not node["phone"] or all(p["id"] == pid or p["phone"] != node["phone"]
                                    for p in w["partners"].values()), "Phone already registered")
     w["partners"][pid] = dict(node, id=pid, until=now+3600)
+    if w["demo"]:
+        w["partners"][pid]["manual_capacity"] = True
 
 
 def edit_kitchen(w, data):
@@ -333,6 +336,8 @@ async def actions(request: Request, data: dict):
             free = data.get("grams")
             check(type(free) is int and 0 <= free <= 100000000, "Enter remaining space")
             node.update(free=free, state="available" if free else "full")
+            if w["demo"]:
+                node["manual_capacity"] = True
         elif action == "farm_review":
             farm = w["partners"].get(str(data.get("id")))
             ref = data.get("reference")

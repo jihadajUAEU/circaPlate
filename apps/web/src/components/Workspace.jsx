@@ -12,7 +12,7 @@ import {
   RefreshCw, Moon, Sun, Menu, X, Leaf, Globe, Check, ChevronRight,
   MapPin, ArrowUpRight, ShieldCheck, Eye, EyeOff, KeyRound, Copy, Trash2, ChefHat
 } from "lucide-react";
-import {FoodThumbnail} from "./FoodThumbnail";
+import {DemoFood,FoodThumbnail} from "./FoodThumbnail";
 import {ApprovalQueue} from "./ApprovalQueue";
 import {Requests} from "./Requests";
 const Intake=dynamic(()=>import("./Intake"),{loading:Pending});
@@ -69,19 +69,14 @@ const readyToClose = b => ["partial","unplaced"].includes(b.status) &&
 
 function RecentRescues({rows,t,tz}) {
   if (!rows.length) return <p>{t("New rescues will appear here.","ستظهر الطلبات الجديدة هنا.")}</p>;
-  return <>
-    <Collections rows={rows} t={t} tz={tz}/>
-    <div className="scroll desktop-ledger"><table>
-      <thead><tr>{[t("ID","المعرّف"), t("Source","المصدر"), t("Recipient","المستلم"), t("Weight","الوزن"), t("Status","الحالة")].map(label=><th key={label}>{label}</th>)}</tr></thead>
-      <tbody>{rows.map(b=><tr key={b.id}>
-        <td><Link prefetch={false} href={"/rescues/"+b.id}>{b.id}</Link></td>
-        <td><Link prefetch={false} className="food-title" href={"/rescues/"+b.id}><FoodThumbnail batch={b}/><span>{b.site}<small>{b.lots.map(l=>l.name).join(", ")}</small></span></Link></td>
-        <td>{b.legs.filter(l=>l.status!=="cancelled").map(l=>l.name).join(", ") || "—"}</td>
-        <td>{kg(b.metrics.total)} {t("kg","كغ")}</td>
-        <td><Badge s={b.status} t={t}/></td>
-      </tr>)}</tbody>
-    </table></div>
-  </>;
+  return <div className="compact-ledger recent-list">
+    {rows.map(b=><Link key={b.id} prefetch={false} href={"/rescues/"+b.id}>
+      {b.illustration!=null?<DemoFood index={b.illustration} label={t("Illustrative image","صورة توضيحية")}/>:<FoodThumbnail batch={b}/>}
+      <span><b>{localName(b.lots[0]?.name||b.site,t)}{b.lots.length>1?" +"+(b.lots.length-1):""}</b>
+        <small>{localName(b.site,t)}</small></span>
+      <span><b>{kg(b.metrics.total)} {t("kg","كغ")}</b><Badge s={b.status} t={t}/></span>
+    </Link>)}
+  </div>;
 }
 
 function Queue({section,rows,t,tz}) {
@@ -304,9 +299,13 @@ function Dashboard({ctx}) {
             {!w.partners.length && <Link prefetch={false} href="/network">{t("Set up recipients","أضف المستلمين")}</Link>}
           </section>
         )}
+        {overview && <section className="recent-pane">
+          <div className="bar"><h2>{t("Recent rescues","أحدث الطلبات")}</h2><Link prefetch={false} href="/rescues">{t("View all","عرض الكل")} ↗</Link></div>
+          <RecentRescues rows={recent.slice(0,5)} t={t} tz={tz}/>
+        </section>}
       </div>
     )}
-    {(recent.length>0 || overview) && <section><div className="bar"><h2>{t("Recent rescues","أحدث الطلبات")}</h2><Link prefetch={false} href="/rescues">{t("View all","عرض الكل")}</Link></div>{overview ? <RecentRescues rows={recent.slice(0,6)} t={t} tz={tz}/> : <Ledger t={t} tz={tz} rows={recent.slice(0,6)}/>}</section>}
+    {!overview && recent.length>0 && <section><div className="bar"><h2>{t("Recent rescues","أحدث الطلبات")}</h2><Link prefetch={false} href="/rescues">{t("View all","عرض الكل")}</Link></div><Ledger t={t} tz={tz} rows={recent.slice(0,6)}/></section>}
   </>;
 }
 
@@ -692,7 +691,7 @@ export default function Workspace() {
         <Button type="button" onClick={() => { setDark(!dark); localStorage.theme = dark ? "light" : "dark"; }} title={t("Theme","المظهر")} aria-label={t("Toggle theme","تغيير المظهر")}>{dark ? <Sun size={18}/> : <Moon size={18}/>}</Button>
         <Button type="button" onClick={() => { setAr(!ar); localStorage.lang = ar ? "en" : "ar"; }}><Globe size={16}/>{ar ? "EN" : "عربي"}</Button>
       </header>
-      <div className="content" id="workspace-content" tabIndex={-1}>
+      <div className="content" data-view={section||"overview"} id="workspace-content" tabIndex={-1}>
         {id && section==="rescues" && <Link prefetch={false} href="/rescues">{t("← Rescues","الطلبات →")}</Link>}
         <div className="bar heading">
           <div>
@@ -701,7 +700,7 @@ export default function Workspace() {
               <small>{currentBatch.site} · {title}</small></div></div> : <h1>{title}</h1>}
             {w && !currentBatch && <small>{w && time(w.now, tz, t)} · {w?.settings?.timezone || "UTC"}</small>}
           </div>
-          {w && can("submit") && !id && ["","rescues"].includes(section||"") && <Link prefetch={false} className={w.demo && !section?"secondary-entry":"button"} href="/intake"><Plus size={17}/>{t("New rescue","طلب جديد")}</Link>}
+          {w && can("submit") && !id && ["","rescues"].includes(section||"") && <Link prefetch={false} className="button" href="/intake"><Plus size={17}/>{t("New rescue","طلب جديد")}</Link>}
         </div>
         {error && <div className="alert" role="alert">{error} <Button type="button" onClick={load}>{t("Refresh","تحديث")}</Button>{!w && <Button type="button" onClick={() => changeKey("")}>Demo</Button>}</div>}
         {blocked ? <section role="alert"><h2>{t("Unavailable for this role","غير متاح لهذا الدور")}</h2><Link prefetch={false} href="/">{t("Return to overview","العودة للرئيسية")}</Link></section> : w ? <fieldset disabled={busy}>

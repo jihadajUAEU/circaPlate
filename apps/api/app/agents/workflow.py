@@ -3,7 +3,7 @@ import secrets
 from typing import Literal
 from pydantic import BaseModel, Field, ConfigDict, field_validator
 from app.agents.planner import plan
-from app.seed.hotels import add_directory
+from app.seed.hotels import HOTELS, add_directory
 from app.seed.dubai_network import DEFAULT_DUBAI_RECIPIENTS, haversine_km
 
 
@@ -120,6 +120,28 @@ def default_settings(demo):
     return dict(city="Operations Hub", currency="USD", timezone="UTC", lat=25.2425, lng=55.3412, auto_approve_eligible=True)
 
 
+def refresh_demo_directory(w, now):
+    """Renew only built-in fictional sites. Never restore spent capacity."""
+    if not w.get("demo"):
+        return
+    names = {n.id: n.short_label for n in DEFAULT_DUBAI_RECIPIENTS}
+    names.update({f"hotel-dining-{i:02}": row[0]+" · Staff dining"
+                  for i, row in enumerate(HOTELS, 1)})
+    for pid, node in w["partners"].items():
+        if node.get("manual_capacity") or node["state"] != "available" or not node["free"] or node["until"] > now:
+            continue
+        # User-edited directory entries carry the complete Partner model.
+        if "species" in node and node.get("kind") != "farm":
+            continue
+        if node.get("kind") == "farm":
+            approval = node.get("approval") or {}
+            if pid not in {"history-farm-16", "history-farm-17", "history-farm-18", "history-farm-19"} or approval.get("id") != pid:
+                continue
+        elif names.get(pid) != node["name"]:
+            continue
+        node["until"] = now + 3600
+
+
 def ensure_defaults(w, now=None):
     if "kitchens" not in w or not isinstance(w["kitchens"], dict):
         w["kitchens"] = default_kitchens(w.get("demo", False))
@@ -129,6 +151,7 @@ def ensure_defaults(w, now=None):
         w["settings"].setdefault("auto_approve_eligible", True)
     if now is not None:
         add_directory(w, now)
+        refresh_demo_directory(w, now)
     return w
 
 

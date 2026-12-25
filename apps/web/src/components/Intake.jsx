@@ -430,13 +430,14 @@ export default function Intake({ctx, correction}) {
     </section>}
     {w.demo && !correction && new URLSearchParams(location.search).has("liveAI") && <section className="ops"><h2>{t("Live AI intake","إدخال بالذكاء الاصطناعي")}</h2><p>{t("Add a photo, recording or note. Analyze it, verify each reading, then submit for review. This separate practice uses real routing rules and simulated delivery. Automatic release starts off here.","أضف صورة أو تسجيلاً أو ملاحظة ثم تحقق من القياسات وأرسل للمراجعة في تجربة منفصلة مع محاكاة التسليم. الإفراج التلقائي معطل مبدئياً.")}</p><a href="/live">{t("Back to simulation","العودة للمحاكاة")}</a></section>}
     {w.demo && !correction && (
-      <div className="bar hint">
+      <div className="bar hint demo-inputs">
         {(note || d.lots.some(l=>l.name || l.grams)) && <small>{t("Draft saved in this tab","تم حفظ المسودة في علامة التبويب")}</small>}
         <div className="actions" style={{margin: 0}}>
           <Button type="button" onClick={() => setPosOpen(true)}><FileJson size={15}/>{t("POS import","نقاط البيع")}</Button>
+          <details><summary>{t("Practice scenarios","سيناريوهات التدريب")}</summary><div className="actions">
           <Practice t={t} scenario="hotel">{t("Fresh hotel practice · 42 kg ↗","تدريب الفندق · ٤٢ كغ ↖")}</Practice>
-          <Practice t={t}>{t("Full practice · 50 kg ↗","تدريب كامل · ٥٠ كغ ↖")}</Practice>
-          <Button type="button" onClick={() => { clearPhoto(); revise(n=>n+1); setReviewing(false); setKitchenId(defaultKitchen?.id || "custom"); set(makeSample(defaultKitchen)); setPreviewUrl("/demo-rice.jpg"); setNote(""); setSound(null); }}>{t("Load sample","تحميل المثال")}</Button><small>{t("Sample · AED 150 · resale allowed · current capacity","مثال · ١٥٠ درهماً · يسمح بالبيع · السعة الحالية")}</small>
+          <Practice t={t}>{t("Full practice · 50 kg ↗","تدريب كامل · ٥٠ كغ ↖")}</Practice></div></details>
+          <Button type="button" onClick={() => { clearPhoto(); revise(n=>n+1); setReviewing(false); setKitchenId(defaultKitchen?.id || "custom"); set(makeSample(defaultKitchen)); setPreviewUrl("/demo-rice.jpg"); setNote(""); setSound(null); }}>{t("Load sample","تحميل المثال")}</Button>{d.sample && <small>{t("Sample · AED 150 · resale allowed · current capacity","مثال · ١٥٠ درهماً · يسمح بالبيع · السعة الحالية")}</small>}
         </div>
       </div>
     )}
