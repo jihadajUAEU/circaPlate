@@ -148,7 +148,7 @@ def snapshot(w, role, partner, actor, now, members=None):
                 row.pop(private, None)
         if limited:
             row.pop("activity", None)
-            for field in ("photo_url", "analysis_summary", "agent_reason"):
+            for field in ("photo_url", "illustration", "analysis_summary", "agent_reason"):
                 row.pop(field, None)
             for leg in legs:
                 if role == "recipient":
@@ -700,6 +700,19 @@ async def report(bid: str, request: Request):
                  "Estimated meal equivalents (400 g)     "+str(m["meals"]),
                  "Confirmed diversion     %.1f%%"%(100*m["received"]/m["total"]),
                  "This report records receipts. It does not certify avoided emissions."]
+        if w["demo"] and "illustration" in b:
+            from datetime import datetime, timezone
+            leg = b["legs"][0]
+            def stamp(ts):
+                return datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+            lines.extend([
+                "Simulated handoff history",
+                b["site"]+" / "+b["lots"][0]["name"],
+                "Submitted "+stamp(b["created"])+" / "+leg["booking"],
+                "Pickup "+stamp(leg["collected"])+f' / {leg["pickup_temp"]:g} C',
+                "Delivery "+stamp(leg["delivered"])+" / "+leg["name"],
+                "Signed: "+leg["signature"],
+            ])
         breakdown = without_receipt(b)
         if breakdown:
             lines.append("Without receipt, by reason")

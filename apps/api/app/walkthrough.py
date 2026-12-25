@@ -45,7 +45,9 @@ def advance(w, step, now, batch_id=None):
         check(not w["batches"] and not w["version"], "Start in an empty simulation")
         w.update(fresh(True, now))
         if step == "practice":
-            for i, name in enumerate(["Lentil soup", "Vegetable stew", "Flatbread"]):
+            from app.seed.rescues import add_history
+            add_history(w, now)
+            for i, name in enumerate(["Vegetable stew", "Flatbread"], start=1):
                 b = submit(name, 4000)
                 run(b, "review", decisions=["release"], note="Simulation")
                 for action in ("accept", "book", "pickup", "receive")[:4-i*2]:

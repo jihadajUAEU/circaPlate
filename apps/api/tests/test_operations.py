@@ -71,7 +71,7 @@ class TestOperations(unittest.TestCase):
         self.c.headers["x-demo-role"]="analyst"
         for bucket in ("day","week","month"):
             report=self.c.get("/api/impact?period="+bucket+"&carbon=2&value=4").json()
-            self.assertEqual(report["carbon"],8)
+            self.assertEqual(report["carbon"],378)
             self.assertEqual(report["total"]["pending"],50000)
             self.assertEqual(report["total"]["diversion"],100)
         self.assertTrue(self.c.get("/api/impact?pdf=true").content.startswith(b"%PDF"))
@@ -222,6 +222,33 @@ class TestOperations(unittest.TestCase):
             self.assertEqual(sum(sum(l["split"].values()) for l in parent["legs"]), 38000)
             self.assertEqual(sum(next(l for l in parent["legs"] if l["partner"]=="shelter-a")["split"].values()), amount)
             self.assertTrue(all(l["status"]=="booked" for l in parent["legs"]))
+
+    def test_demo_history(self):
+        self.send("walkthrough", step="practice")
+        rows = [b for b in self.state()["batches"] if "illustration" in b]
+        self.assertEqual(sorted(b["illustration"] for b in rows), list(range(24)))
+        self.assertEqual(len({b["site"] for b in rows}), 24)
+        for b in rows:
+            self.assertEqual(b["status"], "completed")
+            self.assertEqual([e["action"] for e in b["events"]],
+                             ["submitted","decisions_recorded","plan_updated","accept","book","pickup","receive"])
+            leg, = b["legs"]
+            self.assertLess(b["created"], leg["collected"])
+            self.assertLess(leg["collected"], leg["delivered"])
+            self.assertLess(leg["delivered"], b["deadline"])
+            self.assertTrue(leg["signature"] and leg["booking"])
+            self.assertEqual(leg["received"], b["metrics"]["total"])
+            if leg.get("feed"):
+                self.assertTrue(b["lots"][0]["feed_reference"])
+            self.assertTrue(self.c.get("/api/report/"+b["id"]).content.startswith(b"%PDF"))
+        impact = self.c.get("/api/impact").json()["total"]
+        self.assertEqual([impact[k] for k in ("donated","sold","feed","recycled")], [137000,52000,61000,45000])
+        self.c.headers["x-demo"] = "e"*32
+        self.assertFalse(self.state()["batches"])
+        self.send("walkthrough", step="practice")
+        self.assertFalse({r["id"] for r in rows} & {b["id"] for b in self.state()["batches"]})
+        self.c.headers["Authorization"] = "Bearer manager"
+        self.assertFalse(self.state()["batches"])
 
     def test_practice(self):
         self.c.headers["x-demo-role"] = "recipient"
