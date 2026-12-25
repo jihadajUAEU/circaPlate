@@ -290,7 +290,7 @@ async def actions(request: Request, data: dict):
             w["version"] = data["version"]
         elif action == "walkthrough":
             from app.walkthrough import advance
-            bid = advance(w, data.get("step"), now)
+            bid = advance(w, data.get("step"), now, bid)
         elif action == "capacity":
             check(role == "recipient" and partner in w["partners"], "Recipient required")
             node = w["partners"][partner]

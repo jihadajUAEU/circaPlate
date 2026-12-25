@@ -3,7 +3,7 @@ from app.agents.workflow import Offer, new_batch, check, fresh, metrics, release
 from app.agents.orchestration import transition
 
 
-def advance(w, step, now):
+def advance(w, step, now, batch_id=None):
     check(w["demo"], "Simulation only")
 
     def run(b, action, **data):
@@ -22,8 +22,19 @@ def advance(w, step, now):
 
     def handoff(b, action):
         for leg in b["legs"]:
-            if leg["status"] != "cancelled":
+            if leg["status"] != "cancelled" and not (action == "accept" and leg["status"] == "accepted"):
                 run(b, action, leg=leg["id"], grams=sum(leg["split"].values()), note="Demo "+leg["id"])
+
+    if step == "deliver_reviewed":
+        check(isinstance(batch_id, str) and batch_id in w["batches"], "Choose a rescue")
+        b = w["batches"][batch_id]
+        check(b["id"] != w.get("scenario") and b["status"] == "awaiting_recipient"
+              and b["legs"] and all(l["status"] == "offered" for l in b["legs"])
+              and not any(l["left"] for l in b["lots"]), "Review and fully allocate the rescue first")
+        for action in ("accept", "book", "pickup", "receive"):
+            handoff(b, action)
+        check(b["status"] == "completed", "Delivery incomplete")
+        return b["id"]
 
     if step in ("practice", "intake"):
         check(not w["batches"] and not w["version"], "Start in an empty simulation")
@@ -46,10 +57,14 @@ def advance(w, step, now):
                 separate=True, note="Confirm dairy safety before release")
         elif step == "match":
             run(b, "review", decisions=["release"], note="Simulated supervisor verification")
-        elif step == "reroute":
+        elif step in ("reroute", "take_all", "take_ten"):
             leg = next((l for l in b["legs"] if l["partner"] == "shelter-a" and l["status"] == "offered"), None)
             check(leg, "No open offer at Shelter A")
-            run(b, "full", leg=leg["id"])
+            if step == "reroute":
+                run(b, "full", leg=leg["id"])
+            else:
+                amount = 10000 if step == "take_ten" else sum(leg["split"].values())
+                run(b, "accept", leg=leg["id"], grams=amount, note="Simulated shelter response")
         elif step in ("processor", "recover"):
             check(b["status"] == "completed" and len(b.get("separated", [])) == 1, "Complete the rice delivery first")
             held = w["batches"][b["separated"][0]]

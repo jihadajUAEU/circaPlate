@@ -126,6 +126,24 @@ class TestOperations(unittest.TestCase):
         self.send("walkthrough",422,step="recover")
         self.send("walkthrough", 422, step="practice")
 
+    def test_reviewed_demo_delivery(self):
+        self.submit(lots=[dict(LOT, grams=6000)])
+        self.send("walkthrough", 422, step="deliver_reviewed", batch=self.bid)
+        self.release()
+        self.send("walkthrough", step="deliver_reviewed", batch=self.bid)
+        self.assertEqual(self.state()["batches"][0]["metrics"]["received"], 6000)
+        self.send("walkthrough", 422, step="deliver_reviewed", batch=self.bid)
+
+    def test_shelter_options(self):
+        for choice, amount in [("take_all", 22000), ("take_ten", 10000)]:
+            self.c.headers["x-demo"] = uuid.uuid4().hex
+            for step in ("intake", "safety", "match", choice, "accept", "book"):
+                bid = self.send("walkthrough", step=step)["id"]
+            parent = next(b for b in self.state()["batches"] if b["id"] == bid)
+            self.assertEqual(sum(sum(l["split"].values()) for l in parent["legs"]), 38000)
+            self.assertEqual(sum(next(l for l in parent["legs"] if l["partner"]=="shelter-a")["split"].values()), amount)
+            self.assertTrue(all(l["status"]=="booked" for l in parent["legs"]))
+
     def test_practice(self):
         self.c.headers["x-demo-role"] = "recipient"
         self.send("walkthrough", 403, step="practice")
