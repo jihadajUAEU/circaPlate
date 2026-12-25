@@ -35,7 +35,7 @@ export default function DispatchDecision({b,ctx:{w,act,t}}) {
         <span><b>{n.name}</b><small>{kg(n.free)} {t("kg available","كغ متاح")} · {money(n.price,currency)} · {n.eta} {t("min","دقيقة")}</small></span>
       </label>)}
       <Link href="/network">{t("Find another recipient","البحث عن مستلم آخر")}</Link>
-      {!b.balance_held && <Button type="button" onClick={()=>act("hold_balance")}>{t("Hold for later","تعليق لوقت لاحق")}</Button>}
+      {!b.balance_held && <Button type="button" onClick={()=>act("hold_balance")}>{t("Hold unassigned balance","تعليق الكمية المتبقية")}</Button>}
       <h3>{t("Proposed split","التوزيع المقترح")}</h3>
       {assigned.map(l=><div className="bar" key={l.id}>{l.name}<b>{kg(amount(l))} {t("kg","كغ")}</b></div>)}
       {selected && <div className="bar">{selected.name}<b>{kg(selected.grams)} {t("kg","كغ")}</b></div>}

@@ -5,18 +5,24 @@ import {foodLabel} from "./foodLabels";
 import {MapPin} from "lucide-react";
 import {Badge, kg, money, status, post} from "./Workspace";
 
-function addRoadMap(L, map) {
+function addRoadMap(L, map, show) {
+  show("loading");
+  const ready=()=>{clearTimeout(timeout);show("")};
+  const timeout=setTimeout(fallback,6000);
+  let limit;
   const tiles = L.tileLayer("/api/maps/tile/{z}/{x}/{y}", {maxZoom: 19});
   let pending, credit, stopped = false;
   function fallback() {
     if (stopped) return;
     stopped = true;
+    clearTimeout(timeout);
+    limit=setTimeout(()=>show("failed"),6000);
     pending?.abort();
     tiles.remove();
     if (credit) map.attributionControl.removeAttribution(credit);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>',
-    }).addTo(map);
+    }).once("tileload",ready).addTo(map);
   }
   async function refresh() {
     if (stopped) return;
@@ -40,9 +46,9 @@ function addRoadMap(L, map) {
       if (!signal.aborted) fallback();
     }
   }
-  tiles.once("tileerror", fallback);
+  tiles.once("tileload",ready).once("tileerror", fallback);
   map.on("moveend", refresh);
-  map.once("unload", () => { stopped = true; pending?.abort(); });
+  map.once("unload", () => { clearTimeout(limit); clearTimeout(timeout); stopped = true; pending?.abort(); });
   refresh();
 }
 
@@ -68,6 +74,7 @@ function DriveEstimate({origin, destination, t}) {
 const COMMON_ALLERGENS = ["milk", "gluten", "nuts", "eggs", "soy", "fish", "shellfish", "sesame"];
 
 export function Locations({nodes, center, picking, pin, onPick}) {
+  const [state,show]=useState("loading");
   const root = useRef();
   const pinRef = useRef(null);
   const mapRef = useRef(null);
@@ -99,14 +106,14 @@ export function Locations({nodes, center, picking, pin, onPick}) {
       if (nodes.length) {
         map.fitBounds(nodes.map(n => [n.lat, n.lng]), {animate: false, maxZoom: 13, padding: [30, 30]});
       }
-      addRoadMap(L, map);
+      addRoadMap(L, map, show);
       map.on("click", e => {
         if (!onPick) return;
         const {lat, lng} = e.latlng;
         onPick(Number(lat.toFixed(5)), Number(lng.toFixed(5)));
       });
     }).catch(() => {
-      if (!closed && root.current) root.current.hidden = true;
+      if (!closed) show("failed");
     });
     return () => { closed = true; mapRef.current?.remove(); mapRef.current = null; };
   }, [sites, center[0], center[1], !!onPick]);
@@ -122,7 +129,7 @@ export function Locations({nodes, center, picking, pin, onPick}) {
     }).catch(() => {});
   }, [picking, pin?.[0], pin?.[1]]);
 
-  return <div className={"map" + (picking ? " picking" : "")} ref={root}/>;
+  return <>{state && <small className="map-state" role="status">{document.documentElement.lang==="ar"?(state==="loading"?"جار تحميل الخريطة…":"الخريطة غير متاحة"):(state==="loading"?"Loading map…":"Map unavailable. Use the site list.")}</small>}<div className={"map" + (picking ? " picking" : "")} ref={root}/></>;
 }
 
 export function Network({ctx: {w, t, act, can}}) {
@@ -133,6 +140,7 @@ export function Network({ctx: {w, t, act, can}}) {
   const origin = kitchens.find(k => k.id === kitchenId) || kitchens[0];
   const [edit, set] = useState(null);
   const [excludes, setExcludes] = useState([]);
+  const [issue,showIssue]=useState("");
   const [minimum,setMinimum] = useState("");
   const [map,setMap] = useState(()=>new URLSearchParams(location.search).get("view")==="map");
   const matches = w.partners.filter(n=>!minimum || (n.state==="available" && n.free>=Number(minimum)*1000));
@@ -140,6 +148,7 @@ export function Network({ctx: {w, t, act, can}}) {
   const tiers = [t("Charity","جمعية"), t("Buyer","مشترٍ"), t("Processor","معالج")];
 
   function startEdit(node) {
+    showIssue("");setMap(true);
     set(node);
     setExcludes(node.excludes || []);
     setCoords([node.lat ?? center[0], node.lng ?? center[1]]);
@@ -175,7 +184,8 @@ export function Network({ctx: {w, t, act, can}}) {
       <p>{t("Capacity & quotes refresh hourly.","تُحدّث السعة والأسعار كل ساعة.")}</p>
 
       {edit && (
-        <form key={edit.id || "new"} onSubmit={save} className="subform">
+        <form key={edit.id || "new"} onSubmit={save} className="subform" onInvalid={e=>showIssue(e.target.validationMessage)} onInput={()=>showIssue("")}>
+          {issue && <p role="alert">{issue}</p>}
           <div className="bar">
             <h3>{edit.id ? t("Update recipient","تحديث مستلم") : t("New recipient","مستلم جديد")}</h3>
             <span className="pill accent"><MapPin size={13}/> {t("Click map to pin:","انقر على الخريطة:")} {coords[0]}, {coords[1]}</span>
@@ -184,9 +194,9 @@ export function Network({ctx: {w, t, act, can}}) {
             <label>{t("Name","الاسم")}<input name="name" defaultValue={edit.name} required/></label>
             <label>{t("Type","النوع")}<select defaultValue={edit.tier || 1} name="tier">{tiers.map((v, i) => <option key={v} value={i + 1}>{v}</option>)}</select></label>
             <label>{t("Status","الحالة")}<select name="state" defaultValue={edit.state || "available"}>{["available","full","closed","suspended","unconfirmed"].map(s => <option key={s} value={s}>{status(s, t)}</option>)}</select></label>
-            <label>{t("Available kg","الكيلوغرامات المتاحة")}<input required name="free" type="number" step="any" defaultValue={edit.free != null ? edit.free / 1000 : ""}/></label>
-            <label>{t(`Quote (${cur})`,"السعر")}<input required name="price" type="number" step="any" defaultValue={edit.price != null ? edit.price / 100 : ""}/></label>
-            <label>{t("ETA (min)","الدقائق")}<input required name="eta" type="number" step="1" defaultValue={edit.eta ?? ""}/></label>
+            <label>{t("Available kg","الكيلوغرامات المتاحة")}<input required name="free" min="0" type="number" step="any" defaultValue={edit.free != null ? edit.free / 1000 : ""}/></label>
+            <label>{t(`Quote (${cur})`,"السعر")}<input required name="price" min="0" type="number" step="any" defaultValue={edit.price != null ? edit.price / 100 : ""}/></label>
+            <label>{t("ETA (min)","الدقائق")}<input required name="eta" min="1" type="number" step="1" defaultValue={edit.eta ?? ""}/></label>
             <label>{t("Quote for kitchen","المطبخ المحدد")}
               <input name="origin" list="saved-kitchens-list" defaultValue={edit.origin || kitchens[0]?.name || ""} required={!w.demo}/>
               <datalist id="saved-kitchens-list">{kitchens.map(k => <option key={k.id} value={k.name}/>)}</datalist>

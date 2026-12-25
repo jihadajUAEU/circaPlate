@@ -141,7 +141,7 @@ function Route({ctx: {w, t, can, act, setError, load, ai}, l, b, onPrompt, onSho
 
   return (
     <div className="route">
-      <div className="bar"><b>{l.name} · {kg(total)} {t("kg","كغ")}</b><Badge s={l.status} t={t}/></div>
+      <div className="bar"><b>{l.name} · {kg(total)} {t("kg","كغ")}</b><small>{t("Tier","المستوى")} {l.tier} · {t(["","Donation","Sale","Recovery"][l.tier],["","تبرع","بيع","تدوير"][l.tier])}</small><Badge s={l.status} t={t}/></div>
       <p>{Object.entries(l.split).filter(([, v]) => v).map(([i, v]) => b.lots[i]?.name + " " + kg(v) + t(" kg"," كغ")).join(t(", ","، "))} · {money(l.price, cur)} · {l.eta} {t("min","دقيقة")} · {l.distance} {t("km","كم")}</p>
       {l.status==="picked" && can("receive") && weight!=="" && Number(weight)!==Number(kg(total)) && <p role="status">{t("Received weight differs from the booked load. Verify before confirming.","الوزن مختلف، تحقق قبل التأكيد")}</p>}
       {l.booking && <small>{t("Carrier ref:","مرجع الناقل:")} {l.booking}</small>}
@@ -323,7 +323,7 @@ export default function Case({ctx}) {
   return <>
     {b.parent && <p><Link href={"/rescues/"+b.parent}>{t("Original rescue","الطلب الأصلي")} · {b.parent}</Link></p>}
     {b.separated?.map(child=><p key={child}><Link href={"/rescues/"+child}>{t("Separate review","مراجعة منفصلة")} · {child}</Link></p>)}
-    {review && can("request_checks") && <SafetyReview ctx={ctx} b={b} key={b.id+":"+b.lots.length}/>}
+    {review && can("request_checks") && !b.eligible.every(Boolean) && <SafetyReview ctx={ctx} b={b} key={b.id+":"+b.lots.length}/>}
     {["partial","unplaced"].includes(b.status) && can("replan") && <DispatchDecision b={b} ctx={ctx} key={w.version}/>}
     <section className="case-head" data-role={w.role}>
       {w.demo && w.role==="demo" && active && <small>{t("Next role","الدور التالي")} · {{
@@ -360,16 +360,16 @@ export default function Case({ctx}) {
 
       <div className="actions">
         {active && can("pause") && b.status !== "correction" && b.status !== "paused" && (
-          <Button type="button" onClick={() => promptReason("pause", t("Put rescue on hold","تعليق الطلب"), t("Reason for hold","سبب التعليق"))}>{t("Put on hold","تعليق")}</Button>
+          <Button type="button" onClick={() => promptReason("pause", t("Put rescue on hold","تعليق الطلب"), t("Reason for hold","سبب التعليق"))}>{t("Pause entire rescue","تعليق الطلب بالكامل")}</Button>
         )}
         {b.status === "paused" && can("resume") && (
           <Button type="button" className="button" onClick={() => promptReason("resume", t("Resume after review","متابعة بعد المراجعة"), t("Supervisor clearance reference","مرجع موافقة المشرف"))}>{t("Resume after review","متابعة")}</Button>
         )}
         {active && b.legs.every(l => ["accepted","offered","cancelled"].includes(l.status)) && can("cancel") && (
-          <Button type="button" onClick={() => promptReason("cancel", t("Cancel rescue","إلغاء الطلب"), t("Cancellation reason","سبب الإلغاء"))}>{t("Cancel rescue","إلغاء الطلب")}</Button>
+          <Button type="button" className="danger" onClick={() => promptReason("cancel", t("Cancel rescue","إلغاء الطلب"), t("Cancellation reason","سبب الإلغاء"))}>{t("Cancel rescue","إلغاء الطلب")}</Button>
         )}
         {(active || b.status === "completed") && can("recall") && (
-          <Button type="button" onClick={() => promptReason("recall", t("Recall and stop distribution","استرجاع وإيقاف التوزيع"), t("Recall reason & incident reference","سبب الاسترجاع والمرجع"))}>{t("Recall and stop","استرجاع وإيقاف")}</Button>
+          <Button type="button" className="danger" onClick={() => promptReason("recall", t("Recall and stop distribution","استرجاع وإيقاف التوزيع"), t("Recall reason & incident reference","سبب الاسترجاع والمرجع"))}>{t("Recall and stop","استرجاع وإيقاف")}</Button>
         )}
       </div>
     </section>
@@ -466,6 +466,7 @@ export default function Case({ctx}) {
               ) : <small>{status(l.decision, t)}</small>}
             </div>
           );})}
+          {review && can("request_checks") && b.eligible.every(Boolean) && <details><summary>{t("Request additional kitchen checks","طلب فحوص إضافية")}</summary><SafetyReview ctx={ctx} b={b}/></details>}
           {review && can("review") && <a className="queue-action" href="#decisions">{t("Back to decisions","الرجوع إلى القرارات")} ↑</a>}
           {ctx.ai && active && ["demo","admin","supervisor","chef","operations"].includes(w.role) && (
             <div className="agent-card">

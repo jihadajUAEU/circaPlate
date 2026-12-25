@@ -337,3 +337,35 @@ nav a.current {font-weight:650}
   .check-step .actions button {padding-inline:10px}
   .guided-grid .capture-card .photo-preview img {height:72px;object-fit:cover}
 }
+.skip-link{position:fixed;inset-inline-start:1rem;top:-200px;z-index:9999;background:var(--bg);padding:12px}
+.skip-link:focus{top:1rem}
+#workspace-content:focus{outline:none}
+.workspace select{padding-inline-end:32px;max-width:100%;text-overflow:ellipsis}
+.workspace button.danger{color:#b42318;border:1px solid #f6b8b4;background:#fff1f0}
+.dark .workspace button.danger{color:#ffbbb4;background:#421e25;border-color:#8f3737}
+.approval-table td:nth-child(2){white-space:nowrap}
+.tour-launch{background:linear-gradient(105deg,#347cff12,transparent);border-inline-start:3px solid #397dff}
+.tour-launch small,.tour small{display:block}
+.tour{display:grid;gap:16px;padding:4px;min-width:0}
+.tour progress{width:100%;accent-color:#2874ff}
+.tour .bar,.tour-launch.bar,.tour-launch .bar{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin:0}
+.tour .bar{padding-block:5px}
+.tour-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tour-metrics>div{background:#3379fa12;border-radius:10px;padding:12px}
+.tour-metrics strong{font-size:18px;font-variant-numeric:tabular-nums}
+.tour-log{max-height:145px;overflow:auto;font-size:14px}
+.tour-log .bar{border-top:1px solid var(--line)}
+.map-state{display:block;padding:6px;background:#3379fa10}
+.dark .map .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.83)}
+@media(max-width:480px){
+.tour-metrics{grid-template-columns:1fr 1fr}
+.workspace .stats.overview-stats{grid-template-columns:1fr}
+.workspace .stats.overview-stats>div{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px}
+.workspace .overview-stats strong{margin-inline-start:auto}
+.tour-launch.bar{display:grid;grid-template-columns:minmax(0,1fr)}
+}
+dialog.modal-dialog:has(.tour){width:min(92vw,710px)}
+.workspace .tour-launch{margin-bottom:16px}
+.workspace .operator-access{white-space:nowrap;font-size:13px}
+@media(max-width:600px){.workspace .operator-access{display:none}.tour-metrics strong{font-size:16px}}
+@media(min-width:481px) and (max-width:680px){.tour-metrics{grid-template-columns:1fr 1fr}}

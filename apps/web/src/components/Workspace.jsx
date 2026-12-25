@@ -1,4 +1,5 @@
 "use client";
+import {DemoTools,MyRuns} from "./DemoTools";
 import {Button} from "./ui/button";
 import {useEffect, useState, useRef} from "react";
 import {usePathname, useRouter} from "next/navigation";
@@ -90,8 +91,8 @@ export function Badge({s, t}) { return <span className={"badge "+s}>{status(s, t
 
 export async function api(path, options = {}) {
   const key = sessionStorage.getItem("operator");
-  const demo = localStorage.getItem("demo") || crypto.randomUUID();
-  localStorage.setItem("demo", demo);
+  const demo = sessionStorage.getItem("practice") || localStorage.getItem("demo") || crypto.randomUUID();
+  if (!sessionStorage.getItem("practice")) localStorage.setItem("demo", demo);
   const headers = key ? {Authorization: "Bearer " + key} : {"X-Demo": demo};
   if (!key) {
     const demoRole = sessionStorage.getItem("demoRole") || "";
@@ -119,10 +120,12 @@ function Ledger({rows, t, tz, empty, reports, setError}) {
     <Collections rows={rows} t={t} tz={tz} reports={reports} setError={setError}/>
     {!reports && <div className="scroll desktop-ledger"><table><thead><tr>{[t("Kitchen / rescue","المطبخ والطلب"),t("Deadline","الموعد"),t("Offered","المعروض"),t("Received","المستلم"),t("Status","الحالة"),""].map(x=><th key={x}>{x}</th>)}</tr></thead>
     <tbody>{rows.map(b=><tr key={b.id}><td><Link className="food-title" href={"/rescues/"+b.id}><FoodThumbnail batch={b}/><span>{b.site}<small>{b.id} · {b.lots.map(l=>l.name).join(", ")}</small></span></Link></td>
-    <td>{time(b.deadline, tz, t)}</td><td>{kg(b.metrics.total)} {t("kg","كغ")}</td><td>{kg(b.metrics.received)} {t("kg","كغ")}</td><td><Badge s={b.status} t={t}/></td><td><Link aria-label={b.id} href={"/rescues/"+b.id}><ChevronRight size={17}/></Link></td></tr>)}</tbody></table></div>}</>;
+    <td>{time(b.deadline, tz, t)}</td><td>{kg(b.metrics.total)} {t("kg","كغ")}</td><td>{kg(b.metrics.received)} {t("kg","كغ")}</td><td><Badge s={b.status} t={t}/></td><td><ChevronRight aria-hidden size={17}/></td></tr>)}</tbody></table></div>}</>;
 }
 
 const loadGrams = leg => Object.values(leg.split).reduce((n,v)=>n+v,0);
+const approval = b => ["review","paused","discrepancy"].includes(b.status) || readyToClose(b);
+const dispatch = b => !terminal.includes(b.status) && (["partial","unplaced"].includes(b.status) || b.legs.some(l => !["cancelled","received"].includes(l.status)));
 const readyToClose = b => ["partial","unplaced"].includes(b.status) &&
   b.legs.every(l => ["received","cancelled"].includes(l.status));
 
@@ -131,7 +134,7 @@ function RecentRescues({rows,t,tz}) {
   return <>
     <Collections rows={rows} t={t} tz={tz}/>
     <div className="scroll desktop-ledger"><table>
-      <thead><tr>{["ID", t("Source","المصدر"), t("Recipient","المستلم"), t("Weight","الوزن"), t("Status","الحالة")].map(label=><th key={label}>{label}</th>)}</tr></thead>
+      <thead><tr>{[t("ID","المعرّف"), t("Source","المصدر"), t("Recipient","المستلم"), t("Weight","الوزن"), t("Status","الحالة")].map(label=><th key={label}>{label}</th>)}</tr></thead>
       <tbody>{rows.map(b=><tr key={b.id}>
         <td><Link href={"/rescues/"+b.id}>{b.id}</Link></td>
         <td>{b.site}</td>
@@ -169,7 +172,7 @@ function Dashboard({ctx}) {
   // Role-specific attention queue
   const queue = pending.filter(b => {
     if (w.role === "chef") return ["correction", "review", "booked", "in_transit"].includes(b.status);
-    if (w.role === "supervisor") return readyToClose(b) || ["review", "paused", "discrepancy"].includes(b.status);
+    if (w.role === "supervisor") return approval(b);
     if (w.role === "operations") return ["booking_required", "partial", "unplaced", "awaiting_recipient"].includes(b.status);
     if (w.role === "recipient") return b.legs.some(l => ["offered", "picked", "discrepancy"].includes(l.status));
     if (w.role === "courier") return b.legs.some(l => ["booked", "picked"].includes(l.status));
@@ -187,23 +190,25 @@ function Dashboard({ctx}) {
   ];
 
   const list = section === "dispatch"
-    ? pending.filter(b => ["partial","unplaced"].includes(b.status) || b.legs.some(l => !["cancelled","received"].includes(l.status)))
+    ? pending.filter(dispatch)
     : section === "approvals"
-      ? pending.filter(b => ["review","paused","correction","discrepancy"].includes(b.status) || readyToClose(b))
+      ? pending.filter(approval)
       : rows;
 
+  if (w.role==="courier" && (!section || section==="dispatch")) return <MyRuns ctx={ctx} rows={queue}/>;
   if (section === "reports") {
-    return <section><h2>{t("Reconciled collections","الطلبات المكتملة")}</h2>{completed.length>1 && <div className="fields">
+    return <section><h2>{t("Reconciled collections","الطلبات المكتملة")}</h2>{completed.length>0 && <div className="fields">
         <label>{t("Kitchen","المطبخ")}<input type="search" value={search} onChange={e=>setSearch(e.target.value)}/></label>
         <label>{t("Delivery date","تاريخ التسليم")}<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label>
       </div>}
-      <Ledger reports setError={ctx.setError} rows={completed.filter(b=>completed.length<2 || (b.site.toLowerCase().includes(search.toLowerCase()) && (!date || new Intl.DateTimeFormat("sv-SE",{timeZone:tz}).format(lastReceipt(b)*1000)===date)))} t={t} tz={tz}/></section>;
+      {!completed.length && <p>{t("Confirm receipt and reconcile any weight differences to unlock the impact PDF.","أكد الاستلام وسوّ فروق الوزن لتنزيل تقرير الأثر.")}</p>}
+      <Ledger reports setError={ctx.setError} rows={completed.filter(b=>(b.site.toLowerCase().includes(search.toLowerCase()) && (!date || new Intl.DateTimeFormat("sv-SE",{timeZone:tz}).format(lastReceipt(b)*1000)===date)))} t={t} tz={tz}/></section>;
   }
   if (section === "messages") {
     return <section><h2>{t("Partner messages","رسائل الشركاء")}</h2>
       {!w.messages.length && <p className="empty">{t("No messages yet. Partner offers and delivery updates appear here.","لا توجد رسائل.")}</p>}
       {[...w.messages].reverse().map((m, i) => <article key={i}>
-        <div>{m.batch ? <Link href={"/rescues/" + m.batch}>{m.body}</Link> : m.body}<small>{time(m.at, tz, t)} · {status(m.status, t)}</small></div>
+        <div>{m.batch ? <Link href={"/rescues/" + m.batch}>{w.partners.find(p=>p.id===m.partner)?.name || t("Partner","الشريك")} · {m.leg ? m.body.replace(m.leg,"") : m.body}</Link> : m.body}<small>{time(m.at, tz, t)} · {status(m.status, t)}</small></div>
         {can("notify") && ["pending","failed"].includes(m.status) && rows.some(b => b.id === m.batch && b.legs.some(l => l.id === m.leg && l.status === "offered")) &&
           <Button type="button" onClick={() => ctx.act("notify", {batch: m.batch, leg: m.leg})}>{t("Send offer","إرسال العرض")}</Button>}
       </article>)}
@@ -241,12 +246,15 @@ function Dashboard({ctx}) {
       <div>
         <span className="pill accent"><ShieldCheck size={14}/> {t(roleMeta.en, roleMeta.ar)}{w.partner ? ` · ${site}` : ""}</span>
         <p>{t(...roleMeta.desc)}</p>
+        {!section && queue.length>0 && ["supervisor","recipient","operations"].includes(w.role) &&
+          <Link className="queue-action" href={"/rescues/"+queue[0].id}>{w.role==="supervisor"?t("Review next","راجع التالي"):w.role==="recipient"?t("Open next delivery","عرض التوصيل التالي"):t("Open next dispatch","عرض النقل التالي")} →</Link>}
+        {!section && w.role==="analyst" && <Link href="/esg">{t("View verified impact","عرض الأثر المؤكد")}</Link>}
       </div>
     </div>
 
     {overview && <div className="stats overview-stats">
       <div><Box/><span>{t("Active rescues","الطلبات النشطة")}</span><strong>{pending.length}</strong></div>
-      <div><Clock3/><span>{t("Awaiting review","بانتظار المراجعة")}</span><strong>{pending.filter(b=>b.status==="review").length}</strong></div>
+      <div><Clock3/><span>{t("Approval queue","بانتظار المراجعة")}</span><strong>{pending.filter(approval).length}</strong></div>
       <div><Layers/><span>{t("Food rescued","الطعام المُنقذ")}</span><strong>{kg(sum("received"))} {t("kg","كغ")}</strong>
         {sum("total")>0 && <small><b>{diversion}</b> {t("of offered weight","من الوزن المعروض")}</small>}</div>
     </div>}
@@ -279,7 +287,8 @@ function Dashboard({ctx}) {
     ) : (
       <div className={showCapacity ? "split overview-grid" : ""}>
         <section>
-          <h2>{queueHeading} <em>{queue.length}</em></h2>
+          <h2>{queueHeading} <em>{queue.length>6?"6 / ":""}{queue.length}</em></h2>
+          {queue.length>6 && <Link href={w.role==="supervisor"?"/approvals":"/rescues"}>{t("View all","عرض الكل")}</Link>}
           {!queue.length && <div className="blank"><Check/><h3>{t("All clear","لا توجد مهام معلقة")}</h3>
             <p>{prompts[w.role] || t("No pending actions.","لا توجد مهام")}{site && <> · {site}</>}</p>
             {site && w.demo && <Button type="button" onClick={()=>{
@@ -341,10 +350,12 @@ function SettingsView({ctx, health, changeKey, onResetRequest}) {
   const {w, t, act} = ctx;
   const isAdmin = ["admin","demo"].includes(w.role);
   const canKitchen = isAdmin || w.role === "operations";
+  const [fieldIssue,showIssue]=useState("");
   const [panel,setPanel] = useState(()=>{
-    const tab = new URLSearchParams(location.search).get("panel");
+    const params=new URLSearchParams(location.search);
+    const tab = params.get("tab") || params.get("panel");
     if (tab==="access" || !canKitchen) return "access";
-    return isAdmin && tab==="team" ? "team" : "kitchens";
+    return isAdmin && ["team","region"].includes(tab) ? tab : "kitchens";
   });
   const [showKey, setShowKey] = useState(false);
   const [newKeyResult, setNewKeyResult] = useState(null);
@@ -401,7 +412,7 @@ function SettingsView({ctx, health, changeKey, onResetRequest}) {
   return <>
     {canKitchen && <div className="chip-row settings-tabs">
       {[["kitchens",t("Kitchens","المطابخ")],["access",t("Access","الدخول")],...(isAdmin?[["team",t("Team","الفريق")],["region",t("Region","المنطقة")]]:[])].map(([id,label])=>
-        <Button key={id} aria-pressed={id===panel} className={"chip"+(id===panel?" active":"")} onClick={()=>setPanel(id)}>{label}</Button>)}
+        <Button key={id} aria-pressed={id===panel} className={"chip"+(id===panel?" active":"")} onClick={()=>{setPanel(id);history.replaceState(history.state,"","?tab="+id)}}>{label}</Button>)}
     </div>}
     <section hidden={canKitchen && panel!=="access"}>
       <h2>{t("Workspace access","الدخول")}</h2>
@@ -431,10 +442,11 @@ function SettingsView({ctx, health, changeKey, onResetRequest}) {
       <section className="kitchen-editor" hidden={panel!=="kitchens"}>
         <h2><ChefHat size={18} style={{verticalAlign:"-3px", marginInlineEnd:6}}/>{t("Saved kitchens","المطابخ المحفوظة")}</h2>
         <p>{t("Defaults auto-fill location and transport limit at intake.","تُعبّأ المواقع والميزانية تلقائياً عند الإدخال.")}</p>
-        <form onSubmit={addKitchen} className="subform">
+        <form onSubmit={addKitchen} className="subform" onInvalid={e=>showIssue(e.target.validationMessage)} onInput={()=>showIssue("")}>
+          {fieldIssue && <p role="alert">{fieldIssue}</p>}
           <h3>{t("Add saved kitchen","إضافة مطبخ")}</h3>
           <div className="fields">
-            <label>{t("Kitchen name","اسم المطبخ")}<input required value={kForm.name} onChange={e => setKForm({...kForm, name: e.target.value})} placeholder="Main Banquet Kitchen"/></label>
+            <label>{t("Kitchen name","اسم المطبخ")}<input required pattern=".*\S.*" maxLength={120} value={kForm.name} onChange={e => setKForm({...kForm, name: e.target.value})} placeholder="Main Banquet Kitchen"/></label>
             <label>{t("Address / Wing","العنوان")}<input value={kForm.address} onChange={e => setKForm({...kForm, address: e.target.value})} placeholder="Level 2, East Wing"/></label>
             <label>{t("Default window (min)","المهلة الافتراضية")}<input type="number" required min={5} max={1440} value={kForm.minutes} onChange={e => setKForm({...kForm, minutes: e.target.value})}/></label>
             <label>{t(`Default budget (${w.settings?.currency || "AED"})`,"الميزانية الافتراضية")}<input type="number" required min={0} step="0.01" value={kForm.budget} onChange={e => setKForm({...kForm, budget: e.target.value})}/></label>
@@ -594,6 +606,7 @@ export default function Workspace() {
   }
 
   function switchDemoRole(nextRole, nextPartner) {
+    setW(null);
     setDemoRole(nextRole);
     sessionStorage.setItem("demoRole", nextRole);
     if (nextPartner !== undefined) {
@@ -611,10 +624,11 @@ export default function Workspace() {
 
   const can = a => ["demo","admin"].includes(w?.role) || w?.permissions?.includes(a);
   const ctx = {w, t, ar, can, busy, ai: health?.extraction, section, id, act, router, setError, load};
-  const visibleNav = NAV_ITEMS.filter(item => !w || item.roles.includes(w.role));
+  const visibleNav = NAV_ITEMS.filter(item => w && item.roles.includes(w.role));
   const navMatch = NAV_ITEMS.find(n => n.url === (section || ""));
+  const blocked=w && navMatch && (section==="intake"?!can("submit"):!navMatch.roles.includes(w.role));
   const currentBatch = id && w?.batches?.find(b=>b.id===id);
-  const title = !section ? t("Rescue overview","نظرة عامة على الإنقاذ") : section === "handoff" ? t("Handoff","التسليم") : id || (navMatch ? t(navMatch.en, navMatch.ar) : t("New rescue","طلب جديد"));
+  const title = blocked ? t("Access restricted","الوصول مقيد") : !section ? t("Rescue overview","نظرة عامة على الإنقاذ") : section === "handoff" ? t("Handoff","التسليم") : id || (navMatch ? t(navMatch.en, navMatch.ar) : t("New rescue","طلب جديد"));
   const tz = w?.settings?.timezone || "Asia/Dubai";
   const cityLabel = w?.settings?.city || "Global Hub";
 
@@ -626,10 +640,11 @@ export default function Workspace() {
   }
 
   const questions = can("answer_checks") ? w?.batches.filter(b=>b.status==="correction" && b.kitchen_request).length : 0;
-  const reviewCount = w?.batches.filter(b => ["review","discrepancy","paused"].includes(b.status) || readyToClose(b)).length || 0;
-  const dispatchCount = w?.batches.filter(b => ["booking_required","partial","unplaced"].includes(b.status)).length || 0;
+  const reviewCount = w?.batches.filter(approval).length || 0;
+  const dispatchCount = w?.batches.filter(b=>w.role==="courier"?b.legs.some(l=>["booked","picked"].includes(l.status)):dispatch(b)).length || 0;
 
   return <div className="workspace">
+    <a className="skip-link" href="#workspace-content">{t("Skip to content","تخطي إلى المحتوى")}</a>
     <aside className={open ? "open" : ""}>
       <div className="brand"><Leaf/>CircaPlate<Button type="button" className="mobile" aria-label={t("Close","إغلاق")} onClick={() => setOpen(false)}><X/></Button></div>
       <nav aria-label={t("Primary","التنقل الرئيسي")}>
@@ -643,7 +658,7 @@ export default function Workspace() {
         })}
       </nav>
       <footer>
-        <MapPin size={16}/> {cityLabel} · {w?.settings?.currency || "AED"}
+        <MapPin size={16}/> {w && cityLabel+" · "+(w.settings?.currency || "AED")}
         <small>{w?.actor || w?.role}</small>
       </footer>
     </aside>
@@ -665,23 +680,26 @@ export default function Workspace() {
           </div>
         )}
         <span className="spacer"/>
+        {w?.demo && !section && <Link className="operator-access" href="/settings?tab=access">{t("Sign in","دخول")}</Link>}
         {!!questions && <Link className="mode" role="status" href="/#questions">{t("Requests","طلبات")} · {questions}</Link>}
         <Button type="button" onClick={load} title={t("Refresh","تحديث")} aria-label={t("Refresh","تحديث")}><RefreshCw size={17}/></Button>
         <Button type="button" onClick={() => { setDark(!dark); localStorage.theme = dark ? "light" : "dark"; }} title={t("Theme","المظهر")} aria-label={t("Toggle theme","تغيير المظهر")}>{dark ? <Sun size={18}/> : <Moon size={18}/>}</Button>
         <Button type="button" onClick={() => { setAr(!ar); localStorage.lang = ar ? "en" : "ar"; }}><Globe size={16}/>{ar ? "EN" : "عربي"}</Button>
       </header>
-      <div className="content">
+      <div className="content" id="workspace-content" tabIndex={-1}>
+        {id && section==="rescues" && <Link href="/rescues">{t("← Rescues","الطلبات →")}</Link>}
         <div className="bar heading">
           <div>
             {currentBatch ? <div className="food-title"><FoodThumbnail batch={currentBatch}/><div>
               <h1>{currentBatch.lots[0]?.name || title}{currentBatch.lots.length>1 ? " +"+(currentBatch.lots.length-1):""}</h1>
               <small>{currentBatch.site} · {title}</small></div></div> : <h1>{title}</h1>}
-            {!currentBatch && <small>{w && time(w.now, tz, t)} · {w?.settings?.timezone || "UTC"}</small>}
+            {w && !currentBatch && <small>{w && time(w.now, tz, t)} · {w?.settings?.timezone || "UTC"}</small>}
           </div>
-          {w && can("submit") && !["intake","settings","network"].includes(section) && <Link className="button" href="/intake"><Plus size={17}/>{t("New rescue","طلب جديد")}</Link>}
+          {w && can("submit") && !id && ["","rescues"].includes(section||"") && <Link className="button" href="/intake"><Plus size={17}/>{t("New rescue","طلب جديد")}</Link>}
         </div>
         {error && <div className="alert" role="alert">{error} <Button type="button" onClick={load}>{t("Refresh","تحديث")}</Button>{!w && <Button type="button" onClick={() => changeKey("")}>Demo</Button>}</div>}
-        {w ? <fieldset disabled={busy}>
+        {blocked ? <section role="alert"><h2>{t("Unavailable for this role","غير متاح لهذا الدور")}</h2><Link href="/">{t("Return to overview","العودة للرئيسية")}</Link></section> : w ? <fieldset disabled={busy}>
+          {w.demo && (!section || section==="reports") && <DemoTools ctx={ctx}/>}
           {section === "settings" ? <SettingsView key={w.role} ctx={ctx} health={health} changeKey={changeKey} onResetRequest={() => setConfirmReset(true)}/>
             : section === "network" ? <Network ctx={ctx}/>
             : section === "intake" ? <Intake ctx={ctx}/>

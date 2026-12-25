@@ -25,3 +25,4 @@ curl --retry-connrefused --retry 8 --retry-delay 2 -fsS http://127.0.0.1:3000/ap
 python "$root/infra/browser_test.py"
 python "$root/infra/correction_test.py"
 python "$root/infra/guided_test.py"
+python "$root/infra/demo_test.py"

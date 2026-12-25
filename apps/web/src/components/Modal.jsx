@@ -65,7 +65,7 @@ export function Modal({open, onClose, title, children, maxWidth = 520}) {
       {...{closedby: "any"}}
     >
       <div className="modal-head">
-        <h1 id={titleId} className="modal-title">{title}</h1>
+        <h2 id={titleId} className="modal-title">{title}</h2>
         <Button type="button" className="icon-btn" aria-label="Close" onClick={() => ref.current?.close()}>
           <X size={18}/>
         </Button>

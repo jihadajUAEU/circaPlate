@@ -109,6 +109,7 @@ export default function Intake({ctx, correction}) {
   const [analysis, setAnalysis] = useState(null);
   const [dragOver, setDragOver] = useState(false);
   const [posOpen, setPosOpen] = useState(false);
+  const [posError,setPosError] = useState("");
   const [posText, setPosText] = useState("");
   const [customAllergen, setCustomAllergen] = useState({});
   const [autoRelease, setAutoRelease] = useState(w.settings?.auto_approve_eligible !== false);
@@ -116,7 +117,7 @@ export default function Intake({ctx, correction}) {
   const fileInput = useRef(null);
   const cameraInput = useRef(null);
   const rec = useRef(null);
-  const key = "draft_v3:" + localStorage.getItem("demo") + ":" + w.demo + ":" + (correction?.id || (w.demo && new URLSearchParams(location.search).has("sample")?"sample":""));
+  const key = "draft_v3:" + (sessionStorage.getItem("practice") || localStorage.getItem("demo")) + ":" + w.demo + ":" + (correction?.id || (w.demo && new URLSearchParams(location.search).has("sample")?"sample":""));
 
   useEffect(() => {
     const saved = sessionStorage.getItem(key);
@@ -286,7 +287,11 @@ export default function Intake({ctx, correction}) {
     e.preventDefault();
     try {
       const rows = JSON.parse(posText).near_expiry_items;
-      if (!Array.isArray(rows) || !rows.length || rows.some(x => typeof x.dish !== "string" || !(x.weight_kg > 0))) {
+      if (!Array.isArray(rows) || !rows.length || rows.length>30 || rows.some(x =>
+          typeof x?.dish !== "string" || !x.dish.trim() || x.dish.length>100 ||
+          !Number.isFinite(x.weight_kg) || x.weight_kg<0.001 || x.weight_kg>10000 ||
+          (x.allergens!=null && (!Array.isArray(x.allergens) || x.allergens.some(a=>typeof a!=="string"))) ||
+          [x.hold_temp_c,x.temp_c,x.hours_held].some(v=>v!=null && !Number.isFinite(v)))) {
         throw Error("Expected near_expiry_items array with dish and weight_kg");
       }
       const activeKitchen = kitchens.find(k => k.id === kitchenId) || defaultKitchen;
@@ -302,10 +307,11 @@ export default function Intake({ctx, correction}) {
       });
       clearPhoto();
       setPosOpen(false);
-      setPosText("");
+      setPosText(""); setPosError("");
       setError("");
     } catch (err) {
-      setError(err.message);
+      setPosError(!posText.trim()?t("Paste your POS data or load the sample.","ألصق بيانات البيع أو استخدم المثال"):
+        t("Check the JSON. Include 1–30 items with a dish name and positive numeric weight_kg. See sample below.","تحقق من البيانات وأدخل الاسم والوزن لكل صنف وفق المثال."));
     }
   }
 
@@ -471,7 +477,7 @@ export default function Intake({ctx, correction}) {
           )}
 
           <details className="capture-extra" open={!!file || !!note || !!sound || recording}>
-          <summary>{t("Add note or voice memo","إضافة ملاحظة أو تسجيل")}</summary>
+          <summary>{t("Add a voice memo or note","إضافة ملاحظة أو تسجيل")}</summary>
           <div className="capture-note">
             <label htmlFor="ai-note">{t("Note or voice memo","ملاحظة أو صوت")}</label>
             <div className="note-row">
@@ -764,9 +770,11 @@ export default function Intake({ctx, correction}) {
       <Button type="button" variant="primary" onClick={()=>{applyAnalysis(analysis);setReapply(false);}}>{t("Replace lots","استبدال الأصناف")}</Button></div>
     </Modal>
     <Modal open={posOpen} onClose={() => setPosOpen(false)} title={t("Import from POS JSON","استيراد من نقاط البيع")}>
-      <form onSubmit={importPos}>
+      <form noValidate onSubmit={importPos}>
         <label htmlFor="pos-json">{t("Paste POS payload with near_expiry_items","ألصق بيانات JSON")}</label>
-        <textarea id="pos-json" rows={6} required placeholder='{"near_expiry_items":[{"dish":"Vegetable rice","weight_kg":12}]}' value={posText} onChange={e => setPosText(e.target.value)}/>
+        <textarea id="pos-json" rows={6} required placeholder='{"near_expiry_items":[{"dish":"Vegetable rice","weight_kg":12}]}' value={posText} onChange={e => {setPosError("");setPosText(e.target.value)}}/>
+        {posError && <p role="alert">{posError}</p>}
+        <Button type="button" onClick={()=>{setPosError("");setPosText(JSON.stringify({near_expiry_items:[{dish:"Vegetable rice",weight_kg:12}]},null,2))}}>{t("Paste sample","استخدام مثال")}</Button>
         <div className="modal-actions">
           <Button type="button" onClick={() => setPosOpen(false)}>{t("Cancel","إلغاء")}</Button>
           <Button type="submit" className="button">{t("Load lots","تحميل الأصناف")}</Button>
