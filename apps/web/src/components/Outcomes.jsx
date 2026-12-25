@@ -42,7 +42,7 @@ export function Receipt({b, t, setError}) {
   }
   return <div className="receipt">
     {b.consolidated && <><b>{t("Live Rescue · original and linked receipts","الإنقاذ المباشر · الإيصالات المرتبطة")}</b>
-      <span>{b.consolidated.meals} {t("meal equivalents","وجبة مكافئة")} · {b.consolidated.receipts.length} {t("receipts","إيصالات")}</span>
+      <span>{b.consolidated.meals} {t("meal equivalents","وجبة مكافئة")} · {b.consolidated.receipts.length} {b.consolidated.receipts.length===1?t("receipt","إيصال"):t("receipts","إيصالات")}</span>
       <span>{[[t("Donated","تبرعات"),"donated"],[t("Sold","مبيعات"),"sold"],[t("Animal feed","علف حيواني"),"feed"],[t("Compost","تسميد"),"recycled"]].map(([name,key])=>name+" "+(b.consolidated[key]||0)/1000+t(" kg"," كغ")).join(" · ")}</span>
       {b.consolidated.links.slice(1).map(id=><Link key={id} href={"/rescues/"+id}>{t("Linked lot review","مراجعة دفعة مرتبطة")} · {id}</Link>)}</>}
     <i className="ring" style={{"--portion":(100*received/total)+"%"}}/><strong className="quantity">{kg(received)} {t("of","من")} {kg(total)} {t("kg","كغ")}</strong>

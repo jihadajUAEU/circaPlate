@@ -178,5 +178,6 @@ with sync_playwright() as pw:
     button("Next step").click()
     expect(page.locator(".rescue-result")).to_contain_text("8 kg compost")
     expect(page.locator(".rescue-result")).to_contain_text("0 meal equivalents")
+    expect(page.locator(".rescue-result")).to_contain_text("1 receipt ·")
     print("PASS championship and separate farm review")
     browser.close()

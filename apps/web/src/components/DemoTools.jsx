@@ -301,10 +301,10 @@ function Tour({t,scenario,select}){
       <strong>{kg(m.received)} / {total} {t("kg confirmed","كغ مؤكدة")}</strong>
       <strong>{m.meals} {t("meal equivalents","وجبة مكافئة")}</strong>
       <span>{kg(m.donated)} {t("kg donated","كغ تبرعات")} · {kg(m.sold)} {t("kg sold","كغ مبيعات")} · {kg(m.feed||0)} {t("kg feed","كغ أعلاف")} · {kg(m.recycled)} {t("kg compost","كغ تسميد")}</span>
-      <b>{m.receipts?.length} {t("receipts","إيصالات")} · {m.pending?kg(m.pending)+t(" kg pending"," كغ معلقة"):t("All lots accounted for","تمت مطابقة جميع الدفعات")}</b>
+      <b>{m.receipts?.length} {m.receipts?.length===1?t("receipt","إيصال"):t("receipts","إيصالات")} · {m.pending?kg(m.pending)+t(" kg pending"," كغ معلقة"):t("All lots accounted for","تمت مطابقة جميع الدفعات")}</b>
       <Button onClick={()=>launch(false)}>{t("View this rescue in dashboard","عرض الإنقاذ في اللوحة")}</Button>
       <a href="/" target="_blank" rel="noopener noreferrer">{t("Separate role practice ↗","تدريب منفصل ↖")}</a>
-      <div aria-hidden="true" className="outcome-track">{[m.donated,m.sold,m.feed,m.recycled,m.pending].map((n,i)=>n>0?<i key={i} style={{flex:n,background:["#ffc463","#72bdff","#ff946e","#bcabff","#788597"][i]}}/>:null)}</div>
+      <div aria-hidden="true" className="outcome-track">{[m.donated,m.sold,m.feed,m.recycled,m.pending].map((n,i)=>n>0?<i key={i} style={{flex:n,background:["#83e3c0","#ffc463","#bcadff","#ffaf76","#788597"][i]}}/>:null)}</div>
     </div>}
     <div className="tour-metrics">
       {[[t("Elapsed","الوقت"),(elapsed/1000).toFixed(1)+" s"],[t("Request time","زمن الطلبات"),(history.reduce((a,x)=>a+x.ms,0)/1000).toFixed(2)+" s"],
