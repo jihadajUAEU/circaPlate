@@ -680,7 +680,7 @@ async def report(bid: str, request: Request):
     async with ledger.lock(key, int(time.time())) as w:
         b = w["batches"].get(bid)
         check(b and b["status"] == "completed", "Reconcile outstanding lots first")
-        if w["demo"] and w.get("scenario") == bid and b.get("separated"):
+        if w["demo"] and w.get("scenario") == bid and (b.get("separated") or w.get("tour_type")=="farm_start"):
             from app.receipt import render, summary
             return Response(render(summary(w,b)),media_type="application/pdf",headers={"Cache-Control":"private, no-store"})
         m = metrics(b)

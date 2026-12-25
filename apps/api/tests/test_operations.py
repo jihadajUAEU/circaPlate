@@ -141,6 +141,42 @@ class TestOperations(unittest.TestCase):
         self.send("review",batch=self.bid,decisions=["recycle"],note="Compost")
         self.assertNotIn(farm["id"],[l["partner"] for l in self.state()["batches"][0]["legs"]])
 
+    def test_circular_demo(self):
+        def step(name):
+            bid=self.send("walkthrough",step=name)["id"]
+            return next(x for x in self.state()["batches"] if x["id"]==bid)
+        for name in ("circular","safety","match","reroute","accept","book"):
+            b=step(name)
+        self.send("walkthrough",422,step="feed_approve")
+        for phase in ("pickup","dropoff"):
+            for l in b["legs"]:
+                if l["status"]!="cancelled":
+                    r=self.c.post("/api/scan/"+l[phase],json=dict(confirm=True,grams=sum(l["split"].values())))
+                    self.assertEqual(r.status_code,200,r.text)
+        self.send("walkthrough",422,step="processor")
+        for name,percent in [("feed_approve",76),("feed_receive",92),("processor",92),("recover",100)]:
+            b=step(name)
+            m=b["consolidated"]
+            self.assertEqual((m["total"],m["confirmed"],m["meals"]),(50000,percent,75))
+        self.assertEqual((m["feed"],m["recycled"],len(m["receipts"])),(8000,4000,5))
+        self.assertEqual(sum(x["budget"] for x in self.state()["batches"]),18000)
+        self.assertTrue(self.c.get("/api/report/"+b["id"]).content.startswith(b"%PDF"))
+
+    def test_farm_tour(self):
+        for approve in (True,False):
+            self.c.headers["x-demo"]=uuid.uuid4().hex
+            bid=self.send("walkthrough",step="farm_start")["id"]
+            self.send("walkthrough",422,step="feed_receive")
+            self.send("walkthrough",step="feed_approve" if approve else "feed_decline")
+            if not approve:
+                self.assertFalse(self.state()["batches"][0]["legs"])
+                self.send("walkthrough",422,step="feed_receive")
+                self.send("walkthrough",step="feed_alternative")
+            self.send("walkthrough",step="feed_receive")
+            m=self.state()["batches"][0]["consolidated"]
+            self.assertEqual((m["feed"],m["recycled"],m["meals"]),(8000,0,0) if approve else (0,8000,0))
+            self.assertTrue(self.c.get("/api/report/"+bid).content.startswith(b"%PDF"))
+
     def test_walkthrough(self):
         for step in ("intake", "safety", "match", "reroute", "accept", "book"):
             bid = self.send("walkthrough", step=step)["id"]

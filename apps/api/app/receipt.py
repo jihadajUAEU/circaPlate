@@ -12,9 +12,9 @@ def summary(w, b):
             check(child and child.get("parent") == b["id"], "Missing linked rescue")
             cases.append(child)
     rows = [metrics(case) for case in cases]
-    result = {key:sum(m[key] for m in rows) for key in ("total","donated","sold","recycled","received")}
+    result = {key:sum(m[key] for m in rows) for key in ("total","donated","sold","recycled","feed","received")}
     result.update(meals=result["donated"]//400, original=b["id"], links=[c["id"] for c in cases],
-                  approved=rows[0]["total"], delivered=rows[0]["received"],
+                  farm_only=w.get("tour_type")=="farm_start", approved=rows[0]["total"], delivered=rows[0]["received"],
                   pending=result["total"]-result["received"],
                   confirmed=round(100*result["received"]/result["total"],1),
                   receipts=[dict(ref=c["id"], name=l["name"], tier=l["tier"], grams=l["received"])
@@ -46,11 +46,11 @@ def render(s):
         label(x+14,615,value,23,"#1655ca",True)
     label(38,565,"Reconciliation",16,bold=True)
     rows=[("Tier 1   /   Donated",kg(s["donated"])),("Tier 2   /   Commercial redistribution",kg(s["sold"])),
-          ("Tier 3   /   Organic recovery",kg(s["recycled"])),("Awaiting confirmation",kg(s["pending"])),
+          ("Animal feed   /   Reviewed separately",kg(s["feed"])),("Compost   /   Organic recovery",kg(s["recycled"])),("Awaiting confirmation",kg(s["pending"])),
           ("Confirmed diversion of original surplus",f"{s['confirmed']:.1f}%"),
-          ("Approved food delivered",f"{kg(s['delivered'])} of {kg(s['approved'])}  ({100*s['delivered']/s['approved']:.1f}%)")]
+          ("Produce delivered" if s["farm_only"] else "Approved food delivered",f"{kg(s['delivered'])} of {kg(s['approved'])}  ({100*s['delivered']/s['approved']:.1f}%)")]
     for i,(name,value) in enumerate(rows):
-        y=531-i*31
+        y=531-i*27
         label(38,y,name)
         label(398,y,value,11,"#1655ca",True)
         pdf.setStrokeColor("#dce3ea")
@@ -63,8 +63,8 @@ def render(s):
         label(460,y,kg(r["grams"]),10,bold=True)
     box(28,44,539,114,"#eef4ff")
     label(42,133,"How to read this report",11,bold=True)
-    label(42,111,"One meal equivalent = 400 g of donated food. Sales and processing do not count as meals.",10)
-    label(42,91,"Original diversion counts confirmed receipts only. Approved delivery covers the released rice.",10)
+    label(42,111,"One meal equivalent = 400 g of donated food. Sales, feed and compost add no meals.",10)
+    label(42,91,"Only receipts count. Feed requires simulated farm and lot reviews. No real feed authorization.",10)
     label(42,71,"Simulated handoffs only. No certified emissions, waste reduction or real-world deliveries.",10)
     pdf.save()
     return stream.getvalue()
