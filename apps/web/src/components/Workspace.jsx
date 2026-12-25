@@ -1,4 +1,6 @@
 "use client";
+import {PartnerDesk,localName} from "./FieldWork";
+import Impact from "./Impact";
 import {DemoTools,MyRuns} from "./DemoTools";
 import {Button} from "./ui/button";
 import {useEffect, useState, useRef} from "react";
@@ -92,7 +94,7 @@ export function Badge({s, t}) { return <span className={"badge "+s}>{status(s, t
 export async function api(path, options = {}) {
   const key = sessionStorage.getItem("operator");
   const demo = sessionStorage.getItem("practice") || localStorage.getItem("demo") || crypto.randomUUID();
-  if (!sessionStorage.getItem("practice")) localStorage.setItem("demo", demo);
+  if (!options.headers?.["X-Demo"] && !sessionStorage.getItem("practice")) localStorage.setItem("demo", demo);
   const headers = key ? {Authorization: "Bearer " + key} : {"X-Demo": demo};
   if (!key) {
     const demoRole = sessionStorage.getItem("demoRole") || "";
@@ -186,7 +188,7 @@ function Dashboard({ctx}) {
     [t("Surplus offered","الفائض المعروض"), kg(sum("total")), t("kg","كغ")],
     [t("Donation receipts","التبرعات المستلمة"), kg(sum("donated")), t("kg","كغ")],
     [t("Meal equivalents","ما يعادل وجبات"), Math.floor(sum("donated") / 400), ""],
-    [t("Confirmed diversion","نسبة التحويل المؤكدة"), diversion, ""],
+    [t("Received / all offered","المستلم من الإجمالي"), diversion, ""],
   ];
 
   const list = section === "dispatch"
@@ -195,6 +197,7 @@ function Dashboard({ctx}) {
       ? pending.filter(approval)
       : rows;
 
+  if (w.role==="recipient" && !section) return <PartnerDesk ctx={ctx}/>;
   if (w.role==="courier" && (!section || section==="dispatch")) return <MyRuns ctx={ctx} rows={queue}/>;
   if (section === "reports") {
     return <section><h2>{t("Reconciled collections","الطلبات المكتملة")}</h2>{completed.length>0 && <div className="fields">
@@ -273,9 +276,10 @@ function Dashboard({ctx}) {
       <Link href="/network">{t("Recipients","المستلمون")} · {w.partners.length}</Link>
       <Link href="/settings?panel=team">{t("Team access","صلاحيات الفريق")}</Link>
     </section>}
+    {section==="esg" && <Impact ctx={ctx}/>}
     {section === "esg" ? (
       <section><h2>{t("Receipt breakdown","تفاصيل الاستلام")}</h2>
-        {[[t("Donations","التبرعات"), sum("donated")],[t("Commercial sales","المبيعات"), sum("sold")],[t("Organic recovery","إعادة التدوير"), sum("recycled")],[t("Without receipt","بدون إيصال"), sum("total") - sum("received")]].map(([label, v]) =>
+        {[[t("Donations","التبرعات"), sum("donated")],[t("Commercial sales","المبيعات"), sum("sold")],[t("Organic recovery","إعادة التدوير"), sum("recycled")],[t("Pending or unconfirmed","معلق أو غير مؤكد"), sum("total") - sum("received")]].map(([label, v]) =>
           <article key={label}>{label}<progress value={v} max={sum("total") || 1}/><b>{kg(v)} {t("kg","كغ")}</b></article>)}
         <p>{t("400 g confirmed donation = 1 meal equivalent · Recalls excluded.","٤٠٠ غرام تبرع مؤكد = وجبة واحدة · تستبعد الطلبات المسترجعة.")}</p>
       </section>
@@ -310,10 +314,10 @@ function Dashboard({ctx}) {
               : b.status==="correction" && w.role==="chef" ? t("Fix details","تصحيح البيانات") : null;
             return <div key={b.id} className="task-row"><Link className="task" key={b.id} href={"/rescues/" + b.id}>
             <FoodThumbnail batch={b}/>
-            <div><b>{issue?.name || b.lots?.[0]?.name || b.site} {legs.length>0 && <small>{legs.map(l=>l.name+" · "+kg(loadGrams(l))+" "+t("kg","كغ")).join(" / ")}</small>}</b>
+            <div><b>{issue?localName(issue.name,t)+" · "+kg(issue.grams)+t(" kg to check"," كغ للفحص"):localName(b.lots?.[0]?.name || b.site,t)} {legs.length>0 && <small>{legs.map(l=>l.name+" · "+kg(loadGrams(l))+" "+t("kg","كغ")).join(" / ")}</small>}</b>
               {reason && <small dir="auto">{reason}</small>}
               {w.role==="recipient" && legs.some(l=>l.status==="picked") && <small>{t("Check weight on arrival","تحقق من الوزن عند الوصول")}</small>}
-              <small>{b.lots?.[0]?.name && b.site+" · "}{b.deadline <= w.now ? t("Window closed · ","انتهت المهلة · ") : b.deadline - w.now < 900 ? t("Due soon · ","عاجل · ") : ""}{b.remaining ? kg(b.remaining) + t(" kg unassigned · "," كغ غير مخصص · ") : kg(b.metrics.total)+t(" kg · "," كغ · ")}{time(b.deadline, tz, t)} · {b.id}</small></div>
+              <small>{b.lots?.[0]?.name && b.site+" · "}{b.deadline <= w.now ? t("Window closed · ","انتهت المهلة · ") : b.deadline - w.now < 900 ? t("Due soon · ","عاجل · ") : ""}{b.remaining ? kg(b.remaining) + t(" kg unassigned · "," كغ غير مخصص · ") : kg(b.metrics.total)+t(" kg total · "," كغ إجمالي · ")}{time(b.deadline, tz, t)} · {b.id}</small></div>
             <span className="queue-action">{verb || (bookable.length ? t("View details","عرض التفاصيل") : b.status==="review"?t("Review lots","مراجعة الأصناف"):b.status==="discrepancy"?t("Reconcile","تسوية"):b.remaining?t("Review routes","مراجعة المسارات"):status(b.status,t))}<ArrowRight size={16}/></span>
           </Link>
             {bookable.map(leg=><Button key={leg.id} className="button" type="button" onClick={()=>setBooking({b,leg})}>{t("Record booking","تسجيل الحجز")} · {leg.name}</Button>)}
@@ -401,7 +405,7 @@ function SettingsView({ctx, health, changeKey, onResetRequest}) {
 
   async function createMember(e) {
     e.preventDefault();
-    const res = await act("member", {name: memberName, role: memberRole, partner: ["recipient","courier"].includes(memberRole) ? memberPartner : ""});
+    const res = await act("member", {name: memberName, role: memberRole, partner: memberRole==="recipient" ? memberPartner : ""});
     if (res?.api_key) {
       setNewKeyResult(res);
       setMemberName("");
@@ -505,10 +509,11 @@ function SettingsView({ctx, health, changeKey, onResetRequest}) {
             <label>{t("Role","الدور")}<select value={memberRole} onChange={e => setMemberRole(e.target.value)}>
               {["chef","supervisor","operations","recipient","courier","analyst","admin"].map(r => <option key={r} value={r}>{t(ROLE_META[r].en, ROLE_META[r].ar)}</option>)}
             </select></label>
-            {["recipient","courier"].includes(memberRole) && (
+            {memberRole==="courier" && <small>{t("Assign individual bookings from dispatch after creating this driver key.","عيّن الحجوزات للسائق بعد إنشاء مفتاحه.")}</small>}
+            {memberRole==="recipient" && (
               <label>{t("Assigned partner","الشريك المخصص")}<select required value={memberPartner} onChange={e => setMemberPartner(e.target.value)}>
                 <option value="">{t("Choose partner…","اختر شريكاً…")}</option>
-                {w.partners.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                {w.partners.map(p => <option key={p.id} value={p.id}>{localName(p.name,t)}</option>)}
               </select></label>
             )}
           </div>
@@ -519,7 +524,7 @@ function SettingsView({ctx, health, changeKey, onResetRequest}) {
             <h3>{t("Issued keys","المفاتيح الصادرة")}</h3>
             {w.members.map(m => (
               <article key={m.id}>
-                <div><b>{m.name}</b><small>{m.role}{m.partner ? ` · ${m.partner}` : ""} · <code>{m.prefix}</code></small></div>
+                <div><b>{m.name}</b><small>{m.role}{m.partner ? " · "+(m.role==="courier"?t("Driver","سائق"):w.partners.find(p=>p.id===m.partner)?.name||"—") : ""} · <code>{m.prefix}</code></small></div>
                 {m.active ? <Button type="button" onClick={() => act("member", {revoke: m.id})}>{t("Revoke","إلغاء")}</Button> : <span className="badge cancelled">{t("Revoked","ملغى")}</span>}
               </article>
             ))}
@@ -542,7 +547,23 @@ export default function Workspace() {
   const t = (en, arabic) => ar ? arabic : en;
 
   async function load() {
-    try { setW(await api("workspace")); setError(""); } catch (e) { setError(e.message); }
+    try {
+      const params=new URLSearchParams(location.search);
+      if(!section && params.get("tour")==="1"){location.replace("/live");return}
+      let next=await api("workspace");
+      if(!section && next.demo && next.role==="demo" && !next.batches.length && !next.version &&
+        !sessionStorage.practice && !sessionStorage.practiceChoice && !params.has("blank")){
+        sessionStorage.practiceChoice="automatic";
+        const sample=crypto.randomUUID();
+        const headers={"X-Demo":sample,"Content-Type":"application/json"};
+        await api("actions",{method:"POST",headers,body:JSON.stringify({action:"walkthrough",step:"practice",version:0,request:crypto.randomUUID()})});
+        next=await api("workspace",{headers});
+        sessionStorage.practice=sample;
+        const site=next.batches.flatMap(b=>b.legs).find(l=>l.status==="offered")?.partner;
+        if(site){sessionStorage.demoPartner=site;setDemoPartner(site)}
+      }
+      setW(next);setError("");
+    } catch (e) { setError(e.message); }
     api("health").then(setHealth).catch(() => setHealth(null));
   }
 
@@ -584,7 +605,7 @@ export default function Workspace() {
       if (["submit","correct"].includes(action)) router.push("/rescues/" + result.id);
       return result;
     } catch (e) {
-      if (e.message.startsWith("Updates available") && ["request_checks","answer_checks","review","replan","hold_balance"].includes(action)) {
+      if (e.message.startsWith("Updates available") && ["split_review","capacity","accept","assign_driver","request_checks","answer_checks","review","replan","hold_balance"].includes(action)) {
         await load();
         setError(t("The rescue changed. Check the latest details before confirming.","تم تعديل الطلب. راجع التفاصيل قبل التأكيد."));
         return null;

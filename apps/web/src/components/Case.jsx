@@ -1,4 +1,5 @@
 "use client";
+import {Driver,Recommended} from "./FieldWork";
 import {AnswerRequest,SafetyReview} from "./Requests";
 import DispatchDecision from "./DispatchDecision";
 
@@ -54,9 +55,10 @@ function Stepper({b, t}) {
 
 function Scan({ctx: {id, t, setError}}) {
   const [info, set] = useState(), [weight, change] = useState("");
+  const [signature,sign]=useState(""),[reading,setReading]=useState("");
   async function scan(confirm) {
     try {
-      const r = await post("scan/" + encodeURIComponent(id), {confirm, grams: Math.round(Number(weight) * 1000)});
+      const r = await post("scan/" + encodeURIComponent(id), {confirm, signature:signature.trim(),temperature:reading===""?null:Number(reading), grams: Math.round(Number(weight) * 1000)});
       set(r);
       change(kg(r.grams));
     } catch (e) { setError(e.message); }
@@ -70,6 +72,8 @@ function Scan({ctx: {id, t, setError}}) {
         <p className="pill ok">{t("Handoff recorded","تم تسجيل التسليم")}</p>
       ) : (
         <>
+          {info.action==="pickup"?<label>{t("Pickup temperature (°C, optional)","حرارة الجمع (اختياري)")}<input type="number" value={reading} onChange={e=>setReading(e.target.value)}/></label>:
+            <label>{t("Type your name to sign (optional)","التوقيع بالاسم (اختياري)")}<input maxLength={80} value={signature} onChange={e=>sign(e.target.value)}/></label>}
           {info.action === "receive" && (
             <label>{t("Received weight (kg)","الوزن المستلم (كغ)")}
               <input type="number" step="0.001" min="0" value={weight} onChange={e => change(e.target.value)}/>
@@ -89,6 +93,7 @@ function Route({ctx: {w, t, can, act, setError, load, ai}, l, b, onPrompt, onSho
   const tz = w.settings?.timezone || "Asia/Dubai";
   const total = Object.values(l.split).reduce((a, v) => a + v, 0);
   const [weight, set] = useState(kg(total));
+  const [signature,sign]=useState("");
   const [nlpOpen, setNlpOpen] = useState(false);
   const [nlpMsg, setNlpMsg] = useState("");
   const [nlpBusy, setNlpBusy] = useState(false);
@@ -130,7 +135,7 @@ function Route({ctx: {w, t, can, act, setError, load, ai}, l, b, onPrompt, onSho
             onSubmit: note => act("book", {leg: l.id, grams: Math.round(Number(weight) * 1000), note}),
           });
         } else {
-          act(a, {leg: l.id, grams: Math.round(Number(weight) * 1000), note: ""});
+          act(a, {leg: l.id, signature:signature.trim(), grams: Math.round(Number(weight) * 1000), note: ""});
         }
       }}
     >
@@ -144,6 +149,14 @@ function Route({ctx: {w, t, can, act, setError, load, ai}, l, b, onPrompt, onSho
       <div className="bar"><b>{l.name} · {kg(total)} {t("kg","كغ")}</b><small>{t("Tier","المستوى")} {l.tier} · {t(["","Donation","Sale","Recovery"][l.tier],["","تبرع","بيع","تدوير"][l.tier])}</small><Badge s={l.status} t={t}/></div>
       <p>{Object.entries(l.split).filter(([, v]) => v).map(([i, v]) => b.lots[i]?.name + " " + kg(v) + t(" kg"," كغ")).join(t(", ","، "))} · {money(l.price, cur)} · {l.eta} {t("min","دقيقة")} · {l.distance} {t("km","كم")}</p>
       {l.status==="picked" && can("receive") && weight!=="" && Number(weight)!==Number(kg(total)) && <p role="status">{t("Received weight differs from the booked load. Verify before confirming.","الوزن مختلف، تحقق قبل التأكيد")}</p>}
+      {l.status==="booked" && can("assign_driver") && (w.drivers?.length>0 || l.driver) && <label>{t("Assigned driver","السائق المعين")}
+        <select value={l.driver||""} onChange={e=>act("assign_driver",{leg:l.id,driver:e.target.value})}>
+          <option value="">{t("Site courier","سائق الموقع")}</option>
+          {w.drivers.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}
+        </select></label>}
+      {l.pickup_temp!=null && <small>{t("Pickup","الجمع")} · {l.pickup_temp} °C</small>}
+      {l.signature && <small>{t("Signed by","توقيع")} · {l.signature}</small>}
+      {l.status==="picked" && can("receive") && <label>{t("Type your name to sign the receipt (optional)","اكتب اسمك لتوقيع الإيصال (اختياري)")}<input maxLength={80} value={signature} onChange={e=>sign(e.target.value)}/></label>}
       {l.booking && <small>{t("Carrier ref:","مرجع الناقل:")} {l.booking}</small>}
       {l.delivered && <p>{t("Received","المستلم")} {kg(l.received)} {t("kg","كغ")} · {time(l.delivered, tz, t)}</p>}
       {active && (
@@ -280,6 +293,7 @@ export default function Case({ctx}) {
   const b = w.batches.find(x => x.id === id);
   if (section === "handoff") return <Scan ctx={ctx}/>;
   if (!b) return <section><p>{t("This record is unavailable for your role or workspace.","هذا السجل غير متاح لهذا الدور.")}</p></section>;
+  if (w.role==="courier") return <Driver ctx={ctx} b={b}/>;
   if (b.kitchen_request && b.status==="correction") return <section>
     <h2>{t("Kitchen checks requested","تم طلب فحوصات المطبخ")}</h2>
     {can("answer_checks")?<AnswerRequest ctx={ctx} b={b} key={b.kitchen_request.id}/>:<p>{b.kitchen_request.message}</p>}
@@ -323,6 +337,7 @@ export default function Case({ctx}) {
   return <>
     {b.parent && <p><Link href={"/rescues/"+b.parent}>{t("Original rescue","الطلب الأصلي")} · {b.parent}</Link></p>}
     {b.separated?.map(child=><p key={child}><Link href={"/rescues/"+child}>{t("Separate review","مراجعة منفصلة")} · {child}</Link></p>)}
+    {review && can("split_review") && <Recommended b={b} ctx={ctx}/>}
     {review && can("request_checks") && !b.eligible.every(Boolean) && <SafetyReview ctx={ctx} b={b} key={b.id+":"+b.lots.length}/>}
     {["partial","unplaced"].includes(b.status) && can("replan") && <DispatchDecision b={b} ctx={ctx} key={w.version}/>}
     <section className="case-head" data-role={w.role}>

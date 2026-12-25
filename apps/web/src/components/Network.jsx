@@ -158,7 +158,7 @@ export function Network({ctx: {w, t, act, can}}) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
     const partner = {
-      name: f.name,
+      name: f.name, address:f.address,
       tier: +f.tier,
       state: f.state,
       origin: f.origin || "",
@@ -191,6 +191,7 @@ export function Network({ctx: {w, t, act, can}}) {
             <span className="pill accent"><MapPin size={13}/> {t("Click map to pin:","انقر على الخريطة:")} {coords[0]}, {coords[1]}</span>
           </div>
           <div className="fields">
+            <label>{t("Delivery address","عنوان التسليم")}<input name="address" maxLength={200} defaultValue={edit.address||""}/></label>
             <label>{t("Name","الاسم")}<input name="name" defaultValue={edit.name} required/></label>
             <label>{t("Type","النوع")}<select defaultValue={edit.tier || 1} name="tier">{tiers.map((v, i) => <option key={v} value={i + 1}>{v}</option>)}</select></label>
             <label>{t("Status","الحالة")}<select name="state" defaultValue={edit.state || "available"}>{["available","full","closed","suspended","unconfirmed"].map(s => <option key={s} value={s}>{status(s, t)}</option>)}</select></label>

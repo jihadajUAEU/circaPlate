@@ -43,7 +43,7 @@ with sync_playwright() as p:
         page.on("pageerror", lambda exc: errors.append(str(exc)))
         page.set_default_timeout(15000)
         expect.set_options(timeout=15000)
-        page.goto(base)
+        page.goto(base+"?blank=1")
         expect(page.locator("header .mode")).to_have_text("Demo")
         page.get_by_role("link", name="Try a sample", exact=True).click()
         page.get_by_role("button", name="Advanced", exact=True).click()

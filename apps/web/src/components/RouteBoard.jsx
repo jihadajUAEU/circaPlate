@@ -1,0 +1,47 @@
+const locations=[
+  ["shelter-a","Shelter A","ملجأ أ",65],
+  ["shelter-b","Shelter B","ملجأ ب",151],
+  ["shelter-c","Shelter C","ملجأ ج",237],
+  ["b2b-canteen-1","Canteen","المقصف",323],
+];
+export function RouteBoard({batch,index,t}){
+  const explanations=[
+    ["Follow a 42 kg kitchen surplus through safety checks, assignment and handoff.","تتبّع ٤٢ كغ من المطبخ إلى المستلم."],
+    ["Two items enter review. The safety rules check each item independently.","يفحص النظام كل صنف على حدة."],
+    ["Dairy lacks a verified reading. It needs kitchen confirmation and cannot be released.","الألبان تحتاج إلى قياس مؤكد قبل الإفراج."],
+    ["The planner reserved 22 kg at A and 16 kg at B, covering all eligible rice with charities.","حجز المخطط ٢٢ كغ في أ و١٦ كغ في ب لتوزيع الأرز على الجمعيات."],
+    ["A lost capacity. C takes 14 kg. The remaining 8 kg goes to a buyer because resale is permitted. B keeps its 16 kg.","امتلأ أ. يستلم ج ١٤ كغ ويشتري المقصف ٨ كغ لسماح إعادة البيع. تبقى حصة ب ١٦ كغ."],
+    ["Partners confirmed their allocations. No receipt has been counted yet.","أكد المستلمون الحصص ولم يسجل الاستلام بعد."],
+    ["Each accepted allocation now has a transport booking and separate handoff codes.","لكل حصة حجز نقل ورموز تسليم مستقلة."],
+    ["Pickup is recorded. Impact waits for the receiving partners to confirm weight.","تم الجمع وبانتظار تأكيد الوزن من المستلمين."],
+    ["30 kg donated and 8 kg sold. The 4 kg dairy hold remains outside the confirmed total.","تم التبرع بـ٣٠ كغ وبيع ٨ كغ وتبقى ٤ كغ ألبان معلقة."]
+  ];
+  return <section className="route-board">
+    <div className="bar"><b>{t("Dubai · Route simulation","دبي · محاكاة المسارات")}</b><small>{t("Illustrative routes","مسارات توضيحية")}</small></div>
+    <svg viewBox="0 0 580 380" aria-hidden="true" direction="ltr">
+      <defs><pattern id="city" width="78" height="62" patternTransform="rotate(-24)" patternUnits="userSpaceOnUse">
+        <rect width="74" height="58" rx="6" fill="#bddbff" opacity=".09"/>
+        <path d="M34 0V58M0 32H74" stroke="#132a50" strokeWidth="3"/>
+      </pattern></defs>
+      <rect width="580" height="380" fill="url(#city)"/>
+      <path d="M-20 92Q116 18 246 151T612 231" fill="none" stroke="#265890" strokeWidth="28"/>
+      <path d="M260 -20L236 114L300 235L236 400M-20 301L253 273L609 50" stroke="#728fbb" strokeWidth="6" opacity=".5" fill="none"/>
+      {locations.map(([id,en,ar,y])=>{
+        const l=batch?.legs.find(l=>l.partner===id && l.status!=="cancelled");
+        const full=index>=4 && id==="shelter-a";
+        const color=full?"#ffa997":l?"#78d5ff":"#a3b7d4";
+        return <g key={id}>
+          <path className={l?"moving-route":""} d={"M130 190 C255 190 245 "+y+" 373 "+y} fill="none" stroke={color} strokeWidth={l?5:2} opacity={l?1:full?.55:.22}/>
+          <circle cx="373" cy={y} r="11" fill={color} stroke="#14274d" strokeWidth="4"/>
+          <rect x="390" y={y-31} width="178" height="62" rx="12" fill="#112649" stroke={color}/>
+          <text x="479" textAnchor="middle" y={y-4} fill="white" fontSize="19" fontWeight="600">{t(en,ar)}</text>
+          <text x="479" textAnchor="middle" y={y+19} fill={color} fontSize="18">{full?t("Full","ممتلئ"):l?Object.values(l.split).reduce((a,g)=>a+g,0)/1000+t(" kg"," كغ"):"—"}</text>
+        </g>
+      })}
+      <rect x="12" y="143" width="155" height="94" rx="15" fill="#2261ef" stroke="#98c5ff"/>
+      <text x="90" y="180" textAnchor="middle" fill="white" fontWeight="600" fontSize="21">{t("Kitchen","المطبخ")}</text>
+      <text x="90" y="210" textAnchor="middle" fill="white" fontSize="20">{t("42 kg","٤٢ كغ")}</text>
+    </svg>
+    <p>{t(...explanations[index])}</p>
+  </section>
+}

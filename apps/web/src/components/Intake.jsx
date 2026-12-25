@@ -415,6 +415,7 @@ export default function Intake({ctx, correction}) {
         }}>{t("Undo","تراجع")}</Button>
       </div>)}
     </section>}
+    {w.demo && !correction && new URLSearchParams(location.search).has("liveAI") && <section className="ops"><h2>{t("Live AI intake","إدخال بالذكاء الاصطناعي")}</h2><p>{t("Add a photo, recording or note. Analyze it, verify each reading, then submit for review. This is a separate demo rescue.","أضف صورة أو تسجيلاً أو ملاحظة ثم تحقق من القياسات وأرسل للمراجعة في تجربة منفصلة.")}</p><a href="/live">{t("Back to simulation","العودة للمحاكاة")}</a></section>}
     {w.demo && !correction && (
       <div className="bar hint">
         {(note || d.lots.some(l=>l.name || l.grams)) && <small>{t("Draft saved in this tab","تم حفظ المسودة في علامة التبويب")}</small>}

@@ -101,7 +101,7 @@ ${signIn}</nav>${lang}<button id="toggle" aria-label="${t("Menu", "القائم�
 <h1>${t("Every surplus meal","كل وجبة فائضة")}<br><em>${t("deserves a destination.","تستحق وجهة.")}</em></h1>
 <p>${t("AI-powered food rescue across the UAE.","إنقاذ الطعام بالذكاء الاصطناعي في جميع أنحاء الإمارات.")}</p>
 <div class="actions">
-<a class="pill" href="${appUrl}?tour=1" target="_blank" rel="noopener noreferrer">${t("Watch a live rescue","جرّب العرض المباشر")}${icon("arrow-right")}</a>
+<a class="pill" href="${appUrl}live${t("","?lang=ar")}" target="_blank" rel="noopener noreferrer">${t("Watch a live rescue","جرّب العرض المباشر")}${icon("arrow-right")}</a>
 <button class="pill pilot">${t("Request a pilot","اطلب تجربة")}</button>
 </div></div>
 </section>
