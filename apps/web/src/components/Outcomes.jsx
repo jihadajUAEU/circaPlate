@@ -1,4 +1,4 @@
-import {FoodThumbnail} from "./FoodThumbnail";
+import {DemoFood, FoodThumbnail} from "./FoodThumbnail";
 import {Button} from "./ui/button";
 import Link from "next/link";
 import {Download, ChevronRight} from "lucide-react";
@@ -63,8 +63,17 @@ export function Collections({rows, t, tz, reports, setError}) {
     {rows.map(b => <div key={b.id} className="collection-card">
       <Link href={"/rescues/" + b.id}>
         <div className="bar"><small dir="ltr">{b.id}</small><Badge t={t} s={b.status}/></div>
-        <h3 className="food-title"><FoodThumbnail batch={b}/>{b.site} <ChevronRight size={16}/></h3>
-        <p>{b.lots.map(l => l.name).join(t(", ","، "))}</p>
+        {reports && b.illustration!=null ? <>
+          <div className="demo-dish"><DemoFood index={b.illustration} label={b.lots[0].name}/>
+            <div><small>{b.metrics.feed?t("Animal feed","علف حيواني"):b.metrics.recycled?t("Compost","تسميد"):b.metrics.sold?t("Sale","بيع"):t("Donation","تبرع")}</small>
+            <h3>{b.lots[0].name} <ChevronRight size={16}/></h3></div>
+          </div>
+          <p>{b.site}</p><b>{t("To","إلى")} {b.legs[0].name}</b>
+          <small>{t("Simulation · illustrative image","محاكاة · صورة توضيحية")}</small>
+        </> : <>
+          <h3 className="food-title"><FoodThumbnail batch={b}/>{b.site} <ChevronRight size={16}/></h3>
+          <p>{b.lots.map(l => l.name).join(t(", ","، "))}</p>
+        </>}
         {reports ? <small>{t("Last receipt","آخر استلام")} · {time(Math.max(...b.legs.map(l => l.delivered || 0)), tz, t)}</small> :
           <><small>{t("Deadline","الموعد")} · {time(b.deadline, tz, t)}</small>
             <div className="bar outcome-line">

@@ -70,7 +70,7 @@ with sync_playwright() as pw:
         expect(page.get_by_text("Completed rescue diversion",exact=False)).to_contain_text("100%")
         page.get_by_label("Period",exact=True).select_option("week")
         page.get_by_label("kg CO₂e per kg donated or sold").fill("2")
-        expect(page.get_by_text("4 kg × 2 = 8.00 kg CO₂e")).to_be_visible()
+        expect(page.get_by_text("189 kg × 2 = 378.00 kg CO₂e")).to_be_visible()
         with page.expect_download() as organization:
             button("Download impact PDF").click()
         assert organization.value.path().read_bytes().startswith(b"%PDF")
@@ -180,4 +180,31 @@ with sync_playwright() as pw:
     expect(page.locator(".rescue-result")).to_contain_text("0 meal equivalents")
     expect(page.locator(".rescue-result")).to_contain_text("1 receipt ·")
     print("PASS championship and separate farm review")
+    for width in (1366,390):
+        page = browser.new_page(viewport={"width":width, "height":900})
+        page.goto(base+"/reports")
+        cards = page.locator(".report-grid .collection-card")
+        expect(cards).to_have_count(24, timeout=35000)
+        expect(page.get_by_text("24 simulated rescues · 295 kg")).to_be_visible()
+        positions = page.locator(".report-grid .demo-food").evaluate_all(
+            "els=>els.map(e=>getComputedStyle(e).backgroundPosition)")
+        assert len(set(positions)) == 24
+        assert page.evaluate("""async()=>{const img=new Image();img.src='/rescue-foods.webp';
+            await img.decode();return img.naturalWidth===1024 && img.naturalHeight===1536}""")
+        shot("rescue-history")
+        for route, count in (("donated",11),("sold",5),("recycled",4),("feed",4)):
+            page.get_by_label("Destination",exact=True).select_option(route)
+            expect(cards).to_have_count(count)
+        page.get_by_label("Kitchen, food, recipient or ID").fill("carrots")
+        expect(cards).to_have_count(1)
+        cards.first.get_by_role("link").click()
+        expect(page.locator(".demo-evidence")).to_contain_text("Sundial Farm")
+        expect(page.locator(".demo-evidence")).to_contain_text("SIM-LOT-16")
+        expect(page.locator(".receipt").first).to_contain_text("17 of 17 kg")
+        shot("farm-receipt")
+        with page.expect_download() as report:
+            button("Download receipt report").click()
+        assert report.value.path().read_bytes().startswith(b"%PDF")
+        page.close()
+        print("PASS illustrated practice history",width)
     browser.close()

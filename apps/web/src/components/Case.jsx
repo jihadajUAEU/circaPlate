@@ -1,4 +1,5 @@
 "use client";
+import {DemoFood} from "./FoodThumbnail";
 import {Driver,Recommended} from "./FieldWork";
 import {AnswerRequest,SafetyReview} from "./Requests";
 import DispatchDecision from "./DispatchDecision";
@@ -352,6 +353,17 @@ export default function Case({ctx}) {
       }[b.status] || t("Review routes","مراجعة المسارات")}</small>}
       <div className="bar"><Badge t={t} s={b.status}/></div>
       <p>{t("Deliver by","الموعد")} {time(b.deadline, tz, t)} · {kg(b.metrics.total)} {t("kg","كغ")} · {money(b.metrics.cost, cur)} / {money(b.budget, cur)}</p>
+      {b.illustration!=null && <div className="demo-evidence">
+        <DemoFood index={b.illustration} label={b.lots[0].name}/>
+        <div>
+          <small>{t("Simulation · illustrative image","محاكاة · صورة توضيحية")}</small>
+          <h3>{b.lots[0].name}</h3>
+          <b>{b.legs[0].name} · {kg(b.legs[0].received)} {t("kg","كغ")}</b>
+          <p>{t("Pickup","الجمع")} · {time(b.legs[0].collected,tz,t)} · {b.legs[0].pickup_temp} °C</p>
+          <p>{t("Delivery","التسليم")} · {time(b.legs[0].delivered,tz,t)} · {b.legs[0].booking}</p>
+          <small>{b.events.find(e=>e.action==="decisions_recorded")?.note}</small>
+        </div>
+      </div>}
       <Stepper b={b} t={t}/>
       <AgentTimeline batch={b} t={t} tz={tz} running={
         haccpBusy ? t("Checking safety…","مراجعة السلامة…") :
@@ -368,7 +380,7 @@ export default function Case({ctx}) {
         const autoReleased = (b.events || []).some(e => e.action === "decisions_recorded" && e.actor === "Food Safety Agent");
         return (
           <div className="agent-strip">
-            <span className="pill subtle"><Sparkles size={13}/>{t("Source","المصدر")} {b.photo_url==="/demo-rice.jpg" ? t("Demo sample","مثال تجريبي") : b.analysis_summary ? t("AI extracted","ذكاء اصطناعي") : b.photo_url ? t("Photo","صورة") : t("Manual","يدوي")}</span>
+            <span className="pill subtle"><Sparkles size={13}/>{t("Source","المصدر")} {b.illustration!=null || b.photo_url==="/demo-rice.jpg" ? t("Demo sample","مثال تجريبي") : b.analysis_summary ? t("AI extracted","ذكاء اصطناعي") : b.photo_url ? t("Photo","صورة") : t("Manual","يدوي")}</span>
             <span className={"pill " + (b.eligible.every(Boolean) ? "ok" : "warn")}>
               <ShieldAlert size={13}/>{t("Safety","السلامة")} {autoReleased ? t("Auto-released","إفراج تلقائي") : `${b.eligible.filter(Boolean).length}/${b.lots.length} ${t("eligible","مؤهل")}`}
             </span>

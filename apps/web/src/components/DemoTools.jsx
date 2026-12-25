@@ -37,13 +37,20 @@ function visit(id,role,partner){
 export function DemoTools({ctx:{w,t,section,setError}}){
   const [loading,setLoading]=useState(false);
   const practice=sessionStorage.getItem("practice");
-  async function seed(){
+  const samples=w.batches.filter(b=>b.illustration!=null && b.status==="completed");
+  async function seed(historyOnly=false){
     setLoading(true);
     const id=crypto.randomUUID();
     try{
       await simulation(id,"actions",{action:"walkthrough",step:"practice",version:0,request:crypto.randomUUID()});
       const sample=await simulation(id,"workspace");
       const target=w.role==="courier"?"booked":"offered";
+      if(historyOnly){
+        sessionStorage.practiceChoice="manual";
+        sessionStorage.practice=id;
+        location.assign("/reports");
+        return;
+      }
       visit(id,w.role,sample.batches.flatMap(b=>b.legs).find(l=>l.status===target)?.partner);
     }catch(e){setError(e.message);setLoading(false)}
   }
@@ -53,6 +60,8 @@ export function DemoTools({ctx:{w,t,section,setError}}){
       <small>{t("Choose a role above or follow a simulated delivery. Your current data stays separate.","اختر دوراً أو تابع محاكاة التوصيل. بياناتك تبقى منفصلة.")}</small></div>
       <div className="bar">
         <Button type="button" disabled={loading} onClick={()=>practice?visit(null,w.role,w.partner):seed()}>{practice?t("Exit practice","إنهاء التدريب"):t("Explore by role","جرّب المهام")}</Button>
+        {w.role==="demo" && (samples.length ? <Link href="/reports">{samples.length} {t("simulated rescues","عملية إنقاذ تجريبية")} · {kg(samples.reduce((n,b)=>n+b.metrics.received,0))} {t("kg","كغ")}</Link> :
+          <Button type="button" disabled={loading} onClick={()=>seed(true)}>{t("Explore 24 simulated rescues","استكشف ٢٤ عملية إنقاذ تجريبية")}</Button>)}
         <Link className="button" href="/live"><Play size={15}/>{t("Watch a rescue","شاهد الإنقاذ")}</Link>
       </div>
     </section>

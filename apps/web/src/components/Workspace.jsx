@@ -139,7 +139,7 @@ function RecentRescues({rows,t,tz}) {
       <thead><tr>{[t("ID","المعرّف"), t("Source","المصدر"), t("Recipient","المستلم"), t("Weight","الوزن"), t("Status","الحالة")].map(label=><th key={label}>{label}</th>)}</tr></thead>
       <tbody>{rows.map(b=><tr key={b.id}>
         <td><Link href={"/rescues/"+b.id}>{b.id}</Link></td>
-        <td>{b.site}</td>
+        <td><Link className="food-title" href={"/rescues/"+b.id}><FoodThumbnail batch={b}/><span>{b.site}<small>{b.lots.map(l=>l.name).join(", ")}</small></span></Link></td>
         <td>{b.legs.filter(l=>l.status!=="cancelled").map(l=>l.name).join(", ") || "—"}</td>
         <td>{kg(b.metrics.total)} {t("kg","كغ")}</td>
         <td><Badge s={b.status} t={t}/></td>
@@ -200,12 +200,20 @@ function Dashboard({ctx}) {
   if (w.role==="recipient" && !section) return <PartnerDesk ctx={ctx}/>;
   if (w.role==="courier" && (!section || section==="dispatch")) return <MyRuns ctx={ctx} rows={queue}/>;
   if (section === "reports") {
-    return <section><h2>{t("Reconciled collections","الطلبات المكتملة")}</h2>{completed.length>0 && <div className="fields">
-        <label>{t("Kitchen","المطبخ")}<input type="search" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+    const matches=completed.filter(b=>(!filter || b.metrics[filter]>0) &&
+      [b.site,b.id,...b.lots.map(l=>l.name),...b.legs.map(l=>l.name)].join(" ").toLowerCase().includes(search.trim().toLowerCase()) &&
+      (!date || new Intl.DateTimeFormat("sv-SE",{timeZone:tz}).format(lastReceipt(b)*1000)===date));
+    return <section><h2>{t("Reconciled collections","الطلبات المكتملة")} · {matches.length}</h2>{completed.length>0 && <div className="fields">
+        <label>{t("Kitchen, food, recipient or ID","المطبخ أو الطعام أو المستلم أو المعرّف")}<input type="search" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+        <label>{t("Destination","الوجهة")}<select value={filter} onChange={e=>setFilter(e.target.value)}>
+          <option value="">{t("All destinations","كل الوجهات")}</option>
+          <option value="donated">{t("Donation","تبرع")}</option><option value="sold">{t("Sale","بيع")}</option>
+          <option value="feed">{t("Animal feed","علف حيواني")}</option><option value="recycled">{t("Compost","تسميد")}</option>
+        </select></label>
         <label>{t("Delivery date","تاريخ التسليم")}<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label>
       </div>}
       {!completed.length && <p>{t("Confirm receipt and reconcile any weight differences to unlock the impact PDF.","أكد الاستلام وسوّ فروق الوزن لتنزيل تقرير الأثر.")}</p>}
-      <Ledger reports setError={ctx.setError} rows={completed.filter(b=>(b.site.toLowerCase().includes(search.toLowerCase()) && (!date || new Intl.DateTimeFormat("sv-SE",{timeZone:tz}).format(lastReceipt(b)*1000)===date)))} t={t} tz={tz}/></section>;
+      <Ledger reports setError={ctx.setError} rows={matches} t={t} tz={tz}/></section>;
   }
   if (section === "messages") {
     return <section><h2>{t("Partner messages","رسائل الشركاء")}</h2>
@@ -551,7 +559,7 @@ export default function Workspace() {
       const params=new URLSearchParams(location.search);
       if(!section && params.get("tour")==="1"){location.replace("/live");return}
       let next=await api("workspace");
-      if(!section && next.demo && next.role==="demo" && !next.batches.length && !next.version &&
+      if((!section || (!id && ["reports","rescues"].includes(section))) && next.demo && next.role==="demo" && !next.batches.length && !next.version &&
         !sessionStorage.practice && !sessionStorage.practiceChoice && !params.has("blank")){
         sessionStorage.practiceChoice="automatic";
         const sample=crypto.randomUUID();
