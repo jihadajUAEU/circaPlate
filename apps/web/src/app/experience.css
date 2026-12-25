@@ -142,3 +142,15 @@
 .demo-evidence .demo-food{width:min(36%,190px)}
 .demo-evidence p,.demo-evidence h3{margin:5px 0}
 @media(max-width:600px){.demo-evidence{flex-direction:column;align-items:flex-start}.demo-evidence .demo-food{width:145px}}
+.narration-bar,.voice-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.narration-bar{justify-content:space-between}
+.voice-controls button{min-height:36px;padding:6px 10px;font-size:13px}
+.voice-controls button[aria-pressed=true]{background:#2254c9;color:white}
+.voice-controls input[type=range]{width:86px;min-height:32px;accent-color:#2761e3;padding:0}
+.voice-caption{font-size:14px;line-height:1.45;margin:6px 0;border-inline-start:3px solid #3673ee;padding-inline-start:10px}
+.voice-caption b{color:var(--accent)}
+.voice-caption i{display:inline-block;width:7px;height:7px;background:currentColor;border-radius:50%;margin-inline-end:7px}
+@media(prefers-reduced-motion:no-preference){.voice-caption[data-speaking=true] i{animation:voice-pulse .6s infinite alternate}}
+@keyframes voice-pulse{to{transform:scale(1.5);opacity:.4}}
+@media(min-width:761px){.presenting .narration-bar{margin-top:-46px;width:calc(100% - 290px);min-height:44px}.presenting .narration-bar small{font-size:12px;max-width:440px}
+.presenting>.bar:first-child{pointer-events:none}.presenting>.bar:first-child button{pointer-events:auto}}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import {Play,Truck,ArrowRight,RotateCcw} from "lucide-react";
 import {api,kg,time,status} from "./Workspace";
 import {Button} from "./ui/button";
+import {clipFor,useNarration} from "./Narration";
 import {RouteBoard} from "./RouteBoard";
 
 const hotelSteps=[
@@ -103,6 +104,7 @@ export function LiveRescue(){
     }
     window.scrollTo(0,0);
   }
+  const [enabled,toggleVoice]=useState(false),[volume,setVolume]=useState(0.85);
   const [scenario,select]=useState("circular");
   const [ar,setAr]=useState(false),[ready,setReady]=useState(false);
   const t=(en,arabic)=>ar?arabic:en;
@@ -126,11 +128,11 @@ export function LiveRescue(){
     <div className="bar live-title"><div><small>{t("GUIDED SIMULATION","محاكاة موجهة")}</small>
       <h1>{t("Live Rescue Experience","تجربة الإنقاذ المباشر")}</h1></div>
     </div>
-    {ready && <Tour key={scenario} scenario={scenario} select={select} t={t}/>}
+    {ready && <Tour voice={{enabled,toggle:toggleVoice,volume,setVolume}} key={scenario} scenario={scenario} select={select} t={t}/>}
   </main>
 }
 
-function Tour({t,scenario,select}){
+function Tour({t,scenario,select,voice}){
   const farm=scenario==="farm", classic=scenario==="hotel";
   const total=farm?8:classic?42:50;
   const [session,setSession]=useState(()=>crypto.randomUUID());
@@ -159,6 +161,8 @@ function Tour({t,scenario,select}){
   const duration=farm?30:classic?70:90;
   const progress=classic?Math.max(8,index):stages.length;
   const [slow,pace]=useState(!classic),[panel,open]=useState(false),[draft,preview]=useState(null);
+  const [paused,pause]=useState(false);
+  const narration=useNarration({...voice,clip:clipFor(history,scenario),t,paused:paused||panel,busy});
   const [usage,record]=useState([]);
   function launch(custom){
     if(!openPractice(custom?crypto.randomUUID():session,custom?"/intake?liveAI=1":"/rescues/"+batch.id,custom?draft:null))
@@ -200,6 +204,7 @@ function Tour({t,scenario,select}){
   }
   async function advance(choice){
     if(running.current || index===stages.length) return;
+    pause(false);
     startAt.current ??= performance.now();
     running.current=true;setBusy(true);
     const step=typeof choice==="string"?choice:stages[index][0], start=performance.now();
@@ -224,9 +229,13 @@ function Tour({t,scenario,select}){
   }
   useEffect(()=>{
     if(!playing || busy || finished || panel || holding) return;
-    const timer=setTimeout(advance,index?(slow?(farm?14000:classic?9500:7800):1800):50);
-    return ()=>clearTimeout(timer);
-  },[index,busy,playing,finished,slow,panel]);
+    const timer=setTimeout(()=>setReadyStep(index),index?(slow?(farm?14000:classic?9500:7800):1800):50);
+    return ()=>{clearTimeout(timer);setReadyStep(null)};
+  },[index,busy,playing,finished,slow,panel,holding]);
+  const [readyStep,setReadyStep]=useState(null);
+  useEffect(()=>{
+    if(readyStep===index && !narration.waiting && playing && !busy && !finished && !panel && !holding)advance();
+  },[readyStep,index,narration.waiting,playing,busy,finished,panel,holding]);
   async function download(){
     try{
       const a=document.createElement("a");
@@ -264,7 +273,7 @@ function Tour({t,scenario,select}){
   const metered=advice?[...usage,{usd:advice.estimated_usd ?? 0}]:usage;
   const cost=metered.reduce((sum,row)=>sum+row.usd,0);
   return <div className="tour" data-step={index}>
-    <small>{t("Real routing rules · simulated approvals, capacity changes and QR scans. No external messages.","قواعد توزيع حقيقية مع محاكاة الاعتماد والسعة والرموز دون رسائل خارجية.")}</small>
+    <div className="narration-bar">{narration.controls}<small>{t("Real routing rules · simulated approvals, capacity changes and QR scans. No external messages.","قواعد توزيع حقيقية مع محاكاة الاعتماد والسعة والرموز دون رسائل خارجية.")}</small></div>
     {!index && !panel && <div className="scenario-picker" role="group" aria-label={t("Rescue scenario","سيناريو الإنقاذ")}>
       {[[ "circular",t("Championship","البطولة"),50,90],["hotel",t("Hotel rescue","إنقاذ الفندق"),42,70],["farm",t("Farm recovery","استرداد المزرعة"),8,30]].map(([key,label,mass,seconds])=>
         <Button key={key} aria-pressed={scenario===key} disabled={busy||playing} onClick={()=>{
@@ -278,7 +287,7 @@ function Tour({t,scenario,select}){
           <option value="quick">{t("Quick","سريع")}</option>
           <option value="stage">{t("Presentation","عرض")} · ~{duration}{t("s","ث")}</option>
         </select>
-        <Button className="button" disabled={busy&&!playing} onClick={()=>{open(false);play(!playing)}}>{playing?t("Pause","إيقاف مؤقت"):t("Play automatically","تشغيل تلقائي")}</Button>
+        <Button className="button" disabled={busy&&!playing} onClick={()=>{open(false);pause(playing);play(!playing)}}>{playing?t("Pause","إيقاف مؤقت"):t("Play automatically","تشغيل تلقائي")}</Button>
         {!reviewing && <Button disabled={busy||playing} onClick={()=>{open(false);advance()}}>{!farm && index===3?t("Simulate Shelter A full","محاكاة امتلاء الملجأ"):t("Next step","الخطوة التالية")} <ArrowRight size={14}/></Button>}
       </>}
       {holding && !error && <Button disabled={busy} onClick={()=>advance()}>{t("Approve separate compost review","اعتماد التسميد بشكل منفصل")}</Button>}
@@ -286,7 +295,7 @@ function Tour({t,scenario,select}){
       {finished && <Button className="button" onClick={download}>{t("Download impact PDF","تنزيل تقرير الأثر")}</Button>}
       {classic && finished && index<10 && !error && <Button disabled={busy} onClick={()=>advance()}>{index===8?t("Review held dairy","مراجعة الألبان المعلقة"):t("Confirm processor receipt","تأكيد استلام المعالج")}</Button>}
       <Button className="try-ai" aria-expanded={panel} disabled={busy} onClick={()=>{play(false);open(!panel)}}>{t("Try live AI","جرّب الذكاء المباشر")}</Button>
-      <Button disabled={busy} onClick={()=>{open(false);preview(null);record([]);showAdvice(null);showAIError("");startAt.current=null;setElapsed(0);play(false);setHistory([]);setSession(crypto.randomUUID());fail("")}}><RotateCcw size={14}/>{t("Restart","إعادة")}</Button>
+      <Button disabled={busy} onClick={()=>{open(false);preview(null);record([]);showAdvice(null);showAIError("");startAt.current=null;setElapsed(0);pause(false);play(false);setHistory([]);setSession(crypto.randomUUID());fail("")}}><RotateCcw size={14}/>{t("Restart","إعادة")}</Button>
     </div>
     {panel && <form className="live-ai" onSubmit={extract}>
       <b>{t("Send a food photo, voice memo or note to Azure AI","أرسل صورة طعام أو تسجيلاً أو ملاحظة إلى ذكاء أزور")}</b>
@@ -325,7 +334,7 @@ function Tour({t,scenario,select}){
     <div ref={current} className="live-grid" data-start={index===0}><RouteBoard total={total} index={index} step={last?.step} explanation={last?why(last):null} response={response} batch={routes} t={t}/><section className="live-panel"><div aria-live="polite">
       <b className="agent-caption">{agent(Math.max(0,index-1))} · {index}/{progress} {last && " · "+last.ms+" ms"}</b>
       <h2>{last?decision(last):total+t(" kg at the end of service"," كغ في نهاية الخدمة")}</h2>
-      {last && <p className="agent-reason">{why(last)}</p>}
+      {narration.caption || (last && <p className="agent-reason">{why(last)}</p>)}
       {!farm && index<3?<p>{!classic && t("8 kg produce · ","٨ كغ خضار · ")}{t("38 kg vegetable rice · 4 kg dairy sauce","٣٨ كغ أرز بالخضار · ٤ كغ صلصة ألبان")}</p>:
         !reviewing && routes?.legs.filter(l=>l.status!=="cancelled").map(l=><div className="bar" key={l.id}><b>{localName(l.name,t)}</b><span>{l.feed?t("Animal feed","أعلاف"):l.partner==="compost-1"?t("Compost","تسميد"):t("Tier ","المستوى ")+l.tier} · {kg(grams(l))} {t("kg","كغ")} · {status(l.status,t)}</span></div>)}
       {!farm && index>=2 && index<=8 && <small>{t("Dairy remains on hold. Only donation receipts count toward meals (400 g each).","الألبان معلقة. كل ٤٠٠ غرام من التبرعات المستلمة تعادل وجبة.")}</small>}

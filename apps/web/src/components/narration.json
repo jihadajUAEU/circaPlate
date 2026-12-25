@@ -1,0 +1,122 @@
+{
+  "circular": [
+    "host",
+    "It’s closing time in Dubai. A hotel has one hour to place fifty kilograms of surplus food.",
+    "انتهت الخدمة في فندق بدبي. أمامنا ساعة لتوزيع خمسين كيلوغراماً من فائض الطعام."
+  ],
+  "intake": [
+    "host",
+    "The hotel has thirty-eight kilograms of rice and four kilograms of dairy sauce. What can we release?",
+    "لدى الفندق ثمانية وثلاثون كيلوغراماً من الأرز وأربعة كيلوغرامات من صلصة الألبان. ما الذي يمكن توزيعه؟"
+  ],
+  "farm_start": [
+    "host",
+    "Can this farm receive eight kilograms of produce? The site has passed a simulated review. The lot needs a separate decision.",
+    "هل يمكن للمزرعة استلام ثمانية كيلوغرامات من الخضار؟ اجتاز الموقع المراجعة التجريبية، وتحتاج الدفعة إلى موافقة مستقلة."
+  ],
+  "safety": [
+    "safety",
+    "The dairy is missing a temperature reading. I’ve put it on hold while the rice moves ahead.",
+    "تنقصنا قراءة حرارة صلصة الألبان. علّقت توزيعها، ويمكننا متابعة مراجعة الأرز."
+  ],
+  "match": [
+    "matching",
+    "The supervisor cleared the rice. Shelter A can take twenty-two kilograms. Shelter B can take sixteen.",
+    "اعتمد المشرف الأرز. يستطيع الملجأ الأول استلام اثنين وعشرين كيلوغراماً، والثاني ستة عشر."
+  ],
+  "reroute": [
+    "matching",
+    "Shelter A is full. Shelter C can take fourteen kilograms. A canteen can buy the remaining eight.",
+    "امتلأ الملجأ الأول. يستوعب الثالث أربعة عشر كيلوغراماً، ويمكن للمقصف شراء الثمانية المتبقية."
+  ],
+  "take_all": [
+    "matching",
+    "Shelter A accepted all twenty-two kilograms. The two shelters can take all the rice.",
+    "قبل الملجأ الأول اثنين وعشرين كيلوغراماً. يستوعب الملجآن كامل كمية الأرز."
+  ],
+  "take_ten": [
+    "matching",
+    "Shelter A accepted ten kilograms. Shelter C can take the remaining twelve.",
+    "قبل الملجأ الأول عشرة كيلوغرامات، ويمكن للثالث استلام الاثني عشر المتبقية."
+  ],
+  "accept": [
+    "matching",
+    "The partners have confirmed their shares. We’ll count each delivery when the recipient signs.",
+    "أكد الشركاء حصصهم. سنحتسب كل شحنة عند تأكيد الاستلام."
+  ],
+  "book": [
+    "dispatch",
+    "Transport is booked. Each route has separate codes for pickup and delivery.",
+    "حجزنا النقل. لكل مسار رمز للجمع وآخر للتسليم."
+  ],
+  "pickup": [
+    "dispatch",
+    "The drivers have collected the rice. We’re waiting for the receiving teams to confirm the weight.",
+    "استلم السائقون الأرز. ننتظر تأكيد الوزن من الجهات المستلمة."
+  ],
+  "dropoff": [
+    "impact",
+    "Thirty kilograms donated. Eight sold. That’s seventy-five meal equivalents, and seventy-six percent of the original weight.",
+    "تبرعنا بثلاثين كيلوغراماً وبعنا ثمانية. ما يعادل خمساً وسبعين وجبة، وتأكد استلام ستة وسبعين بالمئة من الوزن."
+  ],
+  "hotel_drop": [
+    "impact",
+    "The shelters received thirty kilograms and the canteen received eight. Four kilograms of dairy are still on hold.",
+    "استلمت الملاجئ ثلاثين كيلوغراماً والمقصف ثمانية. ما زالت أربعة كيلوغرامات من الألبان معلّقة."
+  ],
+  "all_donated": [
+    "impact",
+    "The shelters received all thirty-eight kilograms of rice. That’s ninety-five meal equivalents.",
+    "استلمت الملاجئ ثمانية وثلاثين كيلوغراماً من الأرز، ما يعادل خمساً وتسعين وجبة."
+  ],
+  "feed_approve": [
+    "safety",
+    "The simulated review covers this farm, its cattle and this produce lot. The transfer still needs a receipt.",
+    "تشمل الموافقة التجريبية هذه المزرعة وأبقارها ودفعة الخضار المحددة. ننتظر إيصال الاستلام."
+  ],
+  "feed_decline": [
+    "safety",
+    "Feed approval was declined. The produce stays on hold. Composting requires a separate review.",
+    "رُفض طلب العلف. تبقى الخضار معلّقة، ويتطلب تحويلها إلى سماد مراجعة مستقلة."
+  ],
+  "feed_alternative": [
+    "safety",
+    "The reviewer approved composting only. We’ll wait for the processor to confirm delivery.",
+    "اعتمد المراجع التسميد فقط. ننتظر تأكيد الاستلام من مركز المعالجة."
+  ],
+  "feed_receive": [
+    "impact",
+    "The farm confirmed eight kilograms. Receipts now cover ninety-two percent. The meal count stays the same.",
+    "أكدت المزرعة استلام ثمانية كيلوغرامات. بلغت النسبة اثنين وتسعين بالمئة، وعدد الوجبات ثابت."
+  ],
+  "farm_receipt": [
+    "impact",
+    "The farm confirmed all eight kilograms of produce. This completes the simulated transfer. Animal feed adds no human meals.",
+    "أكدت المزرعة استلام ثمانية كيلوغرامات من الخضار. اكتمل النقل التجريبي. لا تُحتسب الأعلاف ضمن الوجبات البشرية."
+  ],
+  "compost_receipt": [
+    "impact",
+    "The processor confirmed eight kilograms of produce for compost. No animal feed or meals were added.",
+    "أكد مركز المعالجة استلام ثمانية كيلوغرامات للتسميد. لم نضف أي أعلاف أو وجبات."
+  ],
+  "processor": [
+    "safety",
+    "The kitchen confirmed that the dairy has expired. The reviewer cleared it for composting only.",
+    "أكد المطبخ انتهاء صلاحية الألبان. وافق المراجع على تحويلها إلى سماد فقط."
+  ],
+  "recover": [
+    "host",
+    "Five simulated receipts account for all fifty kilograms. Only donations count toward the seventy-five meal equivalents.",
+    "تؤكد خمسة إيصالات تجريبية استلام الخمسين كيلوغراماً. التبرعات وحدها تعادل خمساً وسبعين وجبة."
+  ],
+  "all_recover": [
+    "host",
+    "All fifty kilograms are accounted for. The donated rice still represents ninety-five meals.",
+    "تأكد استلام الخمسين كيلوغراماً كاملة. ما زال الأرز المتبرع به يعادل خمساً وتسعين وجبة."
+  ],
+  "hotel_recover": [
+    "host",
+    "The processor confirmed the dairy. All forty-two kilograms now have receipts. You can download the simulation report.",
+    "أكد مركز المعالجة استلام الألبان. اكتملت إيصالات اثنين وأربعين كيلوغراماً. يمكنك تنزيل تقرير المحاكاة."
+  ]
+}
