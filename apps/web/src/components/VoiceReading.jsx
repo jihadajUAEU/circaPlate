@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState} from "react";
 import {Mic} from "lucide-react";
 import {Button} from "./ui/button";
-import {api} from "./Workspace";
+import {api} from "./workspaceApi";
 
 // Only accept one bare number. Never parse a range or infer units.
 export function VoiceReading({t,apply}) {

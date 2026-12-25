@@ -1,4 +1,4 @@
-import {time} from "./Workspace";
+import {time} from "./workspaceApi";
 
 const labels = {
   safety: ["Safety rules", "قواعد السلامة"],

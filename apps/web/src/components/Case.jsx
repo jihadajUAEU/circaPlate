@@ -14,7 +14,7 @@ import {foodLabel} from "./foodLabels";
 import {DecisionList} from "./Exercise";
 import AgentTimeline from "./AgentTimeline";
 import Intake from "./Intake";
-import {api, post, kg, time, money, terminal, Badge, status} from "./Workspace";
+import {api, post, kg, time, money, terminal, Badge, status} from "./workspaceApi";
 import {Modal, PromptDialog} from "./Modal";
 
 const STEPS = [

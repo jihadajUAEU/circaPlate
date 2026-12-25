@@ -1,7 +1,7 @@
 import Link from "next/link";
 import {ArrowRight} from "lucide-react";
 import {FoodThumbnail} from "./FoodThumbnail";
-import {Badge,kg,time} from "./Workspace";
+import {Badge,kg,time} from "./workspaceApi";
 
 export function ApprovalQueue({rows,t,tz}) {
   if(!rows.length) return <p className="empty">{t("No matching approvals","لا توجد طلبات مراجعة مطابقة")}</p>;

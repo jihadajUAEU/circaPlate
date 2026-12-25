@@ -1,13 +1,13 @@
 "use client";
 import {PartnerDesk,localName} from "./FieldWork";
-import Impact from "./Impact";
+const Impact=dynamic(()=>import("./Impact"),{loading:Pending});
 import {DemoTools,MyRuns} from "./DemoTools";
 import {Button} from "./ui/button";
 import {useEffect, useState, useRef} from "react";
 import {usePathname, useRouter} from "next/navigation";
 import Link from "next/link";
 import {
-  Box, Clock3, Layers, LayoutDashboard, Truck, Inbox, ClipboardList, Users, Settings,
+  Rows3, LayoutDashboard, Truck, Inbox, ClipboardList, Users, Settings,
   ChartNoAxesCombined, FileText, ClipboardCheck, Plus, ArrowRight,
   RefreshCw, Moon, Sun, Menu, X, Leaf, Globe, Check, ChevronRight,
   MapPin, ArrowUpRight, ShieldCheck, Eye, EyeOff, KeyRound, Copy, Trash2, ChefHat
@@ -15,11 +15,15 @@ import {
 import {FoodThumbnail} from "./FoodThumbnail";
 import {ApprovalQueue} from "./ApprovalQueue";
 import {Requests} from "./Requests";
-import Intake from "./Intake";
-import {Network, Locations} from "./Network";
+const Intake=dynamic(()=>import("./Intake"),{loading:Pending});
+import dynamic from "next/dynamic";
+function Pending(){return <div className="skeleton" aria-busy="true" role="status"/>}
+const Network=dynamic(()=>import("./Network").then(m=>m.Network),{loading:Pending});
+const MapLegend=dynamic(()=>import("./Network").then(m=>m.MapLegend));
+const Locations=dynamic(()=>import("./Network").then(m=>m.Locations),{loading:Pending});
 import {Collections} from "./Outcomes";
 import {Exercise,DecisionList} from "./Exercise";
-import Case from "./Case";
+const Case=dynamic(()=>import("./Case"),{loading:Pending});
 import {ConfirmDialog, PromptDialog} from "./Modal";
 
 const NAV_ITEMS = [
@@ -46,83 +50,14 @@ export const ROLE_META = {
   analyst: {en: "ESG Analyst", ar: "محلل الأثر", desc: ["Read-only impact metrics and receipt PDFs.","عرض مؤشرات الأثر وتقارير الاستلام."]},
 };
 
-const labels = {
-  declined:["Declined","تم الرفض"], corrected:["Corrected","تم التصحيح"],
-  prepared_meals:["Prepared meals","وجبات جاهزة"],protein_meat:["Meat & poultry","لحوم ودواجن"],
-  seafood:["Seafood","بحريات"],dairy:["Dairy","ألبان"],produce:["Produce","خضار وفواكه"],
-  bakery:["Bakery","مخبوزات"],beverages:["Beverages","مشروبات"],
-  decisions_recorded:["Review completed","اكتملت المراجعة"],driver_cancel:["Driver cancelled","ألغى السائق"],
-  replan:["Replanned","إعادة التخطيط"],pause:["Paused","معلّق"],resume:["Resumed","استئناف"],
-  correct:["Corrected","تم التصحيح"],return:["Returned to kitchen","إعادة للمطبخ"],resolve:["Reconciled","تمت التسوية"],
-  close_balance:["Unplaced balance documented","توثيق الرصيد"],failed:["Failed","فشل"],
-  sending:["Sending","جارٍ الإرسال"],recall:["Recalled","مسترجع"],cancel:["Cancelled","ملغى"],
-  simulation:["Simulation","محاكاة"],clarification_required:["Clarification needed","يتطلب توضيحاً"],
-  over_budget:["Over remaining budget","فوق الميزانية"],different_origin:["Quote for another kitchen","سعر لمطبخ آخر"],
-  late:["Outside pickup window","خارج المهلة"],incompatible:["Diet or allergen mismatch","عدم توافق غذائي"],
-  feed:["Animal feed","علف حيواني"],pending:["Pending","قيد الانتظار"],release:["Released","مسموح"],reject:["Excluded","مستبعد"],recycle:["Processing only","معالجة فقط"],
-  sealed:["Sealed","محكم"],open:["Open","مفتوح"],covered:["Covered","مغطى"],unknown:["Unknown","غير معروف"],
-  submitted:["Submitted","تم الإرسال"],plan_updated:["Route plan updated","تحديث المسار"],
-  reservation_released:["Reservation released","إلغاء الحجز"],accept:["Accepted","تم القبول"],receive:["Receipt","استلام"],
-  pickup:["Pickup","جمع"],book:["Booking recorded","تسجيل الحجز"],decline:["Declined","تم الرفض"],
-  review:["Needs review","للمراجعة"],correction:["Needs correction","للتصحيح"],paused:["On hold","معلّق"],
-  unplaced:["No route","لا يوجد مسار"],partial:["Partly allocated","تخصيص جزئي"],
-  awaiting_recipient:["Awaiting reply","بانتظار الرد"],booking_required:["Record booking","احجز النقل"],
-  booked:["Booked","تم الحجز"],in_transit:["In transit","في الطريق"],discrepancy:["Weight mismatch","فرق في الوزن"],
-  completed:["Completed","مكتمل"],rejected:["Rejected","مرفوض"],recalled:["Recalled","تم الاسترجاع"],
-  cancelled:["Cancelled","ملغى"],accepted:["Accepted","مقبول"],offered:["Offered","عرض مرسل"],
-  picked:["Collected","تم الاستلام"],received:["Received","تم التسليم"],available:["Available","متاح"],
-  full:["Full","ممتلئ"],closed:["Closed","مغلق"],unconfirmed:["Unconfirmed","غير مؤكد"],suspended:["Suspended","متوقف"],
-  kitchen:["Kitchen updated","تحديث المطبخ"],settings:["Settings updated","تحديث الإعدادات"],
-  safety_agent_hold:["Safety Agent hold","توقف وكيل السلامة"],
-};
-
-export const terminal = ["recalled","completed","rejected","cancelled"];
-export const kg = g => Number((g/1000).toFixed(3));
-export const money = (v, currency) => {
-  const num = (v/100).toLocaleString("en-US",{maximumFractionDigits:2});
-  return currency ? `${currency} ${num}` : num;
-};
-export function status(s, t) { return labels[s] ? t(...labels[s]) : String(s || "").replaceAll("_"," "); }
-export function time(ts, tz = "Asia/Dubai", t = en => en) {
-  try {
-    return new Date(ts*1000).toLocaleString(t("en-GB","ar-AE"),{timeZone:tz,hour:"2-digit",minute:"2-digit",day:"numeric",month:"short"});
-  } catch {
-    return new Date(ts*1000).toLocaleString(t("en-GB","ar-AE"),{hour:"2-digit",minute:"2-digit",day:"numeric",month:"short"});
-  }
-}
-export function Badge({s, t}) { return <span className={"badge "+s}>{status(s, t)}</span>; }
-
-export async function api(path, options = {}) {
-  const key = sessionStorage.getItem("operator");
-  const demo = sessionStorage.getItem("practice") || localStorage.getItem("demo") || crypto.randomUUID();
-  if (!options.headers?.["X-Demo"] && !sessionStorage.getItem("practice")) localStorage.setItem("demo", demo);
-  const headers = key ? {Authorization: "Bearer " + key} : {"X-Demo": demo};
-  if (!key) {
-    const demoRole = sessionStorage.getItem("demoRole") || "";
-    const demoPartner = sessionStorage.getItem("demoPartner") || "";
-    if (demoRole && demoRole !== "demo") headers["X-Demo-Role"] = demoRole;
-    if (demoPartner) headers["X-Demo-Partner"] = demoPartner;
-  }
-  const r = await fetch("/api/" + path, {
-    cache: "no-store",
-    signal: AbortSignal.timeout(45000),
-    ...options,
-    headers: {...headers, ...options.headers},
-  });
-  if (!r.ok) {
-    const err = await r.json().catch(() => null);
-    throw new Error(typeof err?.detail === "string" ? err.detail : "Request failed (" + r.status + ")");
-  }
-  return r.headers.get("Content-Type")?.includes("json") ? r.json() : r.blob();
-}
-export const post = (path, body) => api(path, {method:"POST", body:JSON.stringify(body), headers:{"Content-Type":"application/json"}});
+import {api,post,kg,time,money,Badge,status,terminal} from "./workspaceApi";
 
 function Ledger({rows, t, tz, empty, reports, setError}) {
   return !rows.length ? <p className="empty">{empty || t("No matching collections.","لا توجد طلبات مطابقة.")}</p> :
     <>
     <Collections rows={rows} t={t} tz={tz} reports={reports} setError={setError}/>
     {!reports && <div className="scroll desktop-ledger"><table><thead><tr>{[t("Kitchen / rescue","المطبخ والطلب"),t("Deadline","الموعد"),t("Offered","المعروض"),t("Received","المستلم"),t("Status","الحالة"),""].map(x=><th key={x}>{x}</th>)}</tr></thead>
-    <tbody>{rows.map(b=><tr key={b.id}><td><Link className="food-title" href={"/rescues/"+b.id}><FoodThumbnail batch={b}/><span>{b.site}<small>{b.id} · {b.lots.map(l=>l.name).join(", ")}</small></span></Link></td>
+    <tbody>{rows.map(b=><tr key={b.id}><td><Link prefetch={false} className="food-title" href={"/rescues/"+b.id}><FoodThumbnail batch={b}/><span>{b.site}<small>{b.id} · {b.lots.map(l=>l.name).join(", ")}</small></span></Link></td>
     <td>{time(b.deadline, tz, t)}</td><td>{kg(b.metrics.total)} {t("kg","كغ")}</td><td>{kg(b.metrics.received)} {t("kg","كغ")}</td><td><Badge s={b.status} t={t}/></td><td><ChevronRight aria-hidden size={17}/></td></tr>)}</tbody></table></div>}</>;
 }
 
@@ -139,8 +74,8 @@ function RecentRescues({rows,t,tz}) {
     <div className="scroll desktop-ledger"><table>
       <thead><tr>{[t("ID","المعرّف"), t("Source","المصدر"), t("Recipient","المستلم"), t("Weight","الوزن"), t("Status","الحالة")].map(label=><th key={label}>{label}</th>)}</tr></thead>
       <tbody>{rows.map(b=><tr key={b.id}>
-        <td><Link href={"/rescues/"+b.id}>{b.id}</Link></td>
-        <td><Link className="food-title" href={"/rescues/"+b.id}><FoodThumbnail batch={b}/><span>{b.site}<small>{b.lots.map(l=>l.name).join(", ")}</small></span></Link></td>
+        <td><Link prefetch={false} href={"/rescues/"+b.id}>{b.id}</Link></td>
+        <td><Link prefetch={false} className="food-title" href={"/rescues/"+b.id}><FoodThumbnail batch={b}/><span>{b.site}<small>{b.lots.map(l=>l.name).join(", ")}</small></span></Link></td>
         <td>{b.legs.filter(l=>l.status!=="cancelled").map(l=>l.name).join(", ") || "—"}</td>
         <td>{kg(b.metrics.total)} {t("kg","كغ")}</td>
         <td><Badge s={b.status} t={t}/></td>
@@ -160,7 +95,7 @@ function Queue({section,rows,t,tz}) {
         {rows.map(b=><option value={b.id} key={b.id}>{b.site} · {b.id}</option>)}</select></label>
       <h3>{item.site}</h3><Badge s={item.status} t={t}/> · {time(item.deadline,tz,t)}
       <DecisionList rows={[item]} t={t}/>
-      <Link className="button" href={"/rescues/"+item.id}>{t("Open rescue","فتح الطلب")}</Link>
+      <Link prefetch={false} className="button" href={"/rescues/"+item.id}>{t("Open rescue","فتح الطلب")}</Link>
     </div></div>
 }
 
@@ -235,7 +170,7 @@ function Dashboard({ctx}) {
     return <section><h2>{t("Partner messages","رسائل الشركاء")}</h2>
       {!w.messages.length && <p className="empty">{t("No messages yet. Partner offers and delivery updates appear here.","لا توجد رسائل.")}</p>}
       {[...w.messages].reverse().map((m, i) => <article key={i}>
-        <div>{w.demo && <span className="pill subtle">{t("WhatsApp · simulated","واتساب · محاكاة")}</span>} {m.batch ? <Link href={"/rescues/" + m.batch}>{w.partners.find(p=>p.id===m.partner)?.name || t("Partner","الشريك")} · {m.leg ? m.body.replace(m.leg,"") : m.body}</Link> : m.body}<small>{time(m.at, tz, t)} · {status(m.status, t)}</small></div>
+        <div>{w.demo && <span className="pill subtle">{t("WhatsApp · simulated","واتساب · محاكاة")}</span>} {m.batch ? <Link prefetch={false} href={"/rescues/" + m.batch}>{w.partners.find(p=>p.id===m.partner)?.name || t("Partner","الشريك")} · {m.leg ? m.body.replace(m.leg,"") : m.body}</Link> : m.body}<small>{time(m.at, tz, t)} · {status(m.status, t)}</small></div>
         {can("notify") && ["pending","failed"].includes(m.status) && rows.some(b => b.id === m.batch && b.legs.some(l => l.id === m.leg && l.status === "offered")) &&
           <Button type="button" onClick={() => ctx.act("notify", {batch: m.batch, leg: m.leg})}>{t("Send offer","إرسال العرض")}</Button>}
       </article>)}
@@ -273,17 +208,18 @@ function Dashboard({ctx}) {
         <span className="pill accent"><ShieldCheck size={14}/> {t(roleMeta.en, roleMeta.ar)}{w.partner ? ` · ${site}` : ""}</span>
         <p>{t(...roleMeta.desc)}</p>
         {!section && queue.length>0 && ["supervisor","recipient","operations"].includes(w.role) &&
-          <Link className="queue-action" href={"/rescues/"+queue[0].id}>{w.role==="supervisor"?t("Review next","راجع التالي"):w.role==="recipient"?t("Open next delivery","عرض التوصيل التالي"):t("Open next dispatch","عرض النقل التالي")} →</Link>}
-        {!section && w.role==="analyst" && <Link href="/esg">{t("View verified impact","عرض الأثر المؤكد")}</Link>}
+          <Link prefetch={false} className="queue-action" href={"/rescues/"+queue[0].id}>{w.role==="supervisor"?t("Review next","راجع التالي"):w.role==="recipient"?t("Open next delivery","عرض التوصيل التالي"):t("Open next dispatch","عرض النقل التالي")} →</Link>}
+        {!section && w.role==="analyst" && <Link prefetch={false} href="/esg">{t("View verified impact","عرض الأثر المؤكد")}</Link>}
       </div>
     </div>
 
     {overview && <div className="stats overview-stats">
-      <div><Box/><span>{t("Active rescues","الطلبات النشطة")}</span><strong>{pending.length}</strong></div>
-      <div><Clock3/><span>{t("Approval queue","بانتظار المراجعة")}</span><strong>{pending.filter(approval).length}</strong></div>
-      <div><Layers/><span>{t("Food rescued","الطعام المُنقذ")}</span><strong>{kg(sum("received"))} {t("kg","كغ")}</strong>
+      <div><span>{t("Active rescues","الطلبات النشطة")}</span><strong>{pending.length}</strong></div>
+      <div><span>{t("Approval queue","بانتظار المراجعة")}</span><strong>{pending.filter(approval).length}</strong></div>
+      <div><span>{t("Food rescued","الطعام المُنقذ")}</span><strong>{kg(sum("received"))} {t("kg","كغ")}</strong>
         {sum("total")>0 && <small><b>{diversion}</b> {t("of offered weight","من الوزن المعروض")}</small>}</div>
     </div>}
+    {overview && w.demo && w.role==="demo" && <DemoTools ctx={ctx}/>}
     {((w.role==="analyst" && rows.length>0) || section === "esg") && (
       <div className="stats">
         {section!=="esg" && w.role!=="analyst" && <div className="compact-metric">
@@ -295,9 +231,9 @@ function Dashboard({ctx}) {
     )}
 
     {w.role==="admin" && !section && <section className="bar">
-      <Link href="/settings">{t("Kitchens","المطابخ")} · {w.kitchens?.length||0}</Link>
-      <Link href="/network">{t("Recipients","المستلمون")} · {w.partners.length}</Link>
-      <Link href="/settings?panel=team">{t("Team access","صلاحيات الفريق")}</Link>
+      <Link prefetch={false} href="/settings">{t("Kitchens","المطابخ")} · {w.kitchens?.length||0}</Link>
+      <Link prefetch={false} href="/network">{t("Recipients","المستلمون")} · {w.partners.length}</Link>
+      <Link prefetch={false} href="/settings?panel=team">{t("Team access","صلاحيات الفريق")}</Link>
     </section>}
     {section==="esg" && <Impact ctx={ctx}/>}
     {section === "esg" ? (
@@ -309,13 +245,13 @@ function Dashboard({ctx}) {
     ) : w.role==="analyst" ? (
       <section><h2>{t("Latest receipt","آخر إيصال")}</h2>
         <Ledger reports setError={ctx.setError} rows={completed.slice(0,1)} t={t} tz={tz} empty={t("Confirmed receipts will appear here.","ستظهر الإيصالات المؤكدة هنا")}/>
-        <Link href="/reports">{t("All reports","كل التقارير")}</Link>
+        <Link prefetch={false} href="/reports">{t("All reports","كل التقارير")}</Link>
       </section>
     ) : (
       <div className={showCapacity ? "split overview-grid" : ""}>
         <section>
           <h2>{queueHeading} <em>{queue.length>6?"6 / ":""}{queue.length}</em></h2>
-          {queue.length>6 && <Link href={w.role==="supervisor"?"/approvals":"/rescues"}>{t("View all","عرض الكل")}</Link>}
+          {queue.length>6 && <Link prefetch={false} href={w.role==="supervisor"?"/approvals":"/rescues"}>{t("View all","عرض الكل")}</Link>}
           {!queue.length && <div className="blank"><Check/><h3>{t("All clear","لا توجد مهام معلقة")}</h3>
             <p>{prompts[w.role] || t("No pending actions.","لا توجد مهام")}{site && <> · {site}</>}</p>
             {site && w.demo && <Button type="button" onClick={()=>{
@@ -323,8 +259,8 @@ function Dashboard({ctx}) {
               select?.focus();
               select?.showPicker?.();
             }}>{t("Change demo site","تغيير الموقع التجريبي")}</Button>}
-            {w.role==="operations" && <Link href="/network">{t("Check capacity","عرض السعة")}</Link>}
-            {w.demo && can("submit") && !rows.length && <Link className="button" href="/intake?sample=1">{t("Try a sample","جرّب مثالاً")} <ArrowRight size={16}/></Link>}
+            {w.role==="operations" && <Link prefetch={false} href="/network">{t("Check capacity","عرض السعة")}</Link>}
+            {w.demo && can("submit") && !rows.length && <Link prefetch={false} className="button" href="/intake?sample=1">{t("Try a sample","جرّب مثالاً")} <ArrowRight size={16}/></Link>}
           </div>}
           {queue.slice(0, 6).map(b => {
             const legs = b.legs.filter(l=>!["received","cancelled"].includes(l.status));
@@ -335,7 +271,7 @@ function Dashboard({ctx}) {
             const verb = w.role==="recipient" ? (legs.some(l=>l.status==="offered") ? t("Review offer","مراجعة العرض") : t("View delivery","عرض التسليم"))
               : w.role==="courier" ? (legs.some(l=>l.status==="booked") ? t("Open pickup","عرض الاستلام") : t("View trip","عرض الرحلة"))
               : b.status==="correction" && w.role==="chef" ? t("Fix details","تصحيح البيانات") : null;
-            return <div key={b.id} className="task-row"><Link className="task" key={b.id} href={"/rescues/" + b.id}>
+            return <div key={b.id} className="task-row"><Link prefetch={false} className="task" key={b.id} href={"/rescues/" + b.id}>
             <FoodThumbnail batch={b}/>
             <div><b>{issue?localName(issue.name,t)+" · "+kg(issue.grams)+t(" kg to check"," كغ للفحص"):localName(b.lots?.[0]?.name || b.site,t)} {legs.length>0 && <small>{legs.map(l=>l.name+" · "+kg(loadGrams(l))+" "+t("kg","كغ")).join(" / ")}</small>}</b>
               {reason && <small dir="auto">{reason}</small>}
@@ -356,20 +292,21 @@ function Dashboard({ctx}) {
 
         {showCapacity && (
           <section>
-            <div className="bar"><h2>{t("Recipient network","شبكة المستلمين")}</h2><Link className="queue-action" href="/network?view=map">{t("View map","عرض الخريطة")}<ArrowUpRight size={16}/></Link></div>
+            <div className="bar"><h2>{t("Recipient network","شبكة المستلمين")}</h2><Link prefetch={false} className="queue-action" href="/network?view=map">{t("View map","عرض الخريطة")}<ArrowUpRight size={16}/></Link></div>
             <div className="capacity-map"><Locations nodes={w.partners.filter(n=>Number.isFinite(n.lat) && Number.isFinite(n.lng))} center={[w.settings?.lat??25.2425,w.settings?.lng??55.3412]}/></div>
+            <MapLegend t={t}/>
             <details className="capacity-details"><summary>{t("Receiving capacity","سعة الاستقبال")}</summary>
             {w.partners.filter(n => n.tier === 1).map(n => <div className="capacity" key={n.id}>
               <div className="bar"><span>{n.name}</span><b>{n.state === "available" ? kg(n.free) + t(" kg · "," كغ · ") + money(n.price, cur) : status(n.state, t)}</b></div>
               <progress value={n.state === "available" ? n.free : 0} max={Math.max(1, ...w.partners.filter(x => x.tier === 1).map(x => x.free))}/>
             </div>)}
             </details>
-            {!w.partners.length && <Link href="/network">{t("Set up recipients","أضف المستلمين")}</Link>}
+            {!w.partners.length && <Link prefetch={false} href="/network">{t("Set up recipients","أضف المستلمين")}</Link>}
           </section>
         )}
       </div>
     )}
-    {(recent.length>0 || overview) && <section><div className="bar"><h2>{t("Recent rescues","أحدث الطلبات")}</h2><Link href="/rescues">{t("View all","عرض الكل")}</Link></div>{overview ? <RecentRescues rows={recent.slice(0,6)} t={t} tz={tz}/> : <Ledger t={t} tz={tz} rows={recent.slice(0,6)}/>}</section>}
+    {(recent.length>0 || overview) && <section><div className="bar"><h2>{t("Recent rescues","أحدث الطلبات")}</h2><Link prefetch={false} href="/rescues">{t("View all","عرض الكل")}</Link></div>{overview ? <RecentRescues rows={recent.slice(0,6)} t={t} tz={tz}/> : <Ledger t={t} tz={tz} rows={recent.slice(0,6)}/>}</section>}
   </>;
 }
 
@@ -570,6 +507,8 @@ export default function Workspace() {
   const t = (en, arabic) => ar ? arabic : en;
 
   const generation=useRef(0);
+  const loaded=useRef(0), checked=useRef(0);
+  const [compact,setCompact]=useState(false);
   async function load() {
     const ticket=++generation.current;
     try {
@@ -598,8 +537,10 @@ export default function Workspace() {
         const site=next.batches.flatMap(b=>b.legs).find(l=>l.status==="offered")?.partner;
         if(site){sessionStorage.demoPartner=site;setDemoPartner(site)}
       }
-      if(ticket===generation.current){setW(next);setError("")}
+      if(ticket===generation.current){loaded.current=Date.now();setW(next);setError("")}
     } catch (e) { setError(e.message); }
+    if(Date.now()-checked.current<60000)return;
+    checked.current=Date.now();
     api("health").then(setHealth).catch(() => setHealth(null));
   }
 
@@ -608,11 +549,14 @@ export default function Workspace() {
     if(lang==="en"||lang==="ar")localStorage.lang=lang;
     delete sessionStorage.exerciseLang;
     setAr(localStorage.lang === "ar");
+    setCompact(localStorage.density==="compact");
     setDark(localStorage.theme === "dark");
     setDemoRole(sessionStorage.getItem("demoRole") || "demo");
     setDemoPartner(sessionStorage.getItem("demoPartner") || "shelter-a");
   }, []);
-  useEffect(() => { setOpen(false); load(); window.scrollTo(0,0); }, [path]);
+  useEffect(() => { setOpen(false);
+    if(!w || id || Date.now()-loaded.current>10000) load();
+    window.scrollTo(0,0); }, [path]);
   useEffect(() => {
     if (section === "intake" || section === "settings") return;
     const timer = setInterval(async () => {
@@ -704,7 +648,7 @@ export default function Workspace() {
   const reviewCount = w?.batches.filter(approval).length || 0;
   const dispatchCount = w?.batches.filter(b=>w.role==="courier"?b.legs.some(l=>["booked","picked"].includes(l.status)):dispatch(b)).length || 0;
 
-  return <div className="workspace">
+  return <div className="workspace" data-compact={compact}>
     <a className="skip-link" href="#workspace-content">{t("Skip to content","تخطي إلى المحتوى")}</a>
     <aside className={open ? "open" : ""}>
       <div className="brand"><Leaf/>CircaPlate<Button type="button" className="mobile" aria-label={t("Close","إغلاق")} onClick={() => setOpen(false)}><X/></Button></div>
@@ -712,7 +656,7 @@ export default function Workspace() {
         {visibleNav.map(item => {
           const Icon = item.icon;
           const badge = item.url === "approvals" ? reviewCount : item.url === "dispatch" ? dispatchCount : 0;
-          return <Link key={item.url} onPointerEnter={()=>{if(item.url==="network")import("leaflet")}} href={"/" + item.url} className={item.url === (section || "") ? "current" : ""}>
+          return <Link prefetch={false} key={item.url} onPointerEnter={()=>{if(item.url==="network")import("leaflet")}} href={"/" + item.url} className={item.url === (section || "") ? "current" : ""}>
             <Icon size={18}/>{t(item.en, item.ar)}
             {badge > 0 && <span className="nav-count">{badge}</span>}
           </Link>;
@@ -741,14 +685,15 @@ export default function Workspace() {
           </div>
         )}
         <span className="spacer"/>
-        {w?.demo && !section && <Link className="operator-access" href="/settings?tab=access">{t("Sign in","دخول")}</Link>}
-        {!!questions && <Link className="mode" role="status" href="/#questions">{t("Requests","طلبات")} · {questions}</Link>}
+        {w?.demo && !section && <Link prefetch={false} className="operator-access" href="/settings?tab=access">{t("Sign in","دخول")}</Link>}
+        {!!questions && <Link prefetch={false} className="mode" role="status" href="/#questions">{t("Requests","طلبات")} · {questions}</Link>}
+        <Button className="density" type="button" title={t("Compact layout","تخطيط مضغوط")} aria-label={t("Compact layout","تخطيط مضغوط")} aria-pressed={compact} onClick={()=>{localStorage.density=compact?"comfortable":"compact";setCompact(!compact)}}><Rows3 size={17}/></Button>
         <Button type="button" onClick={load} title={t("Refresh","تحديث")} aria-label={t("Refresh","تحديث")}><RefreshCw size={17}/></Button>
         <Button type="button" onClick={() => { setDark(!dark); localStorage.theme = dark ? "light" : "dark"; }} title={t("Theme","المظهر")} aria-label={t("Toggle theme","تغيير المظهر")}>{dark ? <Sun size={18}/> : <Moon size={18}/>}</Button>
         <Button type="button" onClick={() => { setAr(!ar); localStorage.lang = ar ? "en" : "ar"; }}><Globe size={16}/>{ar ? "EN" : "عربي"}</Button>
       </header>
       <div className="content" id="workspace-content" tabIndex={-1}>
-        {id && section==="rescues" && <Link href="/rescues">{t("← Rescues","الطلبات →")}</Link>}
+        {id && section==="rescues" && <Link prefetch={false} href="/rescues">{t("← Rescues","الطلبات →")}</Link>}
         <div className="bar heading">
           <div>
             {currentBatch ? <div className="food-title"><FoodThumbnail batch={currentBatch}/><div>
@@ -756,11 +701,11 @@ export default function Workspace() {
               <small>{currentBatch.site} · {title}</small></div></div> : <h1>{title}</h1>}
             {w && !currentBatch && <small>{w && time(w.now, tz, t)} · {w?.settings?.timezone || "UTC"}</small>}
           </div>
-          {w && can("submit") && !id && ["","rescues"].includes(section||"") && <Link className={w.demo && !section?"secondary-entry":"button"} href="/intake"><Plus size={17}/>{t("New rescue","طلب جديد")}</Link>}
+          {w && can("submit") && !id && ["","rescues"].includes(section||"") && <Link prefetch={false} className={w.demo && !section?"secondary-entry":"button"} href="/intake"><Plus size={17}/>{t("New rescue","طلب جديد")}</Link>}
         </div>
         {error && <div className="alert" role="alert">{error} <Button type="button" onClick={load}>{t("Refresh","تحديث")}</Button>{!w && <Button type="button" onClick={() => changeKey("")}>Demo</Button>}</div>}
-        {blocked ? <section role="alert"><h2>{t("Unavailable for this role","غير متاح لهذا الدور")}</h2><Link href="/">{t("Return to overview","العودة للرئيسية")}</Link></section> : w ? <fieldset disabled={busy}>
-          {w.demo && (!section || section==="reports") && <DemoTools ctx={ctx}/>}
+        {blocked ? <section role="alert"><h2>{t("Unavailable for this role","غير متاح لهذا الدور")}</h2><Link prefetch={false} href="/">{t("Return to overview","العودة للرئيسية")}</Link></section> : w ? <fieldset disabled={busy}>
+          {w.demo && ((!section && w.role!=="demo") || section==="reports") && <DemoTools ctx={ctx}/>}
           {w.demo && w.role==="demo" && currentBatch?.status==="awaiting_recipient" &&
             sessionStorage.practice && sessionStorage.practice===sessionStorage.customRescue &&
             currentBatch.legs.length>0 && currentBatch.legs.every(l=>l.status==="offered") && !currentBatch.lots.some(l=>l.left>0) &&
@@ -781,7 +726,7 @@ export default function Workspace() {
           analyst:["","esg","reports","rescues"], recipient:["","rescues","messages"], admin:["","approvals","dispatch","settings"],
           chef:["","intake","rescues"]
         }[w.role] || ["","rescues","dispatch","reports"]).includes(n.url)).map(n=>
-          <Link key={n.url} href={"/"+n.url} aria-current={n.url===(section||"")?"page":undefined}><n.icon size={19}/>{t(n.en,n.ar)}{n.url==="approvals" && reviewCount>0 ? " "+reviewCount : ""}</Link>)}
+          <Link prefetch={false} key={n.url} href={"/"+n.url} aria-current={n.url===(section||"")?"page":undefined}><n.icon size={19}/>{t(n.en,n.ar)}{n.url==="approvals" && reviewCount>0 ? " "+reviewCount : ""}</Link>)}
       </div>}
     </main>
     <ConfirmDialog

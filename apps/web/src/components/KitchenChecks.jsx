@@ -3,7 +3,7 @@ import {useEffect, useState} from "react";
 import {ArrowRight, CheckCircle2, Sparkles} from "lucide-react";
 import {VoiceReading} from "./VoiceReading";
 import {Button} from "./ui/button";
-import {kg} from "./Workspace";
+import {kg} from "./workspaceApi";
 import {foodLabel} from "./foodLabels";
 
 export const labels = {

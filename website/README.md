@@ -33,7 +33,7 @@ Never put this token in frontend code or source control. Leads expire on the dai
 
 ## Media
 
-The homepage uses dubai-night.webp, created with built-in Image Gen from the approved Midnight + Warm Amber concept. Prompt summary: isolate the middle Dubai night scene in 16:9 with a midnight navy sky, illuminated waterfront, the Burj Khalifa on the right, and two amber location pins joined by a glowing route. Remove all text and interface elements. The route is illustrative.
+The homepage uses an illustrative AI-generated Dubai skyline at 540 and 1122 pixels in responsive WebP format.
 
 Original built-in Image Gen prompts below. Production files in public are optimized WebP exports. The four secondary photos were separated in reading order.
 

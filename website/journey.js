@@ -86,6 +86,11 @@ export function journey($, t, cities, paths) {
     async (entries) => {
       if (!entries[0].isIntersecting) return;
       observer.disconnect();
+      if(navigator.connection?.saveData || matchMedia("(prefers-reduced-motion: reduce)").matches){
+        $("#model").innerHTML = '<img alt="" src="/uae.webp">';
+        $("#reset").hidden = true;
+        return;
+      }
       try {
         const { cityView } = await import("./city.js");
         view = cityView($("#model"));
@@ -98,7 +103,7 @@ export function journey($, t, cities, paths) {
         $("#reset").hidden = true;
       }
     },
-    { rootMargin: "600px" },
+    { rootMargin: "100px" },
   );
   observer.observe($("#model"));
 }

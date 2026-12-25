@@ -3,9 +3,9 @@ import {Button} from "./ui/button";
 import {useState, useEffect, useRef} from "react";
 import {foodLabel} from "./foodLabels";
 import {MapPin} from "lucide-react";
-import {Badge, kg, money, status, post} from "./Workspace";
+import {Badge, kg, money, status, post} from "./workspaceApi";
 
-const pinColors=["#667085","#00796e","#225ed4","#ad5900","#8645ae"];
+const pinColors=["#74786f","#405831","#48677a","#975322","#775387"];
 function addRoadMap(L, map, show) {
   show("loading");
   const ready=()=>{clearTimeout(timeout);clearTimeout(limit);show("")};
@@ -74,6 +74,10 @@ function DriveEstimate({origin, destination, t}) {
 
 const COMMON_ALLERGENS = ["milk", "gluten", "nuts", "eggs", "soy", "fish", "shellfish", "sesame"];
 
+export function MapLegend({t}){
+  return <div className="legend">{[t("Unavailable","غير متاح"),t("Donation","تبرع"),t("Resale","بيع"),t("Compost","تسميد"),t("Feed review","مراجعة العلف")].map((name,i)=><span key={name}><i style={{background:pinColors[i]}}/>{name}</span>)}</div>;
+}
+
 export function Locations({nodes, center, picking, pin, onPick}) {
   const [state,show]=useState("loading");
   const root = useRef();
@@ -94,7 +98,7 @@ export function Locations({nodes, center, picking, pin, onPick}) {
         const pinIcon = L.divIcon({
           className: "recipient-pin", iconSize: [26, 32], iconAnchor: [13, 31],
           html: `<svg width="26" height="32" viewBox="0 0 26 32" aria-hidden="true">
-            <path fill="${n.state!=="available"?"#667085":n.kind==="farm"?"#8645ae":pinColors[n.tier]||"#667085"}" stroke="white" stroke-width="1.5"
+            <path fill="${n.state!=="available"?"#74786f":n.kind==="farm"?pinColors[4]:pinColors[n.tier]||"#74786f"}" stroke="white" stroke-width="1.5"
               d="M13 31C10 27 1 19 1 13a12 12 0 1 1 24 0c0 6-9 14-12 18Z"/>
             <circle fill="white" cx="13" cy="13" r="4.5"/>
           </svg>`,
@@ -268,7 +272,7 @@ export function Network({ctx: {w, t, act, can}}) {
       ))}
     </section>
 
-    {(map || edit) && <div className="legend">{[t("Unavailable","غير متاح"),t("Donation","تبرع"),t("Resale","بيع"),t("Compost","تسميد"),t("Feed review","مراجعة العلف")].map((name,i)=><span key={name}><i style={{background:pinColors[i]}}/>{name}</span>)}</div>}
+    {(map || edit) && <MapLegend t={t}/>}
     {(map || edit) && <Locations
       nodes={matches}
       center={center}

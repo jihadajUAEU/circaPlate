@@ -1,10 +1,14 @@
+@import "@fontsource-variable/dm-sans/standard.css";
+@import "@fontsource/instrument-serif/latin-400-italic.css";
+@import "@fontsource/ibm-plex-sans-arabic/arabic-400.css";
+@import "@fontsource/ibm-plex-sans-arabic/arabic-600.css";
 * {
   box-sizing: border-box;
 }
 :root {
-  --amber: #ffb337;
-  --paper: #fffbf4;
-  --ink: #09172c;
+  --sage: #d3e7ba;
+  --paper: #faf9f6;
+  --ink: #19201d;
   --pad: 5.7vw;
   scroll-behavior: smooth;
 }
@@ -60,7 +64,7 @@ h2,
 h3,
 .logo,
 strong {
-  font: 800 min(6.6vw, 9svh)/1.04 "DM Sans Variable", Arial, sans-serif;
+  font: 560 min(6.6vw, 9svh)/1.04 "DM Sans Variable", Arial, sans-serif;
   letter-spacing: -0.045em;
   margin: 0;
 }
@@ -73,14 +77,8 @@ strong {
   line-height: 1.12;
 }
 em {
-  color: var(--amber);
+  color: var(--sage);
   font-style: normal;
-}
-#home {
-  background: #010c1e url(/dubai-night.webp) center bottom / 100% 100% no-repeat;
-  color: white;
-  min-height: max(690px, 100svh, 48vw);
-  padding: 0 var(--pad);
 }
 .logo {
   font-size: 28px;
@@ -106,7 +104,7 @@ nav {
 nav a:hover,
 .lang:hover,
 .actions a:hover {
-  color: var(--amber);
+  color: var(--sage);
 }
 header,
 footer,
@@ -116,7 +114,7 @@ footer,
   font-size: 15px;
 }
 .pill {
-  background: var(--amber);
+  background: var(--sage);
   color: #081324;
   border-radius: 10px;
   justify-content: center;
@@ -131,9 +129,6 @@ footer,
   background: #ffc865;
   transform: translateY(-2px);
 }
-.copy {
-  padding-top: clamp(40px, 7svh, 100px);
-}
 .copy p,
 #about p,
 .panel p {
@@ -141,21 +136,6 @@ footer,
   max-width: 25em;
   line-height: 1.45;
   margin: 26px 0 32px;
-}
-.actions { gap: 18px; }
-.actions .pilot {
-  color: white;
-  background: transparent;
-  border: 1.5px solid white;
-}
-.actions a:hover {color: var(--ink)}
-.actions .pilot:hover {background: #ffffff18}
-header a svg {width: 17px}
-.logo svg {color: white}
-header nav a {gap: 6px}
-.copy p {max-width:none; font-size:clamp(18px, 2vw, 29px)}
-@media (max-aspect-ratio: 6/5) {
-  #home {background-size: auto 76%; background-position: 60% bottom}
 }
 .circle {
   display: grid;
@@ -206,7 +186,7 @@ header nav a {gap: 6px}
   transform: translateY(-5px);
 }
 #journey {
-  background: linear-gradient(120deg, #fff5dc, #f7e6c6);
+  background: #e8eee3;
 }
 .split {
   display: grid;
@@ -230,7 +210,7 @@ header nav a {gap: 6px}
   border-radius: 40px;
 }
 [aria-pressed="true"] {
-  background: var(--amber);
+  background: var(--sage);
 }
 .scene {
   position: relative;
@@ -281,7 +261,7 @@ select {
   background: #fffdf6;
   color: inherit;
   padding: 12px;
-  border: 1px solid #09172c40;
+  border: 1px solid #19201d40;
   border-radius: 8px;
   margin-top: 6px;
   font-size: 16px;
@@ -299,7 +279,7 @@ label {
   max-width: 260px;
 }
 output {
-  border-top: 1px solid #09172c30;
+  border-top: 1px solid #19201d30;
   padding-top: 20px;
   justify-content: space-between;
 }
@@ -314,12 +294,12 @@ small {
 #about,
 footer {
   color: white;
-  background: #031025;
+  background: #19201d;
   justify-content: space-between;
 }
 #about {
   background:
-    linear-gradient(90deg, #051329ef, #05132933),
+    linear-gradient(90deg, #19201def, #19201d33),
     url(/uae.webp) center 54% / cover;
 }
 #about p {
@@ -337,7 +317,7 @@ dialog {
   padding: 32px;
 }
 dialog::backdrop {
-  background: #010c1eb8;
+  background: #19201db8;
 }
 #close {
   float: right;
@@ -404,13 +384,6 @@ dialog::backdrop {
   .logo svg {
     width: 28px;
   }
-  #home {
-    min-height: max(680px, 96svh);
-    background-size: clamp(100%, 110svh, 183vw) 64%;
-    background-position: 66% bottom;
-  }
-  .copy {padding-top: 6svh}
-  h1 {font-size: 7.9vw}
   .copy p {
     font-size: 17px;
     margin: 20px 0 26px;
@@ -494,13 +467,13 @@ dialog::backdrop {
 .pin {
   position: absolute;
   background: #fff9ed;
-  color: #07142a;
+  color: #19201d;
   font-size: 13px;
   font-weight: 700;
   padding: 5px 10px;
   border-radius: 12px;
   transform: translate(-50%, -100%);
-  box-shadow: 0 4px 15px #09172c24;
+  box-shadow: 0 4px 15px #19201d24;
   white-space: nowrap;
   pointer-events: none;
 }
@@ -534,9 +507,9 @@ dialog::backdrop {
 [hidden] {
   display: none;
 }
-#validation{padding:clamp(40px,6vw,90px) 6%;background:#f1f4ff;color:#17254a}
+#validation{padding:clamp(40px,6vw,90px) 6%;background:#e8eee3;color:#19201d}
 .proof-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:2rem;margin-top:2rem}
-.proof-grid article{border-top:2px solid #4862be;padding-top:1.3rem}
+.proof-grid article{border-top:2px solid #526c4a;padding-top:1.3rem}
 .proof-grid strong{font-size:1.45rem}
 .proof-grid p{line-height:1.55;margin:1rem 0}
 #farms{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:24px;padding:56px 6%}
@@ -547,10 +520,34 @@ dialog{max-height:92dvh;overflow:auto}
 @media(min-width:760px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:1060px){.cards{grid-template-columns:repeat(4,minmax(0,1fr))}}
 #farms a{text-decoration:underline;text-underline-offset:4px}
-.demo-links {display:flex;gap:8px 20px;flex-wrap:wrap;margin-top:18px;font-size:14px;font-variant-numeric:tabular-nums}
-.demo-links a {text-decoration:underline;text-underline-offset:4px;font-weight:700}
-#home .actions a.pill {background:#ffc365;color:#102b45}
-#home .actions a.pill:hover {background:#ffda91}
-#home .actions .pilot {background:#10304a;color:white}
-#home .copy em {color:#83e3ce}
-@media(max-width:600px){#home .demo-links{font-size:13px;margin-top:10px}}
+
+html[lang=en] #home [lang=ar],html[lang=ar] #home [lang=en]{display:none}
+#home{display:grid;grid-template-columns:53% 47%;min-height:94svh;grid-template-rows:auto 1fr}
+header{grid-column:1/-1;padding-inline:var(--pad);height:84px;z-index:2}
+header .logo :is(i,svg){width:32px;height:32px;color:#334931}
+#home>img{height:100%;min-height:0;width:100%;object-fit:cover;object-position:60% 43%;border-start-start-radius:10vw;contain:size}
+.copy{align-self:center;padding:5vw 3vw 6vw var(--pad);padding-inline:var(--pad) 3vw}
+.copy small{display:block;font-size:13px;font-weight:650;letter-spacing:.12em;color:#505b54;text-transform:uppercase;margin-bottom:26px}
+.copy h1{font-size:5.35vw;line-height:1.06;letter-spacing:-.043em;font-weight:520}
+.copy em{font:italic 1.1em/1 "Instrument Serif",serif;color:#334931}
+.copy p,.copy>span{color:#505b54}
+.copy>span{display:block;font-size:14px;margin-top:18px}
+.actions{gap:22px;flex-wrap:wrap}
+.demo-links a{font-weight:600;text-decoration:underline;text-underline-offset:5px}
+.pill,.actions .pill:hover{background:#334931;color:white;font-weight:580}
+.pill:hover,.actions .pill:hover{background:#233620}
+header nav.open{background:var(--paper);border:1px solid #d9ded5;width:88%;color:var(--ink)}
+header a:hover,.demo-links a:hover{color:#526c4a}
+#home i{display:inline-block;width:21px;height:21px}
+:focus-visible{outline:3px solid currentColor;outline-offset:4px}
+[dir=rtl] :is(body,h1,h2,h3,strong,.logo,em,.copy small),.lang{font-family:"IBM Plex Sans Arabic","DM Sans Variable",sans-serif;letter-spacing:normal;line-height:1.4;font-style:normal}
+@media(max-width:740px){
+ header{height:68px}
+ #home{display:block}
+ .copy{padding:36px var(--pad)}
+ .copy h1{font-size:10.9vw}
+ .copy small{font-size:11px;margin-bottom:18px}
+ #home>img{display:block;height:45svh;object-position:center 47%;border-start-start-radius:12vi}
+ .actions{gap:14px;font-size:14px}
+ .copy>span{font-size:13px}
+}

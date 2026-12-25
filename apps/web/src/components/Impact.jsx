@@ -1,5 +1,5 @@
 import {useState,useEffect} from "react";
-import {api,kg,money} from "./Workspace";
+import {api,kg,money} from "./workspaceApi";
 import {Button} from "./ui/button";
 import {localName} from "./FieldWork";
 

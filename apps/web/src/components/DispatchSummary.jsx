@@ -2,7 +2,7 @@ import {Sheet} from "./ui/sheet";
 import {useState} from "react";
 import {Button} from "./ui/button";
 import Link from "next/link";
-import {kg, money, status} from "./Workspace";
+import {kg, money, status} from "./workspaceApi";
 import {WeightBar, reasonOptions} from "./Outcomes";
 
 export const openLegs = b => b.legs.filter(l => !["received","cancelled"].includes(l.status));

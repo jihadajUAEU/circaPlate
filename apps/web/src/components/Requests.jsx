@@ -5,7 +5,7 @@ import {ChevronRight, MessageSquare} from "lucide-react";
 import {Button} from "./ui/button";
 import {FoodThumbnail} from "./FoodThumbnail";
 import {CheckInput,labels} from "./KitchenChecks";
-import {kg} from "./Workspace";
+import {kg} from "./workspaceApi";
 
 const byIssue={missing_temp:"temp",danger_zone:"temp",missing_hours:"hours",packaging:"packaging",
   expired:"expired",expiry_unknown:"expired",unchecked:"checked"};

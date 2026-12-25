@@ -3,7 +3,7 @@ import {useState} from "react";
 import Link from "next/link";
 import {Button} from "./ui/button";
 import {Locations} from "./Network";
-import {kg,money} from "./Workspace";
+import {kg,money} from "./workspaceApi";
 
 export default function DispatchDecision({b,ctx:{w,act,t}}) {
   const [choice,setChoice]=useState("");

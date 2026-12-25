@@ -1,5 +1,5 @@
 "use client";
-import {Practice} from "./DemoTools";
+import {Practice} from "./Practice";
 import {GuidedChecks} from "./KitchenChecks";
 import {Measurement} from "./Measurement";
 import {Button} from "./ui/button";
@@ -9,7 +9,7 @@ import {
   CheckCircle2, FileJson, ChevronDown, Clock, Thermometer
 } from "lucide-react";
 import {foodLabel} from "./foodLabels";
-import {api, kg, money} from "./Workspace";
+import {api, kg, money} from "./workspaceApi";
 import {Modal} from "./Modal";
 
 const COMMON_ALLERGENS = ["milk", "gluten", "nuts", "eggs", "soy", "fish", "shellfish", "sesame"];

@@ -10,7 +10,7 @@ source .venv/bin/activate
 python -m pip install ./apps/api playwright
 python -m playwright install --with-deps chromium
 (cd apps/api && python -m unittest discover -s tests -v)
-(cd apps/web && npm ci && npm run build)
+(cd apps/web && npm ci && npm run build && node check-live.cjs)
 temp=$(mktemp -d)
 root=$PWD
 cd "$temp"

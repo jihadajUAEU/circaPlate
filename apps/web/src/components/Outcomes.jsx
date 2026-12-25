@@ -2,7 +2,7 @@ import {DemoFood, FoodThumbnail} from "./FoodThumbnail";
 import {Button} from "./ui/button";
 import Link from "next/link";
 import {Download, ChevronRight} from "lucide-react";
-import {api, Badge, kg, time} from "./Workspace";
+import {api, Badge, kg, time} from "./workspaceApi";
 
 const reasons = {
   spill: ["Spillage in transit","انسكاب أثناء النقل"],

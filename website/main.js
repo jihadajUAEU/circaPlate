@@ -1,5 +1,3 @@
-import "@fontsource-variable/dm-sans";
-import "./style.css";
 import {
   createIcons,
   Leaf,
@@ -96,23 +94,7 @@ const fields = [
   ["days", t("Days per month", "أيام العمل شهرياً"), 30, 1, 31],
   ["cost", t("Disposal cost (AED/kg)", "تكلفة التخلص (درهم/كغ)"), 0, 0, 10000],
 ];
-$("main").innerHTML = `
-<section id="home">
-<header>${logo}<nav>
-<a href="#solutions">${t("Platform","المنصة")}</a>
-<a href="#impact">${t("Impact","الأثر")}</a>
-${signIn}</nav>${lang}<button id="toggle" aria-label="${t("Menu", "القائمة")}" aria-expanded="false">${icon("menu")}</button></header>
-<div class="copy">
-<h1>${t("Every surplus meal","كل وجبة فائضة")}<br><em>${t("deserves a destination.","تستحق وجهة.")}</em></h1>
-<p>${t("AI-powered food rescue across the UAE.","إنقاذ الطعام بالذكاء الاصطناعي في جميع أنحاء الإمارات.")}</p>
-<div class="actions">
-<a class="pill" href="${appUrl}live?lang=${t("en","ar")}" target="_blank" rel="noopener noreferrer">${t("Play 50 kg rescue · ~90s","شاهد إنقاذ ٥٠ كغ · ٩٠ ث تقريباً")}${icon("arrow-right")}</a>
-<button class="pill pilot">${t("Request a pilot","اطلب تجربة")}</button>
-</div>
-<div class="demo-links"><span>${t("Three narrated simulations · English and Arabic","ثلاث محاكاة بالصوت · العربية والإنجليزية")}</span>
-<a href="${appUrl}?dashboard=1&lang=${t("en","ar")}">${t("Explore dashboard","استكشف اللوحة")} ↗</a></div></div>
-</section>
-<section id="solutions"><h2>${t("Four destinations for surplus.", "أربع وجهات للفائض.")}</h2>
+$("main").insertAdjacentHTML("beforeend", `<section id="solutions"><h2>${t("Four destinations for surplus.", "أربع وجهات للفائض.")}</h2>
 <div class="cards">${cards.map(([img, title, desc], i) => `<a href="#journey" data-path="${i}"><img src="/${img}.webp" loading="lazy" alt=""><h3>${title}${icon("arrow-right")}</h3><p>${desc}</p></a>`).join("")}</div></section>
 <section id="journey"><div class="split"><div class="panel">
 <h2>${t("See where your surplus goes.", "تتبّع رحلة الفائض.")}</h2>
@@ -146,7 +128,7 @@ ${signIn}</nav>${lang}<button id="toggle" aria-label="${t("Menu", "القائم�
 ${["name", "company", "email"].map((n, i) => `<label>${t(["Name", "Organisation", "Work email"][i], ["الاسم", "المؤسسة", "البريد الإلكتروني للعمل"][i])}<input name="${n}" required maxlength="150" type="${i === 2 ? "email" : "text"}"></label>`).join("")}
 <input hidden name="website">
 <small>${t("We’ll use your details to discuss your request. Enquiries are deleted after 90 days.", "سنستخدم بياناتك لمناقشة طلبك ونحذفها بعد ٩٠ يوماً.")}</small>
-<button class="pill">${t("Send request", "إرسال الطلب")}${icon("arrow-right")}</button></form><p role="status"></p></dialog>`;
+<button class="pill">${t("Send request", "إرسال الطلب")}${icon("arrow-right")}</button></form><p role="status"></p></dialog>`);
 createIcons({
   icons: { Leaf, ArrowRight, ArrowUpRight, Play, X, Menu, RotateCcw },
 });

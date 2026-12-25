@@ -1,12 +1,11 @@
 import {useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {Button} from "./ui/button";
-import {kg,time,terminal,post} from "./Workspace";
+import {kg,time,terminal,post} from "./workspaceApi";
 
 const sum=l=>Object.values(l.split).reduce((a,v)=>a+v,0);
-const labels={"Shelter A":"ملجأ أ","Shelter B":"ملجأ ب","Shelter C":"ملجأ ج","Creekside banquet kitchen":"مطبخ الخور","Vegetable rice":"أرز بالخضار","Vegetable stew":"يخنة خضار","Flatbread":"خبز","Lentil soup":"شوربة العدس","Dairy sauce":"صلصة الألبان","Tier 2 Canteen":"مقصف المستوى الثاني","Tier 3 Compost":"تسميد المستوى الثالث"};
-export const localName=(v,t)=>t(v,labels[v]||v);
-
+import {localName} from "./localName";
+export {localName};
 export function Recommended({b,ctx:{act,t}}){
   const held=b.lots.filter((_,i)=>!b.eligible[i]);
   const [confirmed,check]=useState(false);

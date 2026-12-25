@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "5.3.1",
+    "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
     "@fontsource/instrument-serif": "5.3.1",
     "lucide": "1.96.0",
     "three": "0.188.0"
