@@ -539,3 +539,8 @@ dialog::backdrop {
 .proof-grid article{border-top:2px solid #4862be;padding-top:1.3rem}
 .proof-grid strong{font-size:1.45rem}
 .proof-grid p{line-height:1.55;margin:1rem 0}
+#farms{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:24px;padding:56px 6%}
+#farms p{max-width:620px;line-height:1.6;margin-top:18px}
+#farm-fields{border:0;padding:0;min-width:0}
+dialog [hidden]{display:none!important}
+dialog{max-height:92dvh;overflow:auto}

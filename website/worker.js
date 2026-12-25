@@ -46,7 +46,7 @@ export default {
       Number(req.headers.get("Content-Length") ?? Infinity) > 4096
     )
       return new Response(null, { status: 403 });
-    const { name, email, company, interest, website } =
+    const { name, email, company, interest, website, area, species, capacity } =
       (await req.json().catch(() => null)) ?? {};
     if (
       website ||
@@ -56,8 +56,16 @@ export default {
       !/^\S+@\S+\.\S+$/.test(email)
     )
       return new Response(null, { status: 400 });
+    const data = { name, email, company, interest };
+    if (interest === "animal-feed") {
+      if (typeof area !== "string" || !area.trim() || area.length > 100 ||
+          typeof species !== "string" || !species.trim() || species.length > 80 ||
+          typeof capacity !== "string" || !/^[1-9][0-9]{0,5}$/.test(capacity) || Number(capacity)>100000)
+        return new Response(null,{status:400});
+      Object.assign(data,{area:area.trim(),species:species.trim(),capacityKg:Number(capacity),status:"pending-review"});
+    }
     const ok = await inbox.submit(
-      { name, email, company, interest },
+      data,
       req.headers.get("CF-Connecting-IP") || "local",
     );
     return new Response(null, { status: ok ? 201 : 429 });

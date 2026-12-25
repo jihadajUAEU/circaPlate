@@ -30,6 +30,7 @@ export default function Impact({ctx:{w,t,setError}}){
       <div className="note"><b>{t("Completed rescue diversion","تحويل الطلبات المكتملة")} · {m.diversion==null?"—":m.diversion+"%"}</b>
         <small>{kg(m.settled)} / {kg(m.closed)}{unit} · {t("Only completed cases count here.","للطلبات المكتملة فقط.")}</small></div>
       <div className="bar">
+        {m.feed>0 && <span>{t("Animal feed receipts","إيصالات العلف")} <b>{kg(m.feed)}{unit}</b></span>}
         <span>{t("Still pending","قيد المعالجة")} <b>{kg(m.pending)}{unit}</b></span>
         <span>{t("Closed without confirmation","مغلق دون تأكيد")} <b>{kg(m.unverified)}{unit}</b></span>
       </div>

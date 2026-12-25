@@ -125,10 +125,17 @@ ${signIn}</nav>${lang}<button id="toggle" aria-label="${t("Menu", "القائم�
     <article><strong>${t("Next up · Field pilot","الخطوة التالية · تجربة ميدانية")}</strong><p>${t("We’re inviting UAE kitchens and receiving partners to measure handoff time, missed pickups and confirmed weight in a 30-day pilot.","ندعو المطابخ والشركاء في الإمارات لقياس زمن التسليم وعمليات الجمع الفائتة والوزن المؤكد في تجربة لمدة ٣٠ يوماً.")}</p>${button}</article>
   </div>
 </section>
+<section id="farms"><div><h2>${t("Run a farm?","هل تدير مزرعة؟")}</h2><p>${t("Apply for an animal feed eligibility review. Each farm and each lot need separate approval. Applying does not start deliveries.","قدّم طلب مراجعة الأهلية للأعلاف. تحتاج المزرعة وكل دفعة إلى موافقة منفصلة. لا يبدأ التسليم بمجرد التقديم.")}</p></div><button class="pill pilot" data-farm>${t("Register a farm","تسجيل مزرعة")}</button></section>
 <section id="about"><div><h2>${t("Born in the UAE.<br><em>Built for the world.</em>", "انطلقنا من الإمارات.<br><em>لخدمة العالم.</em>")}</h2><p>${t("CircaPlate AI helps hotels, caterers and retailers coordinate collections and track what partners receive. Your team decides what to release.", "نساعد الفنادق وشركات التموين والمتاجر على تنسيق عمليات الجمع وتتبّع ما يستلمه الشركاء. فريقكم يقرر ما يمكن تسليمه.")}</p><p><strong>${t("Jihad Aravassery · Founder · Dubai","جهاد أرافاسيري · المؤسس · دبي")}</strong></p></div>${button}</section>
 <footer>${logo}<nav>${menu}</nav>${lang}</footer>
 <dialog aria-labelledby="title"><button id="close" aria-label="${t("Close", "إغلاق")}">${icon("x")}</button><h3 id="title">${t("Let’s work together", "لنعمل معاً")}</h3>
-<form><label>${t("I’m interested in", "أرغب في")}<select name="interest"><option>${t("A 30-day pilot", "تجربة لمدة ٣٠ يوماً")}</option><option>${t("Becoming a partner", "الانضمام كشريك")}</option></select></label>
+<form><label>${t("I’m interested in", "أرغب في")}<select name="interest"><option>${t("A 30-day pilot", "تجربة لمدة ٣٠ يوماً")}</option><option>${t("Becoming a partner", "الانضمام كشريك")}</option><option value="animal-feed">${t("Animal feed eligibility review","مراجعة أهلية الأعلاف")}</option></select></label>
+<fieldset id="farm-fields" disabled hidden>
+<label>${t("Farm area and emirate","منطقة المزرعة والإمارة")}<input name="area" maxlength="100" required></label>
+<label>${t("Animal species","نوع الحيوان")}<input name="species" maxlength="80" required></label>
+<label>${t("Capacity per delivery (kg)","السعة لكل شحنة (كغ)")}<input name="capacity" type="number" min="1" max="100000" required></label>
+<small>${t("Request for review only. No offer or feed approval is issued here.","طلب للمراجعة فقط. لا يصدر أي عرض أو اعتماد علف هنا.")}</small>
+</fieldset>
 ${["name", "company", "email"].map((n, i) => `<label>${t(["Name", "Organisation", "Work email"][i], ["الاسم", "المؤسسة", "البريد الإلكتروني للعمل"][i])}<input name="${n}" required maxlength="150" type="${i === 2 ? "email" : "text"}"></label>`).join("")}
 <input hidden name="website">
 <small>${t("We’ll use your details to discuss your request. Enquiries are deleted after 90 days.", "سنستخدم بياناتك لمناقشة طلبك ونحذفها بعد ٩٠ يوماً.")}</small>
@@ -148,10 +155,18 @@ $("header nav").onclick = () => {
 };
 const dialog = $("dialog"),
   form = $("form");
+function showFarmFields(){
+  const fieldset=$("#farm-fields");
+  fieldset.hidden=fieldset.disabled=form.elements.interest.value!=="animal-feed";
+}
+form.elements.interest.onchange=showFarmFields;
 document.querySelectorAll(".pilot").forEach(
   (b) =>
     (b.onclick = () => {
       form.hidden = false;
+      if(b.hasAttribute("data-farm"))form.elements.interest.value="animal-feed";
+      else if(form.elements.interest.value==="animal-feed")form.elements.interest.selectedIndex=0;
+      showFarmFields();
       $("dialog p").textContent = "";
       dialog.showModal();
     }),

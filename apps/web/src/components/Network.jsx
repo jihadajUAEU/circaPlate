@@ -143,12 +143,16 @@ export function Network({ctx: {w, t, act, can}}) {
   const [issue,showIssue]=useState("");
   const [minimum,setMinimum] = useState("");
   const [map,setMap] = useState(()=>new URLSearchParams(location.search).get("view")==="map");
-  const matches = w.partners.filter(n=>!minimum || (n.state==="available" && n.free>=Number(minimum)*1000));
+  const [filter,filterBy]=useState("all"),[query,search]=useState("");
+  const matches = w.partners.filter(n=>(filter==="all" || filter===n.kind || (filter===String(n.tier) && n.kind!=="farm")) &&
+    [n.name,n.address,n.species,n.origin].join(" ").toLowerCase().includes(query.trim().toLowerCase()) &&
+    (!minimum || (n.state==="available" && n.free>=Number(minimum)*1000)));
+  const farm=edit?.kind==="farm";
   const [coords, setCoords] = useState(center);
   const tiers = [t("Charity","جمعية"), t("Buyer","مشترٍ"), t("Processor","معالج")];
 
   function startEdit(node) {
-    showIssue("");setMap(true);
+    showIssue("");setMap(true);window.scrollTo(0,0);
     set(node);
     setExcludes(node.excludes || []);
     setCoords([node.lat ?? center[0], node.lng ?? center[1]]);
@@ -158,9 +162,9 @@ export function Network({ctx: {w, t, act, can}}) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
     const partner = {
-      name: f.name, address:f.address,
-      tier: +f.tier,
-      state: f.state,
+      name: f.name, address:f.address, kind:edit.kind||"standard", species:f.species||"",
+      tier: farm?3:edit.kind==="hotel"?2:+f.tier,
+      state: f.state||"unconfirmed",
       origin: f.origin || "",
       phone: f.phone || "",
       lat: Number(coords[0]),
@@ -172,7 +176,9 @@ export function Network({ctx: {w, t, act, can}}) {
       vegetarian: !!f.vegetarian,
       excludes,
     };
-    if (await act("partner", {partner, id: edit.id})) set(null);
+    if (await act("partner", {partner, id: edit.id})) {
+      set(null);setMap(false);search("");setMinimum("");filterBy(farm?"farm":"all");
+    }
   }
 
   return <>
@@ -180,31 +186,34 @@ export function Network({ctx: {w, t, act, can}}) {
       <div className="bar">
         <h2>{t("Receiving sites","مواقع الاستلام")}</h2>
         {can("partner") && <Button type="button" className="button" onClick={() => startEdit({tier: 1, state: "available", free: 20000, price: 2500, eta: 25})}>{t("Add recipient","إضافة مستلم")}</Button>}
+      {w.demo && can("partner") && <Button type="button" onClick={()=>startEdit({kind:"farm",tier:3,state:"unconfirmed",price:0,eta:30})}>{t("Register a farm","تسجيل مزرعة")}</Button>}
       </div>
-      <p>{t("Capacity & quotes refresh hourly.","تُحدّث السعة والأسعار كل ساعة.")}</p>
+      {w.demo && <p>{t("Demo directory · fictional hotels, sample locations and estimates. Staff dining is a commercial recipient. Farm applications require separate site and lot reviews.","دليل تجريبي · فنادق افتراضية ومواقع وتقديرات توضيحية. مطاعم الموظفين جهات شراء. تتطلب المزارع مراجعة الموقع وكل دفعة على حدة.")}</p>}
+      <small>{t("Capacity and quotes expire after one hour.","تنتهي صلاحية السعة والسعر بعد ساعة.")}</small>
 
       {edit && (
         <form key={edit.id || "new"} onSubmit={save} className="subform" onInvalid={e=>showIssue(e.target.validationMessage)} onInput={()=>showIssue("")}>
           {issue && <p role="alert">{issue}</p>}
           <div className="bar">
-            <h3>{edit.id ? t("Update recipient","تحديث مستلم") : t("New recipient","مستلم جديد")}</h3>
+            <h3>{farm?t("Animal feed · demo registration","علف حيواني · تسجيل تجريبي"):edit.id ? t("Update recipient","تحديث مستلم") : t("New recipient","مستلم جديد")}</h3>
             <span className="pill accent"><MapPin size={13}/> {t("Click map to pin:","انقر على الخريطة:")} {coords[0]}, {coords[1]}</span>
           </div>
           <div className="fields">
-            <label>{t("Delivery address","عنوان التسليم")}<input name="address" maxLength={200} defaultValue={edit.address||""}/></label>
+            <label>{t("Delivery address","عنوان التسليم")}<input required={farm||edit.kind==="hotel"} name="address" maxLength={200} defaultValue={edit.address||""}/></label>
             <label>{t("Name","الاسم")}<input name="name" defaultValue={edit.name} required/></label>
-            <label>{t("Type","النوع")}<select defaultValue={edit.tier || 1} name="tier">{tiers.map((v, i) => <option key={v} value={i + 1}>{v}</option>)}</select></label>
-            <label>{t("Status","الحالة")}<select name="state" defaultValue={edit.state || "available"}>{["available","full","closed","suspended","unconfirmed"].map(s => <option key={s} value={s}>{status(s, t)}</option>)}</select></label>
+            {farm && <label>{t("Animal species","نوع الحيوان")}<input required name="species" maxLength={80} defaultValue={edit.species}/></label>}
+            <label>{t("Type","النوع")}<select disabled={farm||edit.kind==="hotel"} defaultValue={edit.tier || 1} name="tier">{tiers.map((v, i) => <option key={v} value={i + 1}>{farm&&i===2?t("Farm · animal feed","مزرعة · أعلاف"):v}</option>)}</select></label>
+            <label>{t("Status","الحالة")}<select disabled={farm&&!edit.approval} name="state" defaultValue={edit.state || "available"}>{["available","full","closed","suspended","unconfirmed"].map(s => <option key={s} value={s}>{status(s, t)}</option>)}</select></label>
             <label>{t("Available kg","الكيلوغرامات المتاحة")}<input required name="free" min="0" type="number" step="any" defaultValue={edit.free != null ? edit.free / 1000 : ""}/></label>
             <label>{t(`Quote (${cur})`,"السعر")}<input required name="price" min="0" type="number" step="any" defaultValue={edit.price != null ? edit.price / 100 : ""}/></label>
             <label>{t("ETA (min)","الدقائق")}<input required name="eta" min="1" type="number" step="1" defaultValue={edit.eta ?? ""}/></label>
             <label>{t("Quote for kitchen","المطبخ المحدد")}
-              <input name="origin" list="saved-kitchens-list" defaultValue={edit.origin || kitchens[0]?.name || ""} required={!w.demo}/>
+              <input name="origin" list="saved-kitchens-list" defaultValue={edit.origin || kitchens[0]?.name || ""} required={!w.demo||farm||edit.kind==="hotel"}/>
               <datalist id="saved-kitchens-list">{kitchens.map(k => <option key={k.id} value={k.name}/>)}</datalist>
             </label>
             <label>WhatsApp<input name="phone" defaultValue={edit.phone} placeholder="+971…"/></label>
           </div>
-          <div className="quick-strip" style={{marginTop: 8}}>
+          {farm?<p>{t("No automatic offers. Register a site first, then record an independent review. Use fictional details only.","لا عروض تلقائية. سجل الموقع ثم وثّق المراجعة المستقلة. استخدم بيانات افتراضية فقط.")}</p>:<div className="quick-strip" style={{marginTop: 8}}>
             <div>
               <span className="strip-label">{t("Excluded allergens","مسببات الحساسية المستبعدة")}</span>
               <div className="chip-row">
@@ -220,15 +229,21 @@ export function Network({ctx: {w, t, act, can}}) {
                 <label className="tick"><input name="vegetarian" type="checkbox" defaultChecked={edit.vegetarian}/>{t("Vegetarian only","نباتي فقط")}</label>
               </div>
             </div>
-          </div>
+          </div>}
           <div className="actions">
             <Button type="submit" className="button">{t("Confirm","تأكيد")}</Button>
-            <Button type="button" onClick={() => set(null)}>{t("Cancel","إلغاء")}</Button>
+            <Button type="button" onClick={() => {set(null);setMap(false)}}>{t("Cancel","إلغاء")}</Button>
           </div>
         </form>
       )}
 
       <div className="bar">
+        <label>{t("Search sites","بحث المواقع")}<input type="search" value={query} onChange={e=>search(e.target.value)}/></label>
+        <label>{t("Recipient type","نوع المستلم")}<select value={filter} onChange={e=>filterBy(e.target.value)}>
+        <option value="all">{t("All sites","كل المواقع")}</option>
+        {tiers.map((v,i)=><option key={i} value={i+1}>{v}</option>)}
+        {w.demo && <><option value="hotel">{t("Hotel staff dining","مطاعم موظفي الفنادق")}</option><option value="farm">{t("Animal feed farms","مزارع الأعلاف")}</option></>}
+        </select></label>
         <label>{t("Minimum available kg","السعة المتاحة بالكيلو")}<input type="number" min="0" step="any" value={minimum} onChange={e=>setMinimum(e.target.value)}/></label>
         <Button type="button" aria-pressed={map} onClick={()=>setMap(!map)}>{map?t("List","قائمة"):t("Map","خريطة")} · {matches.length}</Button>
       </div>
@@ -240,7 +255,9 @@ export function Network({ctx: {w, t, act, can}}) {
       </label>}
       {!map && matches.map(n => (
         <article key={n.id}>
-          <div><b>{n.name}</b><small>{tiers[n.tier - 1]} · {n.id}{n.origin ? ` · ${n.origin}` : ""}</small></div>
+          <div><b>{n.name}</b><small>{n.kind==="farm"?t("Animal feed","أعلاف")+" · "+n.species:tiers[n.tier - 1]} · {n.address||n.id}{n.origin ? ` · ${n.origin}` : ""}</small>
+          {n.kind==="farm" && (n.approval?<small>{t("Site reviewed","تمت مراجعة الموقع")} · {n.approval.reference}</small>:can("farm_review")?<form className="bar" onSubmit={e=>{e.preventDefault();act("farm_review",{id:n.id,reference:e.currentTarget.reference.value})}}><label>{t("Farm review reference","مرجع مراجعة المزرعة")}<input name="reference" minLength={4} maxLength={100} required/></label><Button type="submit">{t("Approve site for feed review","اعتماد الموقع لمراجعة الأعلاف")}</Button></form>:<small>{t("Awaiting site review","بانتظار مراجعة الموقع")}</small>)}
+          </div>
           <Badge s={n.state} t={t}/>
           <span>{kg(n.free)} {t("kg","كغ")}</span>
           <span>{money(n.price, cur)} · {n.eta} {t("min","دقيقة")}</span>

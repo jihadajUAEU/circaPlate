@@ -58,7 +58,7 @@ const labels = {
   simulation:["Simulation","محاكاة"],clarification_required:["Clarification needed","يتطلب توضيحاً"],
   over_budget:["Over remaining budget","فوق الميزانية"],different_origin:["Quote for another kitchen","سعر لمطبخ آخر"],
   late:["Outside pickup window","خارج المهلة"],incompatible:["Diet or allergen mismatch","عدم توافق غذائي"],
-  pending:["Pending","قيد الانتظار"],release:["Released","مسموح"],reject:["Excluded","مستبعد"],recycle:["Processing only","معالجة فقط"],
+  feed:["Animal feed","علف حيواني"],pending:["Pending","قيد الانتظار"],release:["Released","مسموح"],reject:["Excluded","مستبعد"],recycle:["Processing only","معالجة فقط"],
   sealed:["Sealed","محكم"],open:["Open","مفتوح"],covered:["Covered","مغطى"],unknown:["Unknown","غير معروف"],
   submitted:["Submitted","تم الإرسال"],plan_updated:["Route plan updated","تحديث المسار"],
   reservation_released:["Reservation released","إلغاء الحجز"],accept:["Accepted","تم القبول"],receive:["Receipt","استلام"],
@@ -279,7 +279,7 @@ function Dashboard({ctx}) {
     {section==="esg" && <Impact ctx={ctx}/>}
     {section === "esg" ? (
       <section><h2>{t("Receipt breakdown","تفاصيل الاستلام")}</h2>
-        {[[t("Donations","التبرعات"), sum("donated")],[t("Commercial sales","المبيعات"), sum("sold")],[t("Organic recovery","إعادة التدوير"), sum("recycled")],[t("Pending or unconfirmed","معلق أو غير مؤكد"), sum("total") - sum("received")]].map(([label, v]) =>
+        {[[t("Donations","التبرعات"), sum("donated")],[t("Commercial sales","المبيعات"), sum("sold")],[t("Organic recovery","إعادة التدوير"), sum("recycled")],[t("Animal feed","علف حيواني"),sum("feed")],[t("Pending or unconfirmed","معلق أو غير مؤكد"), sum("total") - sum("received")]].map(([label, v]) =>
           <article key={label}>{label}<progress value={v} max={sum("total") || 1}/><b>{kg(v)} {t("kg","كغ")}</b></article>)}
         <p>{t("400 g confirmed donation = 1 meal equivalent · Recalls excluded.","٤٠٠ غرام تبرع مؤكد = وجبة واحدة · تستبعد الطلبات المسترجعة.")}</p>
       </section>
@@ -444,7 +444,7 @@ function SettingsView({ctx, health, changeKey, onResetRequest}) {
 
     {canKitchen && (
       <section className="kitchen-editor" hidden={panel!=="kitchens"}>
-        <h2><ChefHat size={18} style={{verticalAlign:"-3px", marginInlineEnd:6}}/>{t("Saved kitchens","المطابخ المحفوظة")}</h2>
+        <h2><ChefHat size={18} style={{verticalAlign:"-3px", marginInlineEnd:6}}/>{t("Saved kitchens","المطابخ المحفوظة")}</h2>{w.demo && <small>{t("Fictional hotel kitchens for practice only.","مطابخ فنادق افتراضية للتدريب فقط.")}</small>}
         <p>{t("Defaults auto-fill location and transport limit at intake.","تُعبّأ المواقع والميزانية تلقائياً عند الإدخال.")}</p>
         <form onSubmit={addKitchen} className="subform" onInvalid={e=>showIssue(e.target.validationMessage)} onInput={()=>showIssue("")}>
           {fieldIssue && <p role="alert">{fieldIssue}</p>}

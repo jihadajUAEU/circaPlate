@@ -146,7 +146,7 @@ function Route({ctx: {w, t, can, act, setError, load, ai}, l, b, onPrompt, onSho
 
   return (
     <div className="route">
-      <div className="bar"><b>{l.name} · {kg(total)} {t("kg","كغ")}</b><small>{t("Tier","المستوى")} {l.tier} · {t(["","Donation","Sale","Recovery"][l.tier],["","تبرع","بيع","تدوير"][l.tier])}</small><Badge s={l.status} t={t}/></div>
+      <div className="bar"><b>{l.name} · {kg(total)} {t("kg","كغ")}</b><small>{t("Tier","المستوى")} {l.tier} · {l.feed?t("Animal feed","علف حيواني"):t(["","Donation","Sale","Recovery"][l.tier],["","تبرع","بيع","تدوير"][l.tier])}</small><Badge s={l.status} t={t}/></div>
       <p>{Object.entries(l.split).filter(([, v]) => v).map(([i, v]) => b.lots[i]?.name + " " + kg(v) + t(" kg"," كغ")).join(t(", ","، "))} · {money(l.price, cur)} · {l.eta} {t("min","دقيقة")} · {l.distance} {t("km","كم")}</p>
       {l.status==="picked" && can("receive") && weight!=="" && Number(weight)!==Number(kg(total)) && <p role="status">{t("Received weight differs from the booked load. Verify before confirming.","الوزن مختلف، تحقق قبل التأكيد")}</p>}
       {l.status==="booked" && can("assign_driver") && (w.drivers?.length>0 || l.driver) && <label>{t("Assigned driver","السائق المعين")}
@@ -255,6 +255,7 @@ export default function Case({ctx}) {
   const tz = w.settings?.timezone || "Asia/Dubai";
   const [manualDispatch,setManualDispatch]=useState(false);
   const [choices, choose] = useState({});
+  const [farm,setFarm]=useState(""),[feedRef,setFeedRef]=useState(""),[verified,setVerified]=useState(false);
   const [note, setNote] = useState("");
   const [dialog, setDialog] = useState(null);
   const [qrModal, setQrModal] = useState(null);
@@ -301,6 +302,9 @@ export default function Case({ctx}) {
   </section>;
   if (b.status === "correction" && can("correct")) return <Intake ctx={ctx} correction={b}/>;
 
+  const farms=w.demo && b.lots.length===1 && b.lots[0].category==="produce" && b.eligible[0] && !b.lots[0].allergens.length ?
+    w.partners.filter(n=>n.kind==="farm" && n.approval && n.state==="available" && n.free>=b.lots[0].grams && n.origin.toLowerCase()===b.site.toLowerCase()) : [];
+  const feed=choices[0]==="feed";
   const review = b.status === "review", active = !terminal.includes(b.status);
 
   async function openQr(leg) {
@@ -436,7 +440,7 @@ export default function Case({ctx}) {
                 <input value={note} placeholder={t("e.g. HACCP #H-104","مثال: H-104")} onChange={e => setNote(e.target.value)}/>
               </label>
               <div className="actions">
-                <Button type="button" className="button" disabled={!note.trim() || b.lots.some((_, i) => !choices[i])} onClick={() => act("review", {note, manual_dispatch:manualDispatch, decisions: b.lots.map((_, i) => choices[i])})}>{t("Confirm decisions","تأكيد")}</Button>
+                <Button type="button" className="button" disabled={(feed && (!verified || feedRef.trim().length<4 || !farms.some(n=>n.id===farm))) || !note.trim() || b.lots.some((_, i) => !choices[i])} onClick={() => act("review", {note, farm, feed_reference:feedRef, feed_verified:verified, manual_dispatch:manualDispatch, decisions: b.lots.map((_, i) => choices[i])})}>{t("Confirm decisions","تأكيد")}</Button>
                 <Button type="button" disabled={!note.trim()} onClick={() => act("return", {note})}>{t("Request correction","طلب تصحيح")}</Button>
                 <Button type="button" disabled={!note.trim()} onClick={() => act("reject", {note})}>{t("Reject batch","رفض الطلب")}</Button>
               </div>
@@ -475,10 +479,19 @@ export default function Case({ctx}) {
                 <select className="lot-decision" aria-label={l.name} value={choices[i] || ""} onChange={e => choose({...choices, [i]: e.target.value})}>
                   <option value="">{t("Choose a decision","اختر قراراً")}</option>
                   {b.eligible[i] && <option value="release">{t("Release for distribution","السماح بالتوزيع")}</option>}
+                  {!!farms.length && <option value="feed">{t("Animal feed · separate review","علف حيواني · مراجعة منفصلة")}</option>}
                   <option value="reject">{t("Exclude","استبعاد")}</option>
                   <option value="recycle">{t("Processing / compost only","للمعالجة فقط")}</option>
                 </select>
               ) : <small>{status(l.decision, t)}</small>}
+              {review && feed && can("review") && <div className="fields">
+                <label>{t("Approved farm and species","المزرعة المعتمدة ونوع الحيوان")}<select value={farm} onChange={e=>{setFarm(e.target.value);setVerified(false);setFeedRef("")}}>
+                <option value="">{t("Choose farm","اختر المزرعة")}</option>
+                {farms.map(n=><option key={n.id} value={n.id}>{n.name} · {n.species}</option>)}</select></label>
+                <label>{t("Feed eligibility reference","مرجع أهلية العلف")}<input value={feedRef} maxLength={100} onChange={e=>{setFeedRef(e.target.value);setVerified(false)}}/></label>
+                <label className="tick"><input type="checkbox" checked={verified} onChange={e=>setVerified(e.target.checked)}/>{t("Demo only. I reviewed separate authorization for this lot, farm and species.","محاكاة فقط. راجعت موافقة مستقلة لهذا الصنف والمزرعة ونوع الحيوان.")}</label>
+              </div>}
+              {l.feed_reference && <small>{t("Feed review","مراجعة العلف")} · {l.feed_reference}</small>}
             </div>
           );})}
           {review && can("request_checks") && b.eligible.every(Boolean) && <details><summary>{t("Request additional kitchen checks","طلب فحوص إضافية")}</summary><SafetyReview ctx={ctx} b={b}/></details>}

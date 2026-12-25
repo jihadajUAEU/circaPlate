@@ -715,6 +715,7 @@ export default function Intake({ctx, correction}) {
         const allEligible = d.lots.every(l => previewSafetyIssues(l).length === 0) && totalGrams > 0 && totalGrams <= 100000;
         return (
           <section className="agent-auto-box">
+            {w.demo && w.partners.some(n=>n.kind==="farm" && n.approval) && <small>{t("For farm review, submit one produce lot from the quoted kitchen with automatic release off.","لمراجعة المزرعة أرسل صنف خضار أو فاكهة واحداً من المطبخ المحدد وأوقف الإفراج التلقائي.")}</small>}
             <label className="tick" style={{margin: 0}}>
               <input type="checkbox" checked={autoRelease} onChange={e => setAutoRelease(e.target.checked)}/>
               <b>{t("Food Safety Agent: Auto-release & match if eligible (≤100 kg)","وكيل سلامة الغذاء: الإفراج التلقائي والتخصيص عند الأهلية (≤١٠٠ كغ)")}</b>
