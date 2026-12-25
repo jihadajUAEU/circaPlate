@@ -66,6 +66,7 @@ class WorkspaceSettings(Input):
 
 
 class Partner(Input):
+    address: str = Field(default="", max_length=200)
     name: str = Field(min_length=1, max_length=90)
     tier: Literal[1, 2, 3]
     state: Literal["available", "closed", "full", "suspended", "unconfirmed"]
@@ -564,11 +565,18 @@ def command(w, b, action, p, now, actor, *, plan_routes=None):
                     leg.update(status="booked", booking=note)
                 else:
                     check(ls == "booked", "Booking required before pickup")
+                    reading = p.get("temperature")
+                    if reading is not None:
+                        check(type(reading) in (int, float) and -80 <= reading <= 150, "Check pickup temperature")
+                        leg["pickup_temp"] = reading
                     leg.update(status="picked", collected=now)
             elif action == "receive":
                 check(ls == "picked" and now < b["deadline"], "Confirm pickup and deadline first")
                 g = p.get("grams")
                 check(type(g) is int and 0 <= g <= amount, "Check delivered weight")
+                if p.get("signature"):
+                    check(isinstance(p["signature"], str) and 1 <= len(p["signature"].strip()) <= 80, "Check signature")
+                    leg.update(signature=p["signature"].strip(), signed_by=actor)
                 leg.update(received=g, delivered=now, status="received" if g == amount else "discrepancy")
             elif action == "resolve":
                 check(ls == "discrepancy" and note, "Record the outcome")

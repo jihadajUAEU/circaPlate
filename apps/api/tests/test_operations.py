@@ -51,6 +51,55 @@ class TestOperations(unittest.TestCase):
         self.send("review", batch=self.bid, decisions=["release"], note="H-101")
         return self.state()["batches"][0]
 
+    def test_split_review_and_impact(self):
+        self.submit(lots=[LOT,dict(LOT, name="Milk", temp=None, grams=4000)])
+        self.c.headers["x-demo-role"]="chef"
+        self.send("split_review",403,batch=self.bid,note="checked")
+        self.c.headers["x-demo-role"]="supervisor"
+        self.send("split_review",batch=self.bid,note="checked")
+        held, cleared=self.state()["batches"]
+        self.assertEqual(held["status"],"correction")
+        self.assertEqual(cleared["metrics"]["total"],38000)
+        self.assertEqual(len(cleared["legs"]),2)
+        self.assertEqual(self.c.get("/api/impact").json()["total"]["pending"],42000)
+
+    def test_impact_roles_and_capacity(self):
+        self.send("walkthrough",step="practice")
+        for role in ("supervisor","admin","analyst","operations","recipient","chef","courier"):
+            self.c.headers["x-demo-role"]=role
+            self.assertEqual(self.c.get("/api/impact").status_code,200 if role in ("supervisor","admin","analyst") else 403)
+        self.c.headers["x-demo-role"]="analyst"
+        for bucket in ("day","week","month"):
+            report=self.c.get("/api/impact?period="+bucket+"&carbon=2&value=4").json()
+            self.assertEqual(report["carbon"],8)
+            self.assertEqual(report["total"]["pending"],50000)
+            self.assertEqual(report["total"]["diversion"],100)
+        self.assertTrue(self.c.get("/api/impact?pdf=true").content.startswith(b"%PDF"))
+        self.c.headers["x-demo-role"]="recipient"
+        self.send("capacity",grams=7000)
+        self.assertEqual(self.state()["partners"][0]["free"],7000)
+
+    def test_assignment_and_evidence(self):
+        self.send("walkthrough",step="practice")
+        driver=self.send("member",role="courier",name="Test Courier")["member"]["partner"]
+        booked=next(b for b in self.state()["batches"] if b["status"]=="booked")
+        leg=booked["legs"][0]
+        fields=dict(batch=booked["id"],leg=leg["id"])
+        self.send("assign_driver",driver=driver,**fields)
+        self.c.headers.update({"x-demo-role":"courier","x-demo-partner":leg["partner"]})
+        self.send("pickup",422,**fields)
+        self.c.headers["x-demo-partner"]=driver
+        self.assertEqual(len(self.state()["batches"]),1)
+        self.send("pickup",temperature=64,**fields)
+        self.c.headers.update({"x-demo-role":"recipient","x-demo-partner":leg["partner"]})
+        self.send("receive",signature="Received",grams=4000,**fields)
+        receipt=next(b for b in self.state()["batches"] if b["id"]==booked["id"])["legs"][0]
+        self.assertEqual((receipt["pickup_temp"],receipt["signature"]),(64,"Received"))
+
+    def test_demo_quota(self):
+        with patch.dict(os.environ, DEMO_AI_DAILY_REQUESTS="0"):
+            self.assertEqual(self.c.post("/api/extract",data={"note":"sample"}).status_code,429)
+
     def test_walkthrough(self):
         for step in ("intake", "safety", "match", "reroute", "accept", "book"):
             bid = self.send("walkthrough", step=step)["id"]
@@ -419,6 +468,8 @@ class TestOperations(unittest.TestCase):
         ws = self.state()
         self.assertEqual(ws["role"], "supervisor")
         self.assertEqual(ws["actor"], "Nadia")
+        self.assertTrue(ws["demo"])
+        self.assertEqual(ws["batches"][0]["id"],self.bid)
 
     def test_vision_clean_lot_separates_dietary_and_allergens(self):
         from app.adapters.ai_client import DraftLot, _clean_lot

@@ -35,10 +35,10 @@ app = FastAPI(lifespan=lifespan, title="CircaPlate operations", version="2.0")
 app.include_router(maps_router)
 ACCESS = {
     "chef": {"answer_checks", "submit", "correct"},
-    "supervisor": {"request_checks", "review", "agent_review", "reject", "return", "resume", "recall", "resolve", "pause", "close_balance"},
-    "operations": {"hold_balance", "partner", "kitchen", "replan", "cancel", "pause", "delay", "driver_cancel", "book", "notify"},
+    "supervisor": {"split_review", "request_checks", "review", "agent_review", "reject", "return", "resume", "recall", "resolve", "pause", "close_balance"},
+    "operations": {"assign_driver", "hold_balance", "partner", "kitchen", "replan", "cancel", "pause", "delay", "driver_cancel", "book", "notify"},
     "courier": {"pickup", "driver_cancel", "delay", "pause"},
-    "recipient": {"accept", "decline", "full", "receive", "pause"},
+    "recipient": {"capacity", "accept", "decline", "full", "receive", "pause"},
     "analyst": set(),
 }
 VALID_ROLES = {"admin", *ACCESS}
@@ -62,7 +62,9 @@ async def identity(req):
             profile = await ledger.lookup_key(key)
         if not profile:
             raise HTTPException(403, "Invalid workspace key")
-        return "org:"+profile["org"], profile["role"], profile.get("partner"), profile["name"]
+        org = profile["org"]
+        workspace_key = org if re.fullmatch(r"demo:[a-f0-9-]{32,40}", org) else "org:"+org
+        return workspace_key, profile["role"], profile.get("partner"), profile["name"]
     demo = req.headers.get("x-demo", "")
     if not re.fullmatch(r"[a-f0-9-]{32,40}", demo):
         raise HTTPException(401, "Choose a workspace")
@@ -99,12 +101,30 @@ async def health():
                 extraction=s.has_azure_openai, messaging=s.whatsapp_provider)
 
 
+async def reserve_demo_ai(key):
+    if not key.startswith("demo:"):
+        return
+    now = int(time.time())
+    limit = int(os.getenv("DEMO_AI_DAILY_REQUESTS", "20"))
+    async with ledger.lock("limits:demo-ai", now) as limits:
+        if limits.get("day") != now // 86400:
+            limits.update(day=now // 86400, used=0)
+        if limits["used"] >= limit:
+            raise HTTPException(429, "Daily demo AI limit reached. Use guided simulation or manual entry.")
+        limits["used"] += 1
+
+
+def assigned(leg, role, partner):
+    owner = leg.get("driver") if role == "courier" else None
+    return bool(partner) and (owner or leg["partner"]) == partner
+
+
 def snapshot(w, role, partner, actor, now, members=None):
     ensure_defaults(w)
     limited = role in ("courier", "recipient")
     cases = []
     for b in reversed(list(w["batches"].values())):
-        legs = [l.copy() for l in b["legs"] if not limited or l["partner"] == partner]
+        legs = [l.copy() for l in b["legs"] if not limited or assigned(l, role, partner)]
         if limited and not legs:
             continue
         for l in legs:
@@ -125,6 +145,18 @@ def snapshot(w, role, partner, actor, now, members=None):
                 row.pop(private, None)
         if limited:
             row.pop("activity", None)
+            for field in ("photo_url", "analysis_summary", "agent_reason"):
+                row.pop(field, None)
+            for leg in legs:
+                if role == "recipient":
+                    leg.pop("driver", None)
+                    leg.pop("booking", None)
+                if role == "courier":
+                    dest = w["partners"].get(leg["partner"], {})
+                    leg["destination"] = [dest.get("lat"), dest.get("lng")]
+                    leg["address"] = dest.get("address", "")
+                    row["address"] = next((k.get("address", "") for k in w["kitchens"].values()
+                                           if k["name"] == b["site"]), "")
         if not limited:
             row["without_receipt"] = without_receipt(b)
         if limited:
@@ -162,7 +194,10 @@ def snapshot(w, role, partner, actor, now, members=None):
     )
     if w["demo"]:
         payload["demo_partners"] = [dict(id=p["id"], name=p["name"], tier=p["tier"]) for p in w["partners"].values()]
-    if members is not None:
+    if role in ("demo","admin","operations"):
+        payload["drivers"] = [dict(id=m["partner"], name=m["name"]) for m in members or []
+                              if m["active"] and m["role"] == "courier" and (m["partner"] or "").startswith("driver-")]
+    if members is not None and role in ("admin","demo"):
         payload["members"] = members
     return payload
 
@@ -175,8 +210,8 @@ async def workspace(request: Request, response: Response):
         raise HTTPException(403)
     response.headers["Cache-Control"] = "private, no-store"
     members = None
-    if role in ("admin", "demo"):
-        org_id = key.split(":", 1)[1]
+    if role in ("admin", "demo", "operations"):
+        org_id = key.removeprefix("org:")
         members = await ledger.list_members(org_id)
     async with ledger.lock(key, now) as w:
         return snapshot(w, role, partner, actor, now, members=members)
@@ -217,13 +252,15 @@ async def actions(request: Request, data: dict):
         raise HTTPException(403, "Demo only")
     if action == "member":
         check(role in ("admin", "demo"), "Admin access required")
-        org_id = key.split(":", 1)[1]
+        org_id = key.removeprefix("org:")
         if data.get("revoke"):
             await ledger.revoke_member(org_id, str(data["revoke"]))
             return dict(ok=True)
         m_role = str(data.get("role", "")).strip().lower()
         m_name = str(data.get("name", "")).strip()[:80]
         m_partner = str(data.get("partner", "") or "").strip() or None
+        if m_role == "courier" and not m_partner:
+            m_partner = "driver-" + uid()
         check(m_role in VALID_ROLES and m_name, "Provide member name and valid role")
         check(m_role not in ("recipient", "courier") or m_partner, "Select a partner for recipient or courier roles")
         member, api_key = await ledger.create_member(org_id, m_name, m_role, m_partner)
@@ -232,6 +269,10 @@ async def actions(request: Request, data: dict):
         check(role in ("admin", "demo"), "Admin access required")
     elif action != "reset":
         permit(role, action)
+    if action == "assign_driver" and data.get("driver"):
+        members = await ledger.list_members(key.removeprefix("org:"))
+        check(any(m["role"] == "courier" and m["partner"] == data["driver"] and m["active"]
+                  and str(m["partner"]).startswith("driver-") for m in members), "Choose an active driver")
     now = int(time.time())
     async with ledger.lock(key, now) as w:
         ensure_defaults(w)
@@ -247,6 +288,13 @@ async def actions(request: Request, data: dict):
         elif action == "walkthrough":
             from app.walkthrough import advance
             bid = advance(w, data.get("step"), now)
+        elif action == "capacity":
+            check(role == "recipient" and partner in w["partners"], "Recipient required")
+            node = w["partners"][partner]
+            check(node["state"] in ("available","full"), "Contact dispatch to reopen this site")
+            free = data.get("grams")
+            check(type(free) is int and 0 <= free <= 100000000, "Enter remaining space")
+            node.update(free=free, state="available" if free else "full")
         elif action == "partner":
             edit_partner(w, data, now)
         elif action == "kitchen":
@@ -267,9 +315,20 @@ async def actions(request: Request, data: dict):
             b = w["batches"].get(bid)
             check(b, "Select an existing rescue")
             if role in ("recipient", "courier"):
-                check(any(l["partner"] == partner and l["id"] == data.get("leg") for l in b["legs"]),
+                check(any(assigned(l, role, partner) and l["id"] == data.get("leg") for l in b["legs"]),
                       "Wrong assignment")
-            if action == "notify":
+            if action == "assign_driver":
+                leg = next((l for l in b["legs"] if l["id"] == data.get("leg")), None)
+                check(leg and leg["status"] == "booked" and b["status"] not in CLOSED | {"paused"}, "Booking required")
+                leg["driver"] = data.get("driver") or None
+                b["events"].append(dict(at=now, action=action, actor=actor, note=leg["name"]))
+            elif action == "split_review":
+                blocked = [i for i, lot in enumerate(b["lots"]) if not releaseable(lot)]
+                check(len(blocked) == 1 and len(b["lots"]) > 1 and now < b["deadline"], "Review individual lots")
+                transition(w, b, "request_checks", dict(index=blocked[0], separate=True,
+                           fields=["temp","hours","packaging","expired","allergens","checked"], note=data.get("note")), now, actor)
+                transition(w, b, "review", dict(decisions=["release"]*len(b["lots"]), note=data.get("note")), now, actor)
+            elif action == "notify":
                 msg = next((m for m in w["messages"] if m["leg"] == data.get("leg") and m["batch"] == bid), None)
                 check(msg and msg["status"] in ("pending", "failed") and not w["demo"], "Check notification status")
                 check(b["status"] not in CLOSED | {"paused"}, "Case is on hold")
@@ -294,10 +353,11 @@ async def actions(request: Request, data: dict):
 
 @app.post("/api/check-reading")
 async def check_reading(request: Request, audio: UploadFile):
-    _, role, _, _ = await identity(request)
+    key, role, _, _ = await identity(request)
     permit(role, "submit")
     sound = await audio.read(2000001)
     check(0 < len(sound) <= 2000000, "Record a short measurement")
+    await reserve_demo_ai(key)
     transcript, _, _, _ = await transcribe_voice_note(sound, "measurement.webm")
     return {"transcript": transcript[:250]}
 
@@ -305,7 +365,7 @@ async def check_reading(request: Request, audio: UploadFile):
 @app.post("/api/extract")
 async def extract(request: Request, note: str = Form(""), photo: UploadFile | None = None,
                   audio: UploadFile | None = None, site: str = Form("")):
-    _, role, _, _ = await identity(request)
+    key, role, _, _ = await identity(request)
     permit(role, "submit")
     check(note.strip() or photo or audio, "Provide a note, photo or audio")
     image = await photo.read(8000001) if photo else None
@@ -319,6 +379,7 @@ async def extract(request: Request, note: str = Form(""), photo: UploadFile | No
     clean_b64 = None
     if image:
         clean_bytes, clean_b64 = strip_exif_and_encode(image)
+    await reserve_demo_ai(key)
     outputs, cost, usage = await infer(
         "voice" if sound else "vision",
         voice=lambda _: transcribe_voice_note(sound, audio.filename or "voice.webm"),
@@ -344,6 +405,7 @@ async def extract(request: Request, note: str = Form(""), photo: UploadFile | No
 
 
 async def advisory(key, bid, name, call):
+    await reserve_demo_ai(key)
     outputs, cost, usage = await infer(name, **{name: call})
     result, elapsed = outputs[name]
     now = int(time.time())
@@ -410,6 +472,7 @@ async def api_negotiate(request: Request, data: dict):
         partner_name = leg["name"]
         partner_id = leg["partner"]
 
+    await reserve_demo_ai(key)
     outputs, cost, usage = await infer("negotiation", negotiation=lambda _: negotiate_partner_reply(
         message=message,
         partner_name=partner_name,
@@ -557,6 +620,23 @@ async def reply(request: Request, data: dict):
         return w["requests"][rid]
 
 
+@app.get("/api/impact")
+async def impact(request: Request, period: str = "month", carbon: float | None = None,
+                 value: float | None = None, pdf: bool = False):
+    from app.impact import summarize, pdf_report
+    key, role, _, _ = await identity(request)
+    if role not in ("demo","admin","supervisor","analyst"):
+        raise HTTPException(403)
+    check(period in ("day","week","month") and all(x is None or 0 <= x <= 1000000 for x in (carbon,value)),
+          "Check period and factors")
+    async with ledger.lock(key, int(time.time())) as w:
+        data = summarize(w, period, carbon, value)
+    if pdf:
+        return Response(pdf_report(data, w["demo"], period, carbon, value),
+                        media_type="application/pdf", headers={"Cache-Control":"private, no-store"})
+    return JSONResponse(data, headers={"Cache-Control":"private, no-store"})
+
+
 @app.get("/api/report/{bid}")
 async def report(bid: str, request: Request):
     key, role, _, _ = await identity(request)
@@ -618,11 +698,11 @@ async def scan(token: str, request: Request, data: dict):
                     continue
                 action = "pickup" if token == l["pickup"] else "receive"
                 permit(role, action)
-                check(role in ("demo","admin") or partner == l["partner"], "Wrong assignment")
+                check(role in ("demo","admin") or assigned(l, role, partner), "Wrong assignment")
                 check(l["status"] != "cancelled" and b["status"] not in ("recalled","cancelled"), "Handoff cancelled")
-                info = dict(batch=b["id"], name=l["name"], action=action, grams=sum(l["split"].values()))
+                info = dict(batch=b["id"], leg=l["id"], name=l["name"], action=action, grams=sum(l["split"].values()))
                 if data.get("confirm") is True and token not in w["requests"]:
-                    transition(w, b, action, dict(leg=l["id"], grams=data.get("grams")), now, actor)
+                    transition(w, b, action, dict(leg=l["id"], grams=data.get("grams"), temperature=data.get("temperature"), signature=data.get("signature")), now, actor)
                     w["requests"][token] = info
                     w["version"] += 1
                 return dict(info, confirmed=token in w["requests"])
