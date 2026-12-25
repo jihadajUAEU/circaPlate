@@ -279,7 +279,7 @@ function Dashboard({ctx}) {
     {section==="esg" && <Impact ctx={ctx}/>}
     {section === "esg" ? (
       <section><h2>{t("Receipt breakdown","تفاصيل الاستلام")}</h2>
-        {[[t("Donations","التبرعات"), sum("donated")],[t("Commercial sales","المبيعات"), sum("sold")],[t("Organic recovery","إعادة التدوير"), sum("recycled")],[t("Animal feed","علف حيواني"),sum("feed")],[t("Pending or unconfirmed","معلق أو غير مؤكد"), sum("total") - sum("received")]].map(([label, v]) =>
+        {[[t("Donations","التبرعات"), sum("donated")],[t("Commercial sales","المبيعات"), sum("sold")],[t("Compost / processing","تسميد ومعالجة"), sum("recycled")],[t("Animal feed","علف حيواني"),sum("feed")],[t("Pending or unconfirmed","معلق أو غير مؤكد"), sum("total") - sum("received")]].map(([label, v]) =>
           <article key={label}>{label}<progress value={v} max={sum("total") || 1}/><b>{kg(v)} {t("kg","كغ")}</b></article>)}
         <p>{t("400 g confirmed donation = 1 meal equivalent · Recalls excluded.","٤٠٠ غرام تبرع مؤكد = وجبة واحدة · تستبعد الطلبات المسترجعة.")}</p>
       </section>

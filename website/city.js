@@ -135,7 +135,8 @@ export function cityView(host) {
     cyl(0, -0.7, 0, 8.7, 0.6, 0x355d91).scale.z = 0.78;
     cyl(0, -0.42, -0.4, 8, 0.42, 0xe5d5b5).scale.z = 0.68;
     for (let x of [-5, -2, 1, 4]) box(x, 0.01, 0, 0.68, 0.02, 6.8, road);
-    for (let z of [-1.8, 0, 1.8]) {
+    const stops = [-1.8, 0, 1.8, 3.3];
+    for (let z of stops) {
       box(0, 0.01, z, 13.7, 0.022, 0.68, road);
       for (let x = -6.5; x < 6.6; x += 0.45)
         box(x, 0.034, z, 0.21, 0.01, 0.024, cream);
@@ -206,14 +207,20 @@ export function cityView(host) {
     }
     if (!city)
       for (let x of [-4, -3.25, -2.5]) tower(x, 2.8, 0.62, 1.37, white);
-    for (let i = 0; i < 3; i++) {
-      const z = (i - 1) * 1.8;
+    for (let i = 0; i < stops.length; i++) {
+      const z = stops[i];
+      if (i === 2) {
+        box(5.35, 0, z, 0.84, 0.74, 0.85, 0xbf633e);
+        box(5.35, 0.74, z, 0.95, 0.12, 1, path === i ? navy : cream);
+        for (let row of [6, 6.27, 6.54]) box(row, 0, z, 0.18, 0.22, 1.1, 0x60934c);
+        continue;
+      }
       box(5.65, 0, z, 1.55, 0.8, 1, cream);
       box(5.65, 0.8, z, 1.68, 0.15, 1.1, i === path ? navy : white);
       box(5.65, 0.01, z + 0.51, 0.65, 0.59, 0.05, glass);
     }
     tower(-6.13, 0, 1.2, 2.17, navy);
-    const dest = (path - 1) * 1.8,
+    const dest = stops[path],
       turn = city ? 1 : -2;
     labels[0].point = new T.Vector3(-6.13, 2.6, 0);
     labels[1].point = new T.Vector3(5.65, 2.25, dest);

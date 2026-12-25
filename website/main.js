@@ -49,8 +49,8 @@ const lang =
   t("العربية", "English") +
   "</a>";
 const paths = t(
-  ["Community kitchen", "Commercial buyer", "Composting site"],
-  ["مطبخ مجتمعي", "مشترٍ تجاري", "مركز تسميد"],
+  ["Community kitchen", "Commercial buyer", "Reviewed farm · animal feed", "Composting site"],
+  ["مطبخ مجتمعي", "مشترٍ تجاري", "مزرعة مراجعة · أعلاف", "مركز تسميد"],
 );
 const cities = t(["Dubai", "Abu Dhabi"], ["دبي", "أبوظبي"]);
 const cards = [
@@ -63,12 +63,17 @@ const cards = [
     ),
   ],
   [
-    "market",
+    "chef",
     t("Recover value", "استردّ القيمة"),
     t(
       "Find approved business buyers for stock eligible for resale.",
       "اعثر على مشترين معتمدين للمخزون المؤهل لإعادة البيع.",
     ),
+  ],
+  [
+    "market",
+    t("Review for animal feed", "مراجعة للأعلاف"),
+    t("Match segregated produce to a reviewed farm only after separate lot approval.", "طابق الخضار المنفصلة مع مزرعة مؤهلة بعد موافقة مستقلة على الدفعة."),
   ],
   [
     "soil",
@@ -105,7 +110,7 @@ ${signIn}</nav>${lang}<button id="toggle" aria-label="${t("Menu", "القائم�
 <button class="pill pilot">${t("Request a pilot","اطلب تجربة")}</button>
 </div></div>
 </section>
-<section id="solutions"><h2>${t("Three ways to make a difference.", "ثلاث طرق لإحداث فرق.")}</h2>
+<section id="solutions"><h2>${t("Four destinations for surplus.", "أربع وجهات للفائض.")}</h2>
 <div class="cards">${cards.map(([img, title, desc], i) => `<a href="#journey" data-path="${i}"><img src="/${img}.webp" loading="lazy" alt=""><h3>${title}${icon("arrow-right")}</h3><p>${desc}</p></a>`).join("")}</div></section>
 <section id="journey"><div class="split"><div class="panel">
 <h2>${t("See where your surplus goes.", "تتبّع رحلة الفائض.")}</h2>
@@ -120,12 +125,12 @@ ${signIn}</nav>${lang}<button id="toggle" aria-label="${t("Menu", "القائم�
 <section id="validation">
   <h2>${t("What the demo proves","ما تثبته المحاكاة")}</h2>
   <div class="proof-grid">
-    <article><strong>38 / 42 ${t("kg","كغ")}</strong><p>${t("Three simulated receipts confirm 30 kg donated and 8 kg sold. The 4 kg on hold stays out of the total.","تؤكد ثلاثة إيصالات محاكاة التبرع بـ٣٠ كغ وبيع ٨ كغ. تبقى ٤ كغ معلقة خارج الإجمالي.")}</p></article>
-    <article><strong>${t("75 meal equivalents","٧٥ وجبة مكافئة")}</strong><p>${t("We divide donated weight by 400 g. A separate processor receipt can account for the final 4 kg without adding meals.","نقسم وزن التبرعات على ٤٠٠ غرام. يمكن احتساب آخر ٤ كغ بإيصال معالجة منفصل دون إضافة وجبات.")}</p></article>
+    <article><strong>50 / 50 ${t("kg","كغ")}</strong><p>${t("Five simulated receipts confirm 30 kg donated, 8 kg sold, 8 kg received by a reviewed farm and 4 kg composted.","تؤكد خمسة إيصالات تجريبية التبرع بـ٣٠ كغ وبيع ٨ كغ واستلام مزرعة مراجعة ٨ كغ وتسميد ٤ كغ.")}</p></article>
+    <article><strong>${t("75 meal equivalents","٧٥ وجبة مكافئة")}</strong><p>${t("Only the donated 30 kg counts, at 400 g per meal equivalent.","تُحتسب التبرعات فقط، ٣٠ كغ بواقع ٤٠٠ غرام لكل وجبة مكافئة.")}</p></article>
     <article><strong>${t("Next up · Field pilot","الخطوة التالية · تجربة ميدانية")}</strong><p>${t("We’re inviting UAE kitchens and receiving partners to measure handoff time, missed pickups and confirmed weight in a 30-day pilot.","ندعو المطابخ والشركاء في الإمارات لقياس زمن التسليم وعمليات الجمع الفائتة والوزن المؤكد في تجربة لمدة ٣٠ يوماً.")}</p>${button}</article>
   </div>
 </section>
-<section id="farms"><div><h2>${t("Run a farm?","هل تدير مزرعة؟")}</h2><p>${t("Apply for an animal feed eligibility review. Each farm and each lot need separate approval. Applying does not start deliveries.","قدّم طلب مراجعة الأهلية للأعلاف. تحتاج المزرعة وكل دفعة إلى موافقة منفصلة. لا يبدأ التسليم بمجرد التقديم.")}</p></div><button class="pill pilot" data-farm>${t("Register a farm","تسجيل مزرعة")}</button></section>
+<section id="farms"><div><h2>${t("Run a farm?","هل تدير مزرعة؟")}</h2><p>${t("Apply for an animal feed eligibility review. Each farm and each lot need separate approval. Applying does not start deliveries.","قدّم طلب مراجعة الأهلية للأعلاف. تحتاج المزرعة وكل دفعة إلى موافقة منفصلة. لا يبدأ التسليم بمجرد التقديم.")}</p><a href="${appUrl}live?scenario=farm${t("","&lang=ar")}">${t("Try the 8 kg farm review","جرّب مراجعة ٨ كغ للمزرعة")} ↗</a></div><button class="pill pilot" data-farm>${t("Register a farm","تسجيل مزرعة")}</button></section>
 <section id="about"><div><h2>${t("Born in the UAE.<br><em>Built for the world.</em>", "انطلقنا من الإمارات.<br><em>لخدمة العالم.</em>")}</h2><p>${t("CircaPlate AI helps hotels, caterers and retailers coordinate collections and track what partners receive. Your team decides what to release.", "نساعد الفنادق وشركات التموين والمتاجر على تنسيق عمليات الجمع وتتبّع ما يستلمه الشركاء. فريقكم يقرر ما يمكن تسليمه.")}</p><p><strong>${t("Jihad Aravassery · Founder · Dubai","جهاد أرافاسيري · المؤسس · دبي")}</strong></p></div>${button}</section>
 <footer>${logo}<nav>${menu}</nav>${lang}</footer>
 <dialog aria-labelledby="title"><button id="close" aria-label="${t("Close", "إغلاق")}">${icon("x")}</button><h3 id="title">${t("Let’s work together", "لنعمل معاً")}</h3>

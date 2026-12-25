@@ -23,7 +23,7 @@ with sync_playwright() as pw:
         page = browser.new_page(viewport={"width":width, "height":900})
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
-        page.goto(base+"/live")
+        page.goto(base+"/live?scenario=hotel")
         dialog = page.locator(".tour")
         expect(dialog).to_be_visible()
         if width == 1440:
@@ -154,4 +154,29 @@ with sync_playwright() as pw:
     button("Simulate delivery").click()
     expect(page.locator(".receipt").first).to_contain_text("6 of 6 kg")
     print("PASS shelter responses and guided AI handoff with fixture")
+    page = browser.new_page(viewport={"width":1366,"height":768})
+    width = 1366
+    page.goto(base+"/live")
+    for i in range(12):
+        button({3:"Simulate Shelter A full",8:"Approve simulated transfer"}.get(i,"Next step")).click()
+        expect(page.locator(".tour-log>div")).to_have_count(i+1)
+        if i >= 7:
+            confirmed = [38,38,46,46,50][i-7]
+            expect(page.locator(".tour-metrics")).to_contain_text(f"{confirmed} / 50 kg")
+            shot(f"checkpoint-{i+1}")
+    expect(page.locator(".rescue-result")).to_contain_text("5 receipts")
+    expect(page.locator(".rescue-result")).to_contain_text("75 meal equivalents")
+    with page.expect_popup() as dashboard:
+        button("View this rescue in dashboard").click()
+    expect(dashboard.value.locator(".receipt").first).to_contain_text("Animal feed 8 kg")
+    page.goto(base+"/live?scenario=farm")
+    expect(page.locator(".opening")).to_contain_text("farm")
+    button("Next step").click()
+    button("Decline and hold").click()
+    expect(page.locator(".tour-metrics")).to_contain_text("0 / 8 kg")
+    button("Approve separate compost review").click()
+    button("Next step").click()
+    expect(page.locator(".rescue-result")).to_contain_text("8 kg compost")
+    expect(page.locator(".rescue-result")).to_contain_text("0 meal equivalents")
+    print("PASS championship and separate farm review")
     browser.close()

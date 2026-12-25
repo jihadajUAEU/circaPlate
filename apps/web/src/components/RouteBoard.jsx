@@ -5,7 +5,10 @@ const locations=[
   ["b2b-canteen-1","Canteen","المقصف",262],
   ["compost-1","Processor","المعالج",336],
 ];
-export function RouteBoard({batch,index,t,response}){
+export function RouteBoard({batch,index,t,response,total=42,explanation}){
+  const farm=["demo-farm","Farm","المزرعة"];
+  const nodes=total===42?locations:total===8?[[...farm,120],[...locations[4].slice(0,3),260]]:
+    [...locations.slice(0,4),farm,locations[4]].map(([id,en,ar],i)=>[id,en,ar,34+i*62]);
   const explanations=[
     ["Follow a 42 kg kitchen surplus through safety checks, assignment and handoff.","تتبّع ٤٢ كغ من المطبخ إلى المستلم."],
     ["Two items enter review. The safety rules check each item independently.","يفحص النظام كل صنف على حدة."],
@@ -32,22 +35,25 @@ export function RouteBoard({batch,index,t,response}){
       <rect width="580" height="380" fill="url(#city)"/>
       <path d="M-20 92Q116 18 246 151T612 231" fill="none" stroke="#265890" strokeWidth="28"/>
       <path d="M260 -20L236 114L300 235L236 400M-20 301L253 273L609 50" stroke="#728fbb" strokeWidth="6" opacity=".5" fill="none"/>
-      {locations.map(([id,en,ar,y])=>{
-        const l=batch?.legs.find(l=>l.partner===id && l.status!=="cancelled");
+      {nodes.map(([id,en,ar,y])=>{
+        const matches=batch?.legs.filter(l=>l.partner===id && l.status!=="cancelled")||[];
+        const l=matches[0];
         const full=response==="reroute" && id==="shelter-a";
-        const color=l?.status==="received"?"#ffc463":full?"#ffa997":l?"#78d5ff":"#a3b7d4";
+        const color=l?.status==="received"?(id==="demo-farm"?"#bcadff":id==="compost-1"?"#ffaf76":id==="b2b-canteen-1"?"#ffc463":"#83e3c0"):full?"#ffa997":l?"#78d5ff":"#a3b7d4";
         return <g key={id}>
           <path className={l?"moving-route":""} d={"M130 190 C255 190 245 "+y+" 373 "+y} fill="none" stroke={color} strokeWidth={l?5:2} opacity={l?1:full?.55:.22}/>
           <circle cx="373" cy={y} r="11" fill={color} stroke="#14274d" strokeWidth="4"/>
           <rect x="390" y={y-31} width="178" height="62" rx="12" fill="#112649" stroke={color}/>
           <text x="479" textAnchor="middle" y={y-4} fill="white" fontSize="19" fontWeight="600">{t(en,ar)}</text>
-          <text x="479" textAnchor="middle" y={y+19} fill={color} fontSize="18">{full?t("Full","ممتلئ"):l?Object.values(l.split).reduce((a,g)=>a+g,0)/1000+t(" kg"," كغ"):"—"}</text>
+          <text x="479" textAnchor="middle" y={y+19} fill={color} fontSize="18">{full?t("Full","ممتلئ"):l?matches.flatMap(leg=>Object.values(leg.split)).reduce((a,g)=>a+g,0)/1000+t(" kg"," كغ"):"—"}</text>
         </g>
       })}
       <rect x="12" y="143" width="155" height="94" rx="15" fill="#2261ef" stroke="#98c5ff"/>
       <text x="90" y="180" textAnchor="middle" fill="white" fontWeight="600" fontSize="21">{t("Kitchen","المطبخ")}</text>
-      <text x="90" y="210" textAnchor="middle" fill="white" fontSize="20">{t("42 kg","٤٢ كغ")}</text>
+      <text x="90" y="210" textAnchor="middle" fill="white" fontSize="20">{total+t(" kg"," كغ")}</text>
     </svg>
-    <p>{t(...explanations[index])}</p>
+    <p>{total===8?explanation||t("A farm and a lot need separate reviews.","للمزرعة والدفعة مراجعتان منفصلتان."):
+      total===50 && index<3?t("Three separate lots. Only rice enters the shelter plan. Produce and dairy need independent reviews.","ثلاث دفعات. الأرز للملاجئ والخضار والألبان لمراجعتين منفصلتين."):
+      total===50 && index>=8?(index===8?t("38 kg received. The farm decision concerns only the 8 kg of produce.","تم استلام ٣٨ كغ. قرار المزرعة يشمل ٨ كغ خضار فقط."):explanation):t(...explanations[index])}</p>
   </section>
 }

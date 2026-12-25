@@ -7,7 +7,7 @@ import {api,kg,time,status} from "./Workspace";
 import {Button} from "./ui/button";
 import {RouteBoard} from "./RouteBoard";
 
-const stages=[
+const hotelSteps=[
   ["intake","Kitchen submitted 42 kg","أرسل المطبخ ٤٢ كغ"],
   ["safety","4 kg dairy held for missing checks","تعليق ٤ كغ من الألبان لنقص الفحوص"],
   ["match","Supervisor cleared rice · offers sent","تم اعتماد الأرز وإرسال العروض"],
@@ -94,9 +94,12 @@ export function LiveRescue(){
     }
     window.scrollTo(0,0);
   }
+  const [scenario,select]=useState("circular");
   const [ar,setAr]=useState(false),[ready,setReady]=useState(false);
   const t=(en,arabic)=>ar?arabic:en;
   useEffect(()=>{
+    const requested=new URLSearchParams(location.search).get("scenario");
+    if(["hotel","farm"].includes(requested))select(requested);
     setAr(localStorage.lang==="ar" || new URLSearchParams(location.search).get("lang")==="ar");
     document.documentElement.classList.toggle("dark",localStorage.theme==="dark");
     setReady(true);
@@ -114,11 +117,13 @@ export function LiveRescue(){
     <div className="bar live-title"><div><small>{t("GUIDED SIMULATION","محاكاة موجهة")}</small>
       <h1>{t("Live Rescue Experience","تجربة الإنقاذ المباشر")}</h1></div>
     </div>
-    {ready && <Tour t={t}/>}
+    {ready && <Tour key={scenario} scenario={scenario} select={select} t={t}/>}
   </main>
 }
 
-function Tour({t}){
+function Tour({t,scenario,select}){
+  const farm=scenario==="farm", classic=scenario==="hotel";
+  const total=farm?8:classic?42:50;
   const [session,setSession]=useState(()=>crypto.randomUUID());
   const [history,setHistory]=useState([]),[busy,setBusy]=useState(false);
   const [playing,play]=useState(false),[error,fail]=useState("");
@@ -131,8 +136,20 @@ function Tour({t}){
     return ()=>clearInterval(timer);
   },[busy,playing]);
   const index=history.length, last=history.at(-1), batch=last?.batch;
-  const finished=index>=8;
-  const [slow,pace]=useState(false),[panel,open]=useState(false),[draft,preview]=useState(null);
+  const declined=history.some(r=>r.step==="feed_decline");
+  const holding=last?.step==="feed_decline";
+  const farmSteps=[
+    declined?["feed_decline","Feed declined · 8 kg held","رفض العلف · تعليق ٨ كغ"]:["feed_approve","Feed authorized · awaiting receipt","اعتماد العلف · بانتظار الاستلام"],
+    ...(declined?[["feed_alternative","Separate compost review approved","اعتماد التسميد بعد مراجعة منفصلة"]]:[]),
+    ["feed_receive",declined?"Produce compost receipt verified":"Farm receipt verified",declined?"تأكيد إيصال تسميد الخضار":"تأكيد إيصال المزرعة"]
+  ];
+  const stages=classic?hotelSteps:farm?[["farm_start","8 kg produce · farm review","٨ كغ خضار · مراجعة المزرعة"],...farmSteps]:
+    [["circular","Kitchen submitted 50 kg","أرسل المطبخ ٥٠ كغ"],...hotelSteps.slice(1,8),...farmSteps,...hotelSteps.slice(8)];
+  const finished=classic?index>=8:index===stages.length;
+  const reviewing=stages[index]?.[0]==="feed_approve";
+  const duration=farm?30:classic?70:90;
+  const progress=classic?Math.max(8,index):stages.length;
+  const [slow,pace]=useState(!classic),[panel,open]=useState(false),[draft,preview]=useState(null);
   const [usage,record]=useState([]);
   function launch(custom){
     if(!openPractice(custom?crypto.randomUUID():session,custom?"/intake?liveAI=1":"/rescues/"+batch.id,custom?draft:null))
@@ -140,7 +157,7 @@ function Tour({t}){
   }
   const current=useRef(null),outcome=useRef(null);
   useEffect(()=>{
-    if(index && matchMedia("(max-width: 760px)").matches)(index>=8?outcome:current).current?.scrollIntoView({block:"start"});
+    if(index && matchMedia("(max-width: 760px)").matches)(finished?outcome:current).current?.scrollIntoView({block:"start"});
   },[index]);
   async function extract(event){
     event.preventDefault();
@@ -176,7 +193,7 @@ function Tour({t}){
     if(running.current || index===stages.length) return;
     startAt.current ??= performance.now();
     running.current=true;setBusy(true);
-    const step=index===3 && typeof choice==="string"?choice:stages[index][0], start=performance.now();
+    const step=typeof choice==="string"?choice:stages[index][0], start=performance.now();
     try{
       let id=batch?.id;
       if(step==="pickup" || step==="dropoff"){
@@ -191,14 +208,14 @@ function Tour({t}){
       const current=snapshot.batches.find(b=>b.id===id);
       if(!current || (step==="dropoff" && current.status!=="completed")) throw Error(t("Restart to refresh offers.","أعد التشغيل لتحديث العروض"));
       setElapsed(performance.now()-startAt.current);
-      setHistory(prev=>[...prev,{batch:current,step,child:snapshot.batches.find(b=>b.parent===id),version:snapshot.version,ms:Math.round(performance.now()-start),index}]);
-      if(step==="dropoff") play(false);
+      setHistory(prev=>[...prev,{batch:current,step,children:snapshot.batches.filter(b=>b.parent===id),version:snapshot.version,ms:Math.round(performance.now()-start),index}]);
+      if((step==="dropoff" && classic)||step==="feed_decline"||index+1===stages.length) play(false);
     }catch(e){fail(e.message);play(false)}
     finally{running.current=false;setBusy(false)}
   }
   useEffect(()=>{
-    if(!playing || busy || finished || panel) return;
-    const timer=setTimeout(advance,index?(slow?9500:2300):50);
+    if(!playing || busy || finished || panel || holding) return;
+    const timer=setTimeout(advance,index?(slow?(farm?14000:classic?9500:7800):1800):50);
     return ()=>clearTimeout(timer);
   },[index,busy,playing,finished,slow,panel]);
   async function download(){
@@ -210,11 +227,20 @@ function Tour({t}){
     }catch(e){fail(e.message)}
   }
   const m=batch?.consolidated||batch?.metrics;
-  const routes=index>=9 && last.child?{...batch,legs:[...batch.legs,...last.child.legs]}:batch;
+  const routes=batch?{...batch,legs:[...batch.legs,...last.children.flatMap(c=>c.legs)]}:null;
   const response=history[3]?.step;
   const decision=row=>row.step==="take_all"?t("Shelter A accepted all 22 kg","قبل الملجأ أ ٢٢ كغ"):row.step==="take_ten"?t("Shelter A accepted 10 kg · 12 kg reassigned","قبل الملجأ أ ١٠ كغ وأعيد توزيع ١٢ كغ"):t(...stages[row.index].slice(1));
-  const agent=i=>i<3?t("Safety Agent","وكيل السلامة"):i<7?t("Matching & Dispatch Agent","وكيل التوزيع"):t("Impact Agent","وكيل الأثر");
-  const why=row=>[
+  const agent=i=>["feed_approve","feed_decline","feed_alternative","processor","farm_start"].includes(history[i]?.step)?t("Supervisor review","مراجعة المشرف"):farm&&i>=2?t("Impact Agent","وكيل الأثر"):i<3?t("Safety Agent","وكيل السلامة"):i<7?t("Matching & Dispatch Agent","وكيل التوزيع"):t("Impact Agent","وكيل الأثر");
+  const why=row=>({
+    farm_start:t("One segregated produce lot needs its own authorization.","تحتاج دفعة الخضار المنفصلة لموافقة خاصة."),
+    circular:t("Three lots · review rice, produce and dairy separately.","ثلاث دفعات · راجع الأرز والخضار والألبان بشكل منفصل."),
+    feed_decline:t("No farm offer. Keep on hold or authorize compost separately.","لا عرض للمزرعة. أبقها معلقة أو اعتمد التسميد بشكل منفصل."),
+    feed_alternative:t("A separate simulated reviewer authorized compost only.","أجاز المراجع التسميد فقط في مراجعة منفصلة."),
+    feed_approve:t("DEMO-FEED-001 · Only this lot and this farm. No receipt yet.","DEMO-FEED-001 · لهذه الدفعة والمزرعة فقط، بانتظار الاستلام."),
+    feed_receive:declined?t("The processor confirmed 8 kg. No feed or meals counted.","أكد المعالج ٨ كغ دون علف أو وجبات."):t("Desert Grove Farm confirmed 8 kg. Feed adds no meals.","أكدت مزرعة ديزرت غروف ٨ كغ. لا وجبات إضافية."),
+    processor:t("The kitchen reports expired dairy. The reviewer authorizes compost only.","أكد المطبخ انتهاء الصلاحية وأجاز المراجع التسميد فقط."),
+    recover:t("Processor receipt closes the balance without adding meals.","استلام المعالج يغلق الرصيد دون زيادة الوجبات.")
+  })[row.step]||[
     t("Kitchen input · verify each item separately.","بيانات المطبخ · تحقق من كل صنف على حدة."),
     t("Safety rules · missing dairy checks require a kitchen response.","قواعد السلامة · نقص بيانات الألبان يتطلب رداً من المطبخ."),
     t("Supervisor approved rice. Charity capacity covers all 38 kg.","اعتمد المشرف الأرز وتستوعب الجمعيات ٣٨ كغ."),
@@ -230,24 +256,32 @@ function Tour({t}){
   const cost=metered.reduce((sum,row)=>sum+row.usd,0);
   return <div className="tour" data-step={index}>
     <small>{t("Real routing rules · simulated approvals, capacity changes and QR scans. No external messages.","قواعد توزيع حقيقية مع محاكاة الاعتماد والسعة والرموز دون رسائل خارجية.")}</small>
-    {!index && <p className="opening">{t("Dubai · 10:45 pm. The hotel buffet just closed. The chef has one hour to place 38 kg of rice and check 4 kg of dairy sauce. Who can take it?","دبي · ١٠:٤٥ مساءً. انتهى بوفيه الفندق وأمام الطاهي ساعة لتوزيع ٣٨ كغ من الأرز وفحص ٤ كغ من صلصة الألبان. من يستطيع الاستلام؟")}</p>}
+    {!index && !panel && <div className="scenario-picker" role="group" aria-label={t("Rescue scenario","سيناريو الإنقاذ")}>
+      {[[ "circular",t("Championship","البطولة"),50,90],["hotel",t("Hotel rescue","إنقاذ الفندق"),42,70],["farm",t("Farm recovery","استرداد المزرعة"),8,30]].map(([key,label,mass,seconds])=>
+        <Button key={key} aria-pressed={scenario===key} disabled={busy||playing} onClick={()=>{
+          const url=new URL(location.href);url.searchParams.set("scenario",key);window.history.replaceState(null,"",url);select(key);
+        }}>{label} · {mass} {t("kg","كغ")} · ~{seconds}{t("s","ث")}</Button>)}
+    </div>}
+    {!index && <p className="opening">{farm?t("Can a farm receive this segregated produce? Review the site and lot before any simulated transfer.","هل يمكن للمزرعة استلام الخضار؟ راجع الموقع والدفعة قبل محاكاة النقل."):!classic?t("Dubai · 10:45 pm. One hour to place 38 kg of rice, review 8 kg of produce and check 4 kg of dairy.","دبي · ١٠:٤٥ مساءً. ساعة لتوزيع ٣٨ كغ أرز ومراجعة ٨ كغ خضار وفحص ٤ كغ ألبان."):t("Dubai · 10:45 pm. The hotel buffet just closed. The chef has one hour to place 38 kg of rice and check 4 kg of dairy sauce. Who can take it?","دبي · ١٠:٤٥ مساءً. انتهى بوفيه الفندق وأمام الطاهي ساعة لتوزيع ٣٨ كغ من الأرز وفحص ٤ كغ من صلصة الألبان. من يستطيع الاستلام؟")}</p>}
     <div className="bar live-controls">
-      {!finished && !error && <>
+      {!finished && !error && !holding && <>
         <select aria-label={t("Playback speed","سرعة العرض")} disabled={playing} value={slow?"stage":"quick"} onChange={e=>pace(e.target.value==="stage")}>
-          <option value="quick">{t("Quick · ~20s","سريع · ٢٠ ثانية")}</option>
-          <option value="stage">{t("Championship · ~70s","البطولة · ٧٠ ثانية")}</option>
+          <option value="quick">{t("Quick","سريع")}</option>
+          <option value="stage">{t("Presentation","عرض")} · ~{duration}{t("s","ث")}</option>
         </select>
         <Button className="button" disabled={busy&&!playing} onClick={()=>{open(false);play(!playing)}}>{playing?t("Pause","إيقاف مؤقت"):t("Play automatically","تشغيل تلقائي")}</Button>
-        <Button disabled={busy||playing} onClick={()=>{open(false);advance()}}>{index===3?t("Simulate Shelter A full","محاكاة امتلاء الملجأ"):t("Next step","الخطوة التالية")} <ArrowRight size={14}/></Button>
+        {!reviewing && <Button disabled={busy||playing} onClick={()=>{open(false);advance()}}>{!farm && index===3?t("Simulate Shelter A full","محاكاة امتلاء الملجأ"):t("Next step","الخطوة التالية")} <ArrowRight size={14}/></Button>}
       </>}
+      {holding && !error && <Button disabled={busy} onClick={()=>advance()}>{t("Approve separate compost review","اعتماد التسميد بشكل منفصل")}</Button>}
+      {total===50 && index>=8 && !finished && <Button onClick={download}>{t("Download checkpoint","تنزيل التقرير المرحلي")}</Button>}
       {finished && <Button className="button" onClick={download}>{t("Download impact PDF","تنزيل تقرير الأثر")}</Button>}
-      {finished && index<10 && !error && <Button disabled={busy} onClick={()=>advance()}>{index===8?t("Review held dairy","مراجعة الألبان المعلقة"):t("Confirm processor receipt","تأكيد استلام المعالج")}</Button>}
+      {classic && finished && index<10 && !error && <Button disabled={busy} onClick={()=>advance()}>{index===8?t("Review held dairy","مراجعة الألبان المعلقة"):t("Confirm processor receipt","تأكيد استلام المعالج")}</Button>}
       <Button className="try-ai" aria-expanded={panel} disabled={busy} onClick={()=>{play(false);open(!panel)}}>{t("Try live AI","جرّب الذكاء المباشر")}</Button>
       <Button disabled={busy} onClick={()=>{open(false);preview(null);record([]);showAdvice(null);showAIError("");startAt.current=null;setElapsed(0);play(false);setHistory([]);setSession(crypto.randomUUID());fail("")}}><RotateCcw size={14}/>{t("Restart","إعادة")}</Button>
     </div>
     {panel && <form className="live-ai" onSubmit={extract}>
       <b>{t("Send a food photo, voice memo or note to Azure AI","أرسل صورة طعام أو تسجيلاً أو ملاحظة إلى ذكاء أزور")}</b>
-      <small>{t("Use samples without personal data. Shared daily allowance. Review your draft in a separate practice or continue the fixed 42 kg simulation.","استخدم عينات بلا بيانات شخصية ضمن الحصة اليومية المشتركة. راجع المسودة في تدريب منفصل أو تابع محاكاة ٤٢ كغ.")}</small>
+      <small>{t("Use samples without personal data. Shared daily allowance. Review your draft in a separate practice or continue the selected simulation.","استخدم عينات بلا بيانات شخصية ضمن الحصة اليومية المشتركة. راجع المسودة في تدريب منفصل أو تابع المحاكاة المحددة.")}</small>
       <label>{t("Example","عينة")}<select name="example"><option value="">{t("Use my input","استخدام مدخلاتي")}</option><option value="jpg">{t("Sample rice photo","صورة أرز")}</option><option value="wav">{t("English voice sample · 6 kg","عينة صوت إنجليزية · ٦ كغ")}</option></select></label>
       <label>{t("Voice language","لغة التسجيل")}<select name="language"><option value="">{t("Detect automatically","اكتشاف تلقائي")}</option>{Object.entries({en:"English",ar:"العربية",hi:"हिन्दी",ml:"മലയാളം",ur:"اردو",tl:"Tagalog"}).map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></label>
       <label>{t("Food photo","صورة الطعام")}<input name="photo" type="file" accept="image/jpeg,image/png"/></label>
@@ -264,39 +298,49 @@ function Tour({t}){
     {aiError && <small role="alert">{aiError}</small>}
     {error && <p role="alert">{error}</p>}
     {finished && m && <div ref={outcome} className="rescue-result" role="status">
+      <strong>{kg(m.received)} / {total} {t("kg confirmed","كغ مؤكدة")}</strong>
       <strong>{m.meals} {t("meal equivalents","وجبة مكافئة")}</strong>
-      <span>{kg(m.donated)} {t("kg donated","كغ تبرعات")} · {kg(m.sold)} {t("kg sold","كغ مبيعات")} · {kg(m.recycled)} {t("kg processed","كغ معالجة")}</span>
-      <b>{m.receipts?.length} {t("receipts","إيصالات")} · {index===8?t("4 kg held","٤ كغ معلقة"):index===9?t("4 kg awaiting receipt","٤ كغ بانتظار الاستلام"):t("4 kg processed","٤ كغ للمعالجة")}</b>
+      <span>{kg(m.donated)} {t("kg donated","كغ تبرعات")} · {kg(m.sold)} {t("kg sold","كغ مبيعات")} · {kg(m.feed||0)} {t("kg feed","كغ أعلاف")} · {kg(m.recycled)} {t("kg compost","كغ تسميد")}</span>
+      <b>{m.receipts?.length} {t("receipts","إيصالات")} · {m.pending?kg(m.pending)+t(" kg pending"," كغ معلقة"):t("All lots accounted for","تمت مطابقة جميع الدفعات")}</b>
       <Button onClick={()=>launch(false)}>{t("View this rescue in dashboard","عرض الإنقاذ في اللوحة")}</Button>
       <a href="/" target="_blank" rel="noopener noreferrer">{t("Separate role practice ↗","تدريب منفصل ↖")}</a>
-      <div aria-hidden="true" className="outcome-track">{[m.donated,m.sold,m.recycled,m.pending].map((n,i)=>n>0?<i key={i} style={{flex:n,background:["#ffc463","#72bdff","#bcabff","#788597"][i]}}/>:null)}</div>
+      <div aria-hidden="true" className="outcome-track">{[m.donated,m.sold,m.feed,m.recycled,m.pending].map((n,i)=>n>0?<i key={i} style={{flex:n,background:["#ffc463","#72bdff","#ff946e","#bcabff","#788597"][i]}}/>:null)}</div>
     </div>}
     <div className="tour-metrics">
       {[[t("Elapsed","الوقت"),(elapsed/1000).toFixed(1)+" s"],[t("Request time","زمن الطلبات"),(history.reduce((a,x)=>a+x.ms,0)/1000).toFixed(2)+" s"],
         [t("AI requests · est.","طلبات الذكاء · تقدير"),metered.length+" · $"+(cost?cost.toFixed(5):"0")],
-        [t("Received","المستلم"),kg(m?.received||0)+t(" / 42 kg"," / ٤٢ كغ")],
-        [t("Meals","وجبات"),m?.meals||0],[t("Confirmed","المؤكد"),((m?.received||0)/420).toFixed(1)+"%"]].map(([name,v])=><div key={name}><small>{name}</small><strong>{v}</strong></div>)}
+        [t("Received","المستلم"),kg(m?.received||0)+" / "+total+t(" kg"," كغ")],
+        [t("Meals","وجبات"),m?.meals||0],[t("Confirmed","المؤكد"),((m?.received||0)/(total*10)).toFixed(1)+"%"]].map(([name,v])=><div key={name}><small>{name}</small><strong>{v}</strong></div>)}
     </div>
-    <progress aria-label={t("Rescue progress","تقدم الإنقاذ")} max={8} value={Math.min(index,8)}/>
-    <div ref={current} className="live-grid" data-start={index===0}><RouteBoard index={index} response={response} batch={routes} t={t}/><section className="live-panel"><div aria-live="polite">
-      <b className="agent-caption">{agent(Math.max(0,index-1))} · {index}/{Math.max(8,index)} {last && " · "+last.ms+" ms"}</b>
-      <h2>{last?decision(last):t("42 kg at the end of service","٤٢ كغ في نهاية الخدمة")}</h2>
+    <progress aria-label={t("Rescue progress","تقدم الإنقاذ")} max={progress} value={index}/>
+    <div ref={current} className="live-grid" data-start={index===0}><RouteBoard total={total} index={index} step={last?.step} explanation={last?why(last):null} response={response} batch={routes} t={t}/><section className="live-panel"><div aria-live="polite">
+      <b className="agent-caption">{agent(Math.max(0,index-1))} · {index}/{progress} {last && " · "+last.ms+" ms"}</b>
+      <h2>{last?decision(last):total+t(" kg at the end of service"," كغ في نهاية الخدمة")}</h2>
       {last && <p className="agent-reason">{why(last)}</p>}
-      {index<3?<p>{t("38 kg vegetable rice · 4 kg dairy sauce","٣٨ كغ أرز بالخضار · ٤ كغ صلصة ألبان")}</p>:
-        routes.legs.filter(l=>l.status!=="cancelled").map(l=><div className="bar" key={l.id}><b>{localName(l.name,t)}</b><span>{t("Tier","المستوى")} {l.tier} · {kg(grams(l))} {t("kg","كغ")} · {status(l.status,t)}</span></div>)}
-      {index>=2 && index<=8 && <small>{t("Dairy remains on hold. Only donation receipts count toward meals (400 g each).","الألبان معلقة. كل ٤٠٠ غرام من التبرعات المستلمة تعادل وجبة.")}</small>}
+      {!farm && index<3?<p>{!classic && t("8 kg produce · ","٨ كغ خضار · ")}{t("38 kg vegetable rice · 4 kg dairy sauce","٣٨ كغ أرز بالخضار · ٤ كغ صلصة ألبان")}</p>:
+        !reviewing && routes?.legs.filter(l=>l.status!=="cancelled").map(l=><div className="bar" key={l.id}><b>{localName(l.name,t)}</b><span>{l.feed?t("Animal feed","أعلاف"):l.partner==="compost-1"?t("Compost","تسميد"):t("Tier ","المستوى ")+l.tier} · {kg(grams(l))} {t("kg","كغ")} · {status(l.status,t)}</span></div>)}
+      {!farm && index>=2 && index<=8 && <small>{t("Dairy remains on hold. Only donation receipts count toward meals (400 g each).","الألبان معلقة. كل ٤٠٠ غرام من التبرعات المستلمة تعادل وجبة.")}</small>}
     </div>
-    {index===3 && <div className="sample-chat"><b>{t("You are Shelter A · 22 kg offered","أنت الملجأ أ · عرض ٢٢ كغ")}</b><p>{t("Choose how much you can store. The planner reassigns the balance.","حدد السعة المتاحة لإعادة توزيع الباقي.")}</p><div className="bar">{[["take_all",22],["take_ten",10],["reroute",0]].map(([k,n])=><Button key={k} disabled={busy} onClick={()=>{play(false);advance(k)}}>{n?t("Accept "+n+" kg","قبول "+n+" كغ"):t("No capacity","ممتلئ")}</Button>)}</div></div>}
+    {reviewing && <div className="sample-chat farm-gate">
+      <b>{t("Desert Grove Farm · Al Khawaneej","مزرعة ديزرت غروف · الخوانيج")}</b>
+      <p>{t("Cattle · 45 kg capacity · 24 min · 8 kg segregated produce","أبقار · سعة ٤٥ كغ · ٢٤ دقيقة · خضار منفصلة ٨ كغ")}</p>
+      <small>{t("Site reviewed · DEMO-SITE-001. Simulated lot review only. No real feed authorization.","موقع مراجع · DEMO-SITE-001. محاكاة فقط دون تصريح فعلي.")}</small>
+      <div className="bar"><Button disabled={busy} onClick={()=>{play(false);advance("feed_approve")}}>{t("Approve simulated transfer","اعتماد النقل التجريبي")}</Button>
+      <Button disabled={busy} onClick={()=>{play(false);advance("feed_decline")}}>{t("Decline and hold","رفض وتعليق")}</Button></div>
+      {playing && <small>{t("Playback will simulate approval. Pause to decide.","سيحاكي العرض الموافقة. أوقفه مؤقتاً لاتخاذ القرار.")}</small>}
+    </div>}
+    {holding && <Button onClick={()=>launch(false)}>{t("Leave on hold · view dashboard","ترك معلّقاً وعرض اللوحة")}</Button>}
+    {!farm && index===3 && <div className="sample-chat"><b>{t("You are Shelter A · 22 kg offered","أنت الملجأ أ · عرض ٢٢ كغ")}</b><p>{t("Choose how much you can store. The planner reassigns the balance.","حدد السعة المتاحة لإعادة توزيع الباقي.")}</p><div className="bar">{[["take_all",22],["take_ten",10],["reroute",0]].map(([k,n])=><Button key={k} disabled={busy} onClick={()=>{play(false);advance(k)}}>{n?t("Accept "+n+" kg","قبول "+n+" كغ"):t("No capacity","ممتلئ")}</Button>)}</div></div>}
     {response==="reroute" && index===4 && <div className="sample-chat"><small>{t("Simulated WhatsApp · Shelter C","محاكاة واتساب · ملجأ ج")}</small>
       <p>{t("Can you receive 14 kg of vegetable rice? Please confirm free space.","هل يمكنكم استلام ١٤ كغ من الأرز؟ يرجى تأكيد السعة.")}</p></div>}
     {response==="reroute" && index===5 && <div className="sample-chat"><small>{t("Simulated reply · Shelter C","رد محاكاة · ملجأ ج")}</small>
       <p>{t("Confirmed. We have space for all 14 kg.","تم التأكيد. تتوفر سعة لـ١٤ كغ.")}</p></div>}
-    {index===1 && !advice && <Button type="button" disabled={busy} onClick={advise}>{t("Ask live AI about these items · metered","استشارة الذكاء المباشر · مدفوع")}</Button>}
+    {!farm && index===1 && !advice && <Button type="button" disabled={busy} onClick={advise}>{t("Ask live AI about these items · metered","استشارة الذكاء المباشر · مدفوع")}</Button>}
     {advice && <details open={index===1}><summary>{t("AI advisory only","استشارة الذكاء فقط")} · {advice.model}</summary>
       <p dir="auto">{advice.summary}</p><small>{advice.disclaimer}</small></details>}
     </section></div>
-    <b>{t("Decision log","سجل القرارات")} · {index}/{Math.max(8,index)}</b>
-    {!index && <small>{t("Choose Next step to pause after intake and optionally request a live AI assessment.","اختر الخطوة التالية للتوقف بعد الإدخال وطلب تقييم ذكي اختياري.")}</small>}
+    <b>{t("Decision log","سجل القرارات")} · {index}/{progress}</b>
+    {!farm && !index && <small>{t("Choose Next step to pause after intake and optionally request a live AI assessment.","اختر الخطوة التالية للتوقف بعد الإدخال وطلب تقييم ذكي اختياري.")}</small>}
     <div className="tour-log">{[...history].reverse().map(row=><div className="bar" key={row.index}><span>{row.index+1}. {agent(row.index)} · {decision(row)}<small>{why(row)}</small></span><small>{row.ms} ms</small></div>)}</div>
   </div>
 }

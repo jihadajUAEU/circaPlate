@@ -129,3 +129,8 @@
 .live-room .tour-log .bar>span{flex:1}
 .live-room .tour-log .bar>span small{display:block}
 @media(min-width:761px){.live-room .tour[data-step="0"] .live-panel{justify-content:center}}
+.scenario-picker{display:flex;gap:8px;flex-wrap:wrap}
+.scenario-picker button[aria-pressed=true]{background:#2459ce;color:white;border-color:#2459ce}
+.live-panel .farm-gate{border-inline-start:4px solid #9871ff;padding:10px}
+.live-panel .farm-gate .bar{flex-wrap:wrap;margin-top:6px}
+@media(max-width:600px){.scenario-picker{display:grid;grid-template-columns:1fr;gap:4px}}
