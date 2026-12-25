@@ -193,7 +193,7 @@ with sync_playwright() as pw:
             await img.decode();return img.naturalWidth===1024 && img.naturalHeight===1536}""")
         shot("rescue-history")
         for route, count in (("donated",11),("sold",5),("recycled",4),("feed",4)):
-            page.get_by_label("Destination",exact=True).select_option(route)
+            page.get_by_role("combobox",name="Destination").select_option(route)
             expect(cards).to_have_count(count)
         page.get_by_label("Kitchen, food, recipient or ID").fill("carrots")
         expect(cards).to_have_count(1)
