@@ -48,6 +48,13 @@ with sync_playwright() as p:
         page.get_by_role("link", name="Try a sample", exact=True).click()
         page.get_by_role("button", name="Advanced", exact=True).click()
         expect(page.get_by_label("Kitchen", exact=True)).to_have_value("kitchen-creekside")
+        # Exercise the constrained case with the kitchen's saved AED 65 limit.
+        # The championship sample itself now funds the full reroute.
+        kitchen = page.get_by_label("Kitchen", exact=True)
+        page.locator(".kitchen-details summary").click()
+        kitchen.select_option("custom")
+        kitchen.select_option("kitchen-creekside")
+        expect(page.locator(".kitchen-details")).to_contain_text("AED 65")
         expect(page.get_by_label("Weight (kg)").first).to_have_value("38")
         expect(page.locator("#lot-0")).not_to_have_attribute("open", "")
         temp = page.locator("#temp-1")
