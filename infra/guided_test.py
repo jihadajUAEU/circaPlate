@@ -42,7 +42,11 @@ with sync_playwright() as p:
         page.get_by_label("In date", exact=True).check()
         button("Continue").click()
         button("I can’t confirm yet · Hold for review").click()
-        button("Submit for safety review").click()
+        with page.expect_request(lambda r: r.url.endswith("/api/actions") and r.method=="POST") as request:
+            button("Submit for safety review").click()
+        offer = request.value.post_data_json["offer"]
+        assert offer["budget"] == 15000 and offer["minutes"] == 60
+        assert offer["lots"][0]["resale"] and offer["lots"][1]["allergens"] == ["milk"]
         expect(button("Send request to chef")).to_be_visible()
         check_view("review")
         page.get_by_label("Review the other items separately").check()

@@ -63,3 +63,13 @@
  .live-room .stage{padding:18px}
  .exercise .decision-action{align-items:stretch;flex-direction:column}
 }
+@media(min-width:1120px){
+ .workspace .report-grid .collection-card{grid-template-columns:minmax(0,1fr) 245px;padding-block:10px}
+ .workspace .report-grid .collection-card>a:has(.demo-dish){display:grid;grid-template-columns:1fr 1fr;column-gap:16px;align-items:center}
+ .workspace .report-grid .collection-card>a>.bar{grid-column:1/-1}
+ .workspace .report-grid .collection-card .demo-dish{grid-row:2 / 5;align-self:start}
+ .workspace .report-grid .collection-card .demo-dish+ p,.workspace .report-grid .collection-card .demo-dish~b{grid-column:2;font-size:14px}
+ .workspace .report-grid .collection-card>a>small:last-child{grid-column:1;grid-row:5}
+ .workspace .report-grid .collection-card .receipt{border:none;display:grid;gap:4px;padding:0}
+ .workspace .report-grid .receipt>*{margin:0}
+}

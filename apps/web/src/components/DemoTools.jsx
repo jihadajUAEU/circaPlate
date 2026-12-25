@@ -122,6 +122,8 @@ export function LiveRescue(){
   const [ar,setAr]=useState(false),[ready,setReady]=useState(false);
   const t=(en,arabic)=>ar?arabic:en;
   useEffect(()=>{
+    // Warm the API without loading map tiles or calling AI services.
+    fetch("/api/health",{cache:"no-store"}).catch(()=>{});
     const requested=new URLSearchParams(location.search).get("scenario");
     if(["hotel","farm"].includes(requested))select(requested);
     setAr((new URLSearchParams(location.search).get("lang")||localStorage.lang)==="ar");
@@ -242,7 +244,7 @@ function Tour({t,scenario,select,voice}){
   }
   useEffect(()=>{
     if(!playing || busy || finished || panel || holding) return;
-    const timer=setTimeout(()=>setReadyStep(index),index?(slow?(farm?14000:classic?9500:7800):1800):50);
+    const timer=setTimeout(()=>setReadyStep(index),index?(slow?(farm?14000:classic?9000:6900):1800):50);
     return ()=>{clearTimeout(timer);setReadyStep(null)};
   },[index,busy,playing,finished,slow,panel,holding]);
   const [readyStep,setReadyStep]=useState(null);

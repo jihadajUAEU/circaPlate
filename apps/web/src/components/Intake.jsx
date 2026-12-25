@@ -61,6 +61,7 @@ const makeLot = (kitchen) => ({
 });
 
 const makeSample = (kitchen) => ({
+  sample: true,
   site: kitchen?.name || "Creekside banquet kitchen",
   lat: kitchen?.lat ?? 25.2425,
   lng: kitchen?.lng ?? 55.3412,
@@ -192,7 +193,7 @@ export default function Intake({ctx, correction}) {
     if (nextId === "custom") return;
     const k = kitchens.find(x => x.id === nextId);
     if (k) {
-      patch({site: k.name, lat: k.lat, lng: k.lng, budget: k.budget, minutes: k.minutes});
+      patch({sample:false, site: k.name, lat: k.lat, lng: k.lng, budget: k.budget, minutes: k.minutes});
     }
   }
 
@@ -347,7 +348,8 @@ export default function Intake({ctx, correction}) {
     const site = (selectedKitchen ? selectedKitchen.name : d.site || "").trim().slice(0, 120);
     const lat = Number(selectedKitchen ? selectedKitchen.lat : d.lat);
     const lng = Number(selectedKitchen ? selectedKitchen.lng : d.lng);
-    const budget = Math.max(0, Math.round(Number(selectedKitchen ? selectedKitchen.budget : d.budget)));
+    const useSampleBudget = w.demo && !correction && d.sample && selectedKitchen?.id===defaultKitchen?.id;
+    const budget = Math.max(0, Math.round(Number(selectedKitchen && !useSampleBudget ? selectedKitchen.budget : d.budget)));
     const minutes = Math.max(1, Math.min(1440, Math.round(Number(d.minutes) || selectedKitchen?.minutes || 45)));
 
     if (d.lots.some(l => l._aiWeight || !(Number(l.grams) > 0))) {
@@ -434,7 +436,7 @@ export default function Intake({ctx, correction}) {
           <Button type="button" onClick={() => setPosOpen(true)}><FileJson size={15}/>{t("POS import","نقاط البيع")}</Button>
           <Practice t={t} scenario="hotel">{t("Fresh hotel practice · 42 kg ↗","تدريب الفندق · ٤٢ كغ ↖")}</Practice>
           <Practice t={t}>{t("Full practice · 50 kg ↗","تدريب كامل · ٥٠ كغ ↖")}</Practice>
-          <Button type="button" onClick={() => { clearPhoto(); revise(n=>n+1); setReviewing(false); set(makeSample(defaultKitchen)); setPreviewUrl("/demo-rice.jpg"); setNote(""); setSound(null); }}>{t("Load sample","تحميل المثال")}</Button><small>{t("Sample · AED 150 · resale allowed · current capacity","مثال · ١٥٠ درهماً · يسمح بالبيع · السعة الحالية")}</small>
+          <Button type="button" onClick={() => { clearPhoto(); revise(n=>n+1); setReviewing(false); setKitchenId(defaultKitchen?.id || "custom"); set(makeSample(defaultKitchen)); setPreviewUrl("/demo-rice.jpg"); setNote(""); setSound(null); }}>{t("Load sample","تحميل المثال")}</Button><small>{t("Sample · AED 150 · resale allowed · current capacity","مثال · ١٥٠ درهماً · يسمح بالبيع · السعة الحالية")}</small>
         </div>
       </div>
     )}
@@ -484,7 +486,7 @@ export default function Intake({ctx, correction}) {
               <b>{t("Drop a tray photo here","اسحب صورة الطعام هنا")}</b>
               <small>{t("EXIF GPS stripped automatically","تُزال بيانات الموقع تلقائياً")}</small>
               <div className="actions">
-                <Button type="button" className="button" onClick={() => cameraInput.current?.click()}><Camera size={15}/>{t("Take photo","التقاط صورة")}</Button>
+                <Button type="button" onClick={() => cameraInput.current?.click()}><Camera size={15}/>{t("Take photo","التقاط صورة")}</Button>
                 <Button type="button" onClick={() => fileInput.current?.click()}><Upload size={15}/>{t("Choose file","اختيار ملف")}</Button>
               </div>
             </div>
@@ -508,7 +510,7 @@ export default function Intake({ctx, correction}) {
           </div>
 
           <div className="actions">
-            <Button type="button" className="button" disabled={working || recording || (!file && !sound && !note.trim())} onClick={analyze}>
+            <Button type="button" className={guided?"":"button"} disabled={working || recording || (!file && !sound && !note.trim())} onClick={analyze}>
               <Sparkles size={16}/>{working ? t("Analyzing…","جارٍ التحليل…") : t("Analyze & show details","تحليل وعرض التفاصيل")}
             </Button>
           </div>
