@@ -64,7 +64,7 @@ with sync_playwright() as pw:
         button("Try live AI").click()
         expect(page.get_by_label("Voice memo")).to_be_visible()
         shot("preview")
-        page.goto(base)
+        page.goto(base+"?dashboard=1")
         expect(button("Exit practice")).to_be_visible()
         page.goto(base+"/esg")
         expect(page.get_by_text("Completed rescue diversion",exact=False)).to_contain_text("100%")

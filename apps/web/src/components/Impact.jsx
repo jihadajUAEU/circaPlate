@@ -35,7 +35,7 @@ export default function Impact({ctx:{w,t,setError}}){
         <span>{t("Closed without confirmation","مغلق دون تأكيد")} <b>{kg(m.unverified)}{unit}</b></span>
       </div>
       {Object.entries(data.reasons).map(([reason,g])=><small key={reason}>{reason.replaceAll("_"," ")} · {kg(g)}{unit}</small>)}
-      <div className="bar"><h3>{t("Trends by submission date · UTC","حسب تاريخ التقديم · UTC")}</h3>
+      <div className="bar"><h3>{t("Trends by submission date","حسب تاريخ التقديم")+" · "+data.timezone}</h3>
         <select aria-label={t("Period","الفترة")} value={period} onChange={e=>group(e.target.value)}>
           <option value="day">{t("Daily","يومي")}</option><option value="week">{t("Weekly","أسبوعي")}</option><option value="month">{t("Monthly","شهري")}</option>
         </select></div>

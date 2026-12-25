@@ -21,7 +21,7 @@ with sync_playwright() as pw:
     errors=[]
     page.on("pageerror",lambda error: errors.append(str(error)))
     expect.set_options(timeout=20000)
-    page.goto(base)
+    page.goto(base+"?dashboard=1")
     expect(page.get_by_role("button",name="Exit practice")).to_be_visible()
     page.get_by_role("button",name="Toggle theme").click()
     for role in ["admin","chef","supervisor","operations","recipient","courier","analyst"]:

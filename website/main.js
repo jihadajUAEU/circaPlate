@@ -27,7 +27,7 @@ const logo =
   "CircaPlate</a>";
 const appUrl =
   "https://ca-circaplate-web.wonderfulbush-b74cbed4.uaenorth.azurecontainerapps.io/";
-const signIn = `<a href="${appUrl}settings?panel=access">${t("Sign in","تسجيل الدخول")}${icon("arrow-up-right")}</a>`;
+const signIn = `<a href="${appUrl}settings?tab=access">${t("Sign in","تسجيل الدخول")}${icon("arrow-up-right")}</a>`;
 const menu =
   ["solutions", "journey", "impact", "about"]
     .map(
@@ -106,9 +106,11 @@ ${signIn}</nav>${lang}<button id="toggle" aria-label="${t("Menu", "القائم�
 <h1>${t("Every surplus meal","كل وجبة فائضة")}<br><em>${t("deserves a destination.","تستحق وجهة.")}</em></h1>
 <p>${t("AI-powered food rescue across the UAE.","إنقاذ الطعام بالذكاء الاصطناعي في جميع أنحاء الإمارات.")}</p>
 <div class="actions">
-<a class="pill" href="${appUrl}live${t("","?lang=ar")}" target="_blank" rel="noopener noreferrer">${t("Watch a live rescue","جرّب العرض المباشر")}${icon("arrow-right")}</a>
+<a class="pill" href="${appUrl}live?lang=${t("en","ar")}" target="_blank" rel="noopener noreferrer">${t("Play 50 kg rescue · ~90s","شاهد إنقاذ ٥٠ كغ · ٩٠ ث تقريباً")}${icon("arrow-right")}</a>
 <button class="pill pilot">${t("Request a pilot","اطلب تجربة")}</button>
-</div></div>
+</div>
+<div class="demo-links"><span>${t("Three narrated simulations · English and Arabic","ثلاث محاكاة بالصوت · العربية والإنجليزية")}</span>
+<a href="${appUrl}?dashboard=1&lang=${t("en","ar")}">${t("Explore dashboard","استكشف اللوحة")} ↗</a></div></div>
 </section>
 <section id="solutions"><h2>${t("Four destinations for surplus.", "أربع وجهات للفائض.")}</h2>
 <div class="cards">${cards.map(([img, title, desc], i) => `<a href="#journey" data-path="${i}"><img src="/${img}.webp" loading="lazy" alt=""><h3>${title}${icon("arrow-right")}</h3><p>${desc}</p></a>`).join("")}</div></section>
@@ -130,7 +132,7 @@ ${signIn}</nav>${lang}<button id="toggle" aria-label="${t("Menu", "القائم�
     <article><strong>${t("Next up · Field pilot","الخطوة التالية · تجربة ميدانية")}</strong><p>${t("We’re inviting UAE kitchens and receiving partners to measure handoff time, missed pickups and confirmed weight in a 30-day pilot.","ندعو المطابخ والشركاء في الإمارات لقياس زمن التسليم وعمليات الجمع الفائتة والوزن المؤكد في تجربة لمدة ٣٠ يوماً.")}</p>${button}</article>
   </div>
 </section>
-<section id="farms"><div><h2>${t("Run a farm?","هل تدير مزرعة؟")}</h2><p>${t("Apply for an animal feed eligibility review. Each farm and each lot need separate approval. Applying does not start deliveries.","قدّم طلب مراجعة الأهلية للأعلاف. تحتاج المزرعة وكل دفعة إلى موافقة منفصلة. لا يبدأ التسليم بمجرد التقديم.")}</p><a href="${appUrl}live?scenario=farm${t("","&lang=ar")}">${t("Try the 8 kg farm review","جرّب مراجعة ٨ كغ للمزرعة")} ↗</a></div><button class="pill pilot" data-farm>${t("Register a farm","تسجيل مزرعة")}</button></section>
+<section id="farms"><div><h2>${t("Run a farm?","هل تدير مزرعة؟")}</h2><p>${t("Apply for an animal feed eligibility review. Each farm and each lot need separate approval. Applying does not start deliveries.","قدّم طلب مراجعة الأهلية للأعلاف. تحتاج المزرعة وكل دفعة إلى موافقة منفصلة. لا يبدأ التسليم بمجرد التقديم.")}</p><a href="${appUrl}live?scenario=farm&lang=${t("en","ar")}">${t("Try the 8 kg farm review","جرّب مراجعة ٨ كغ للمزرعة")} ↗</a></div><button class="pill pilot" data-farm>${t("Register a farm","تسجيل مزرعة")}</button></section>
 <section id="about"><div><h2>${t("Born in the UAE.<br><em>Built for the world.</em>", "انطلقنا من الإمارات.<br><em>لخدمة العالم.</em>")}</h2><p>${t("CircaPlate AI helps hotels, caterers and retailers coordinate collections and track what partners receive. Your team decides what to release.", "نساعد الفنادق وشركات التموين والمتاجر على تنسيق عمليات الجمع وتتبّع ما يستلمه الشركاء. فريقكم يقرر ما يمكن تسليمه.")}</p><p><strong>${t("Jihad Aravassery · Founder · Dubai","جهاد أرافاسيري · المؤسس · دبي")}</strong></p></div>${button}</section>
 <footer>${logo}<nav>${menu}</nav>${lang}</footer>
 <dialog aria-labelledby="title"><button id="close" aria-label="${t("Close", "إغلاق")}">${icon("x")}</button><h3 id="title">${t("Let’s work together", "لنعمل معاً")}</h3>

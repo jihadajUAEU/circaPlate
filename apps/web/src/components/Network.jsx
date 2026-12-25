@@ -5,9 +5,10 @@ import {foodLabel} from "./foodLabels";
 import {MapPin} from "lucide-react";
 import {Badge, kg, money, status, post} from "./Workspace";
 
+const pinColors=["#667085","#00796e","#225ed4","#ad5900","#8645ae"];
 function addRoadMap(L, map, show) {
   show("loading");
-  const ready=()=>{clearTimeout(timeout);show("")};
+  const ready=()=>{clearTimeout(timeout);clearTimeout(limit);show("")};
   const timeout=setTimeout(fallback,6000);
   let limit;
   const tiles = L.tileLayer("/api/maps/tile/{z}/{x}/{y}", {maxZoom: 19});
@@ -22,7 +23,7 @@ function addRoadMap(L, map, show) {
     if (credit) map.attributionControl.removeAttribution(credit);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>',
-    }).once("tileload",ready).addTo(map);
+    }).once("load",ready).addTo(map);
   }
   async function refresh() {
     if (stopped) return;
@@ -46,7 +47,7 @@ function addRoadMap(L, map, show) {
       if (!signal.aborted) fallback();
     }
   }
-  tiles.once("tileload",ready).once("tileerror", fallback);
+  tiles.once("load",()=>{if(!stopped)ready()}).once("tileerror", fallback);
   map.on("moveend", refresh);
   map.once("unload", () => { clearTimeout(limit); clearTimeout(timeout); stopped = true; pending?.abort(); });
   refresh();
@@ -78,7 +79,7 @@ export function Locations({nodes, center, picking, pin, onPick}) {
   const root = useRef();
   const pinRef = useRef(null);
   const mapRef = useRef(null);
-  const sites = JSON.stringify(nodes.map(({name, lat, lng, state}) => ({name, lat, lng, state})));
+  const sites = JSON.stringify(nodes.map(({name, lat, lng, state, tier, kind}) => ({name, lat, lng, state, tier, kind})));
 
   useEffect(() => {
     let closed = false;
@@ -93,7 +94,7 @@ export function Locations({nodes, center, picking, pin, onPick}) {
         const pinIcon = L.divIcon({
           className: "recipient-pin", iconSize: [26, 32], iconAnchor: [13, 31],
           html: `<svg width="26" height="32" viewBox="0 0 26 32" aria-hidden="true">
-            <path fill="${n.state === "available" ? "#075af5" : "#995411"}" stroke="white" stroke-width="1.5"
+            <path fill="${n.state!=="available"?"#667085":n.kind==="farm"?"#8645ae":pinColors[n.tier]||"#667085"}" stroke="white" stroke-width="1.5"
               d="M13 31C10 27 1 19 1 13a12 12 0 1 1 24 0c0 6-9 14-12 18Z"/>
             <circle fill="white" cx="13" cy="13" r="4.5"/>
           </svg>`,
@@ -129,7 +130,7 @@ export function Locations({nodes, center, picking, pin, onPick}) {
     }).catch(() => {});
   }, [picking, pin?.[0], pin?.[1]]);
 
-  return <>{state && <small className="map-state" role="status">{document.documentElement.lang==="ar"?(state==="loading"?"جار تحميل الخريطة…":"الخريطة غير متاحة"):(state==="loading"?"Loading map…":"Map unavailable. Use the site list.")}</small>}<div className={"map" + (picking ? " picking" : "")} ref={root}/></>;
+  return <>{state && <small className="map-state" role="status">{document.documentElement.lang==="ar"?(state==="loading"?"جار تحميل الخريطة…":"الخريطة غير متاحة"):(state==="loading"?"Loading map…":"Map unavailable. Use the site list.")}</small>}<div className={"map" + (picking ? " picking" : "")} data-state={state} ref={root}/></>;
 }
 
 export function Network({ctx: {w, t, act, can}}) {
@@ -267,6 +268,7 @@ export function Network({ctx: {w, t, act, can}}) {
       ))}
     </section>
 
+    {(map || edit) && <div className="legend">{[t("Unavailable","غير متاح"),t("Donation","تبرع"),t("Resale","بيع"),t("Compost","تسميد"),t("Feed review","مراجعة العلف")].map((name,i)=><span key={name}><i style={{background:pinColors[i]}}/>{name}</span>)}</div>}
     {(map || edit) && <Locations
       nodes={matches}
       center={center}

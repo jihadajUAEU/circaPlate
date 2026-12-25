@@ -18,6 +18,7 @@ import {Requests} from "./Requests";
 import Intake from "./Intake";
 import {Network, Locations} from "./Network";
 import {Collections} from "./Outcomes";
+import {Exercise,DecisionList} from "./Exercise";
 import Case from "./Case";
 import {ConfirmDialog, PromptDialog} from "./Modal";
 
@@ -148,6 +149,21 @@ function RecentRescues({rows,t,tz}) {
   </>;
 }
 
+function Queue({section,rows,t,tz}) {
+  const [choice,choose]=useState("");
+  const item=rows.find(b=>b.id===choice)||rows[0];
+  const List=section==="approvals"?ApprovalQueue:Ledger;
+  if(!item || section==="rescues")return <List rows={rows} t={t} tz={tz}/>;
+  return <div className="queue-view"><div><List rows={rows} t={t} tz={tz}/></div>
+    <div className="queue-detail">
+      <label>{t("Preview","معاينة")}<select value={item.id} onChange={e=>choose(e.target.value)}>
+        {rows.map(b=><option value={b.id} key={b.id}>{b.site} · {b.id}</option>)}</select></label>
+      <h3>{item.site}</h3><Badge s={item.status} t={t}/> · {time(item.deadline,tz,t)}
+      <DecisionList rows={[item]} t={t}/>
+      <Link className="button" href={"/rescues/"+item.id}>{t("Open rescue","فتح الطلب")}</Link>
+    </div></div>
+}
+
 function Dashboard({ctx}) {
   const {w, t, section, can} = ctx;
   const tz = w.settings?.timezone || "Asia/Dubai";
@@ -219,14 +235,13 @@ function Dashboard({ctx}) {
     return <section><h2>{t("Partner messages","رسائل الشركاء")}</h2>
       {!w.messages.length && <p className="empty">{t("No messages yet. Partner offers and delivery updates appear here.","لا توجد رسائل.")}</p>}
       {[...w.messages].reverse().map((m, i) => <article key={i}>
-        <div>{m.batch ? <Link href={"/rescues/" + m.batch}>{w.partners.find(p=>p.id===m.partner)?.name || t("Partner","الشريك")} · {m.leg ? m.body.replace(m.leg,"") : m.body}</Link> : m.body}<small>{time(m.at, tz, t)} · {status(m.status, t)}</small></div>
+        <div>{w.demo && <span className="pill subtle">{t("WhatsApp · simulated","واتساب · محاكاة")}</span>} {m.batch ? <Link href={"/rescues/" + m.batch}>{w.partners.find(p=>p.id===m.partner)?.name || t("Partner","الشريك")} · {m.leg ? m.body.replace(m.leg,"") : m.body}</Link> : m.body}<small>{time(m.at, tz, t)} · {status(m.status, t)}</small></div>
         {can("notify") && ["pending","failed"].includes(m.status) && rows.some(b => b.id === m.batch && b.legs.some(l => l.id === m.leg && l.status === "offered")) &&
           <Button type="button" onClick={() => ctx.act("notify", {batch: m.batch, leg: m.leg})}>{t("Send offer","إرسال العرض")}</Button>}
       </article>)}
     </section>;
   }
   if (section && section !== "esg") {
-    const Results = section==="approvals" ? ApprovalQueue : Ledger;
     return <section>
       <search>
         <div className="bar filter-bar">
@@ -237,7 +252,7 @@ function Dashboard({ctx}) {
           </select>
         </div>
       </search>
-      <Results t={t} tz={tz} rows={list.filter(b => (!filter || filter === b.status) && [b.site, b.id, ...b.lots.map(l => l.name)].join(" ").toLowerCase().includes(search.toLowerCase()))}/>
+      <Queue section={section} t={t} tz={tz} rows={list.filter(b => (!filter || filter === b.status) && [b.site, b.id, ...b.lots.map(l => l.name)].join(" ").toLowerCase().includes(search.toLowerCase()))}/>
     </section>;
   }
 
@@ -429,7 +444,7 @@ function SettingsView({ctx, health, changeKey, onResetRequest}) {
     <section hidden={canKitchen && panel!=="access"}>
       <h2>{t("Workspace access","الدخول")}</h2>
       <form className="inline-form" onSubmit={e => { e.preventDefault(); changeKey(e.currentTarget.elements.key.value); }}>
-        <label htmlFor="op-key">{t("Operator key","مفتاح الدخول")}</label>
+        <label htmlFor="op-key">{t("Workspace sign-in key","مفتاح دخول مساحة العمل")}</label>
         <div className="password-wrap">
           <input id="op-key" required name="key" type={showKey ? "text" : "password"} autoComplete="current-password" placeholder={t("Paste role access key…","ألصق مفتاح الدخول…")}/>
           <Button type="button" aria-pressed={showKey} aria-label={showKey ? "Hide key" : "Show key"} onClick={() => setShowKey(s => !s)}>
@@ -447,7 +462,7 @@ function SettingsView({ctx, health, changeKey, onResetRequest}) {
       <h3>{t("Service configuration","إعدادات الخدمة")}</h3>
       <p>{health ? `${health.database} · ${health.extraction ? t("AI Vision configured","الذكاء الاصطناعي مهيأ") : t("Manual intake","إدخال يدوي")} · ${health.messaging}` : t("Status unknown","الحالة غير معروفة")}</p>
     </details>
-      {w.demo && isAdmin && <Button type="button" className="danger" onClick={onResetRequest}>{t("Reset demo","إعادة ضبط التجربة")}</Button>}
+      {w.demo && w.role==="admin" && sessionStorage.operator && <Button type="button" className="danger" onClick={onResetRequest}>{t("Reset demo","إعادة ضبط التجربة")}</Button>}
     </section>
 
     {canKitchen && (
@@ -554,11 +569,24 @@ export default function Workspace() {
   const lock = useRef(false), retry = useRef({});
   const t = (en, arabic) => ar ? arabic : en;
 
+  const generation=useRef(0);
   async function load() {
+    const ticket=++generation.current;
     try {
       const params=new URLSearchParams(location.search);
-      if(!section && params.get("tour")==="1"){location.replace("/live");return}
+      if(!section && (params.get("tour")==="1" || (!sessionStorage.dashboard && !sessionStorage.operator &&
+        !sessionStorage.practice && !params.has("dashboard") && !params.has("blank")))){
+        location.replace("/live"+location.search);return
+      }
+      sessionStorage.dashboard="1";
       let next=await api("workspace");
+      if(ticket!==generation.current)return;
+      const step=sessionStorage.exerciseStart;
+      if(section==="rescues" && !id && sessionStorage.practice && next.demo && next.role==="demo" && step){
+        const batch=next.exercise || await post("actions",{action:"walkthrough",interactive:true,step,version:0,request:sessionStorage.practice});
+        delete sessionStorage.exerciseStart;
+        router.replace("/rescues/"+batch.id);return
+      }
       if((!section || (!id && ["reports","rescues"].includes(section))) && next.demo && next.role==="demo" && !next.batches.length && !next.version &&
         !sessionStorage.practice && !sessionStorage.practiceChoice && !params.has("blank")){
         sessionStorage.practiceChoice="automatic";
@@ -570,25 +598,29 @@ export default function Workspace() {
         const site=next.batches.flatMap(b=>b.legs).find(l=>l.status==="offered")?.partner;
         if(site){sessionStorage.demoPartner=site;setDemoPartner(site)}
       }
-      setW(next);setError("");
+      if(ticket===generation.current){setW(next);setError("")}
     } catch (e) { setError(e.message); }
     api("health").then(setHealth).catch(() => setHealth(null));
   }
 
   useEffect(() => {
+    const lang=new URLSearchParams(location.search).get("lang")||sessionStorage.exerciseLang;
+    if(lang==="en"||lang==="ar")localStorage.lang=lang;
+    delete sessionStorage.exerciseLang;
     setAr(localStorage.lang === "ar");
     setDark(localStorage.theme === "dark");
     setDemoRole(sessionStorage.getItem("demoRole") || "demo");
     setDemoPartner(sessionStorage.getItem("demoPartner") || "shelter-a");
   }, []);
-  useEffect(() => { setOpen(false); load(); }, [path]);
+  useEffect(() => { setOpen(false); load(); window.scrollTo(0,0); }, [path]);
   useEffect(() => {
     if (section === "intake" || section === "settings") return;
     const timer = setInterval(async () => {
       if (lock.current || document.hidden) return;
       try {
+        const ticket=generation.current;
         const next = await api("workspace");
-        if (!lock.current) setW(old => old && next.version >= old.version ? next : old);
+        if (ticket===generation.current && !lock.current) setW(old => old && next.version >= old.version ? next : old);
       } catch { setError(t("Connection interrupted. Refresh to check current status.","انقطع الاتصال. قم بالتحديث.")); }
     }, 30000);
     return () => clearInterval(timer);
@@ -680,7 +712,7 @@ export default function Workspace() {
         {visibleNav.map(item => {
           const Icon = item.icon;
           const badge = item.url === "approvals" ? reviewCount : item.url === "dispatch" ? dispatchCount : 0;
-          return <Link key={item.url} href={"/" + item.url} className={item.url === (section || "") ? "current" : ""}>
+          return <Link key={item.url} onPointerEnter={()=>{if(item.url==="network")import("leaflet")}} href={"/" + item.url} className={item.url === (section || "") ? "current" : ""}>
             <Icon size={18}/>{t(item.en, item.ar)}
             {badge > 0 && <span className="nav-count">{badge}</span>}
           </Link>;
@@ -724,7 +756,7 @@ export default function Workspace() {
               <small>{currentBatch.site} · {title}</small></div></div> : <h1>{title}</h1>}
             {w && !currentBatch && <small>{w && time(w.now, tz, t)} · {w?.settings?.timezone || "UTC"}</small>}
           </div>
-          {w && can("submit") && !id && ["","rescues"].includes(section||"") && <Link className="button" href="/intake"><Plus size={17}/>{t("New rescue","طلب جديد")}</Link>}
+          {w && can("submit") && !id && ["","rescues"].includes(section||"") && <Link className={w.demo && !section?"secondary-entry":"button"} href="/intake"><Plus size={17}/>{t("New rescue","طلب جديد")}</Link>}
         </div>
         {error && <div className="alert" role="alert">{error} <Button type="button" onClick={load}>{t("Refresh","تحديث")}</Button>{!w && <Button type="button" onClick={() => changeKey("")}>Demo</Button>}</div>}
         {blocked ? <section role="alert"><h2>{t("Unavailable for this role","غير متاح لهذا الدور")}</h2><Link href="/">{t("Return to overview","العودة للرئيسية")}</Link></section> : w ? <fieldset disabled={busy}>
@@ -739,7 +771,7 @@ export default function Workspace() {
           {section === "settings" ? <SettingsView key={w.role} ctx={ctx} health={health} changeKey={changeKey} onResetRequest={() => setConfirmReset(true)}/>
             : section === "network" ? <Network ctx={ctx}/>
             : section === "intake" ? <Intake ctx={ctx}/>
-            : id ? <Case key={[id,w.role,currentBatch?.status,currentBatch?.lots?.length,currentBatch?.answered_checks?.length].join()} ctx={ctx}/>
+            : id && w.exercise?.id===id ? <Exercise ctx={ctx}/> : id ? <Case key={[id,w.role,currentBatch?.status,currentBatch?.lots?.length,currentBatch?.answered_checks?.length].join()} ctx={ctx}/>
             : <Dashboard key={w.role+section} ctx={ctx}/>}
         </fieldset> : !error && <p>{t("Opening workspace…","جار التحميل…")}</p>}
       </div>

@@ -11,6 +11,7 @@ import {Copy, ExternalLink, QrCode, Camera, Check, ShieldAlert, CheckCircle2, Sp
 import {Receipt, reasonOptions, WeightBar} from "./Outcomes";
 import {DispatchSummary, openLegs} from "./DispatchSummary";
 import {foodLabel} from "./foodLabels";
+import {DecisionList} from "./Exercise";
 import AgentTimeline from "./AgentTimeline";
 import Intake from "./Intake";
 import {api, post, kg, time, money, terminal, Badge, status} from "./Workspace";
@@ -341,7 +342,7 @@ export default function Case({ctx}) {
 
   return <>
     {b.parent && <p><Link href={"/rescues/"+b.parent}>{t("Original rescue","الطلب الأصلي")} · {b.parent}</Link></p>}
-    {b.separated?.map(child=><p key={child}><Link href={"/rescues/"+child}>{t("Separate review","مراجعة منفصلة")} · {child}</Link></p>)}
+    {b.separated?.map(child=><p key={child}><Link href={"/rescues/"+child}>{t("Separate review","مراجعة منفصلة")} · {w.batches.find(x=>x.id===child)?.lots.map(l=>l.name+" · "+kg(l.grams)+t(" kg"," كغ")).join(", ")} · {child}</Link></p>)}
     {review && can("split_review") && <Recommended b={b} ctx={ctx}/>}
     {review && can("request_checks") && !b.eligible.every(Boolean) && <SafetyReview ctx={ctx} b={b} key={b.id+":"+b.lots.length}/>}
     {["partial","unplaced"].includes(b.status) && can("replan") && <DispatchDecision b={b} ctx={ctx} key={w.version}/>}
@@ -365,6 +366,7 @@ export default function Case({ctx}) {
         </div>
       </div>}
       <Stepper b={b} t={t}/>
+      <DecisionList rows={[b]} t={t}/>
       <AgentTimeline batch={b} t={t} tz={tz} running={
         haccpBusy ? t("Checking safety…","مراجعة السلامة…") :
         dispatchBusy ? t("Simulating routes…","محاكاة المسارات…") :
@@ -376,18 +378,7 @@ export default function Case({ctx}) {
       {b.remaining > 0 && active && <DispatchSummary b={b} ctx={ctx} prompt={setDialog}/>}
       {b.status === "completed" && ["admin","demo","operations","supervisor","analyst"].includes(w.role) &&
         <Receipt b={b} t={t} setError={setError}/>}
-      {(() => {
-        const autoReleased = (b.events || []).some(e => e.action === "decisions_recorded" && e.actor === "Food Safety Agent");
-        return (
-          <div className="agent-strip">
-            <span className="pill subtle"><Sparkles size={13}/>{t("Source","المصدر")} {b.illustration!=null || b.photo_url==="/demo-rice.jpg" ? t("Demo sample","مثال تجريبي") : b.analysis_summary ? t("AI extracted","ذكاء اصطناعي") : b.photo_url ? t("Photo","صورة") : t("Manual","يدوي")}</span>
-            <span className={"pill " + (b.eligible.every(Boolean) ? "ok" : "warn")}>
-              <ShieldAlert size={13}/>{t("Safety","السلامة")} {autoReleased ? t("Auto-released","إفراج تلقائي") : `${b.eligible.filter(Boolean).length}/${b.lots.length} ${t("eligible","مؤهل")}`}
-            </span>
-            <span className="pill subtle"><Cpu size={13}/>{t("Planner:","المخطط:")} {!["review","correction"].includes(b.status) ? `${active ? openLegs(b).length : 0} ${t("active routes","مسارات نشطة")}` : t("Waiting for release","بانتظار الموافقة")}</span>
-          </div>
-        );
-      })()}
+
 
       <div className="actions">
         {active && can("pause") && b.status !== "correction" && b.status !== "paused" && (
@@ -472,7 +463,7 @@ export default function Case({ctx}) {
                   {b.eligible[i] ? <><CheckCircle2 size={13}/>{t("Eligible","مؤهل")}</> : <><ShieldAlert size={13}/>{t("Blocked","محظور")}</>}
                 </span>
               </div>
-              <p className="reading-summary">{l.temp ?? "—"} °C · {l.hours ?? "—"} {t("h","س")} · {status(l.packaging, t)} · {status(l.category,t)} · {l.allergens.map(a => foodLabel(a,t)).join(t(", ","، ")) || t("No allergens","بلا حساسية")}</p>
+              <p className="reading-summary">{l.temp ?? "—"} °C · {l.hours ?? "—"} {t("h","س")} · {status(l.packaging, t)} · {status(l.category,t)} · {l.allergens.map(a => foodLabel(a,t)).join(t(", ","، ")) || t("No allergens recorded","لا توجد بيانات حساسية مسجلة")}</p>
               <small>{l.checked ? t("Verified","تم التحقق") : t("Unverified","غير مؤكد")} · {l.expired === true ? t("Expired","منتهي") : l.expired === false ? t("In date","صالح") : t("Expiry unknown","صلاحية مجهولة")}{l.halal ? t(" · Halal"," · حلال") : ""}{l.vegetarian ? t(" · Vegetarian"," · نباتي") : ""}{l.resale ? ` · ${t("Resale OK","البيع مسموح")}` : ""}</small>
               {!b.eligible[i] && (
                 <div className="alert" style={{marginTop: 10}}>

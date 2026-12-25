@@ -6,6 +6,7 @@ import {Play,Truck,ArrowRight,RotateCcw} from "lucide-react";
 import {api,kg,time,status} from "./Workspace";
 import {Button} from "./ui/button";
 import {clipFor,useNarration} from "./Narration";
+import {RouteChange} from "./Exercise";
 import {RouteBoard} from "./RouteBoard";
 
 const hotelSteps=[
@@ -58,25 +59,37 @@ export function DemoTools({ctx:{w,t,section,setError}}){
   return <>
     <section className="tour-launch bar">
       <div><b>{practice?t("Practice workspace","مساحة التدريب"):t("Explore a rescue","استكشف عملية إنقاذ")}</b>
-      <small>{t("Choose a role above or follow a simulated delivery. Your current data stays separate.","اختر دوراً أو تابع محاكاة التوصيل. بياناتك تبقى منفصلة.")}</small></div>
+      <small>{t("Simulated deliveries · separate workspace.","محاكاة التوصيل في مساحة منفصلة.")}</small></div>
       <div className="bar">
         <Button type="button" disabled={loading} onClick={()=>practice?visit(null,w.role,w.partner):seed()}>{practice?t("Exit practice","إنهاء التدريب"):t("Explore by role","جرّب المهام")}</Button>
         {w.role==="demo" && (samples.length ? <Link href="/reports">{samples.length} {t("simulated rescues","عملية إنقاذ تجريبية")} · {kg(samples.reduce((n,b)=>n+b.metrics.received,0))} {t("kg","كغ")}</Link> :
           <Button type="button" disabled={loading} onClick={()=>seed(true)}>{t("Explore 24 simulated rescues","استكشف ٢٤ عملية إنقاذ تجريبية")}</Button>)}
-        <Link className="button" href="/live"><Play size={15}/>{t("Watch a rescue","شاهد الإنقاذ")}</Link>
+        <Practice t={t}/><Link className="button" href="/live"><Play size={15}/>{t("Watch a rescue","شاهد الإنقاذ")}</Link>
       </div>
     </section>
 
   </>
 }
 
-function openPractice(id, path, draft){
+export function Practice({scenario="circular",t,children}){
+  const [blocked,setBlocked]=useState(false);
+  return <><Button type="button" className="practice-start" onClick={()=>{
+    setBlocked(!openPractice(crypto.randomUUID(),"/rescues",null,scenario,t("en","ar")));
+  }}>{children||t("Try it yourself ↗","جرّب بنفسك ↖")}</Button>
+  {blocked && <small role="alert">{t("Allow a new tab for this practice.","اسمح بفتح علامة تبويب للتدريب.")}</small>}</>
+}
+
+function openPractice(id, path, draft, scenario,lang){
   const tab=window.open("about:blank","_blank");
   if(!tab)return false;
   tab.opener=null;
   const storage=tab.sessionStorage;
   storage.removeItem("operator");
   storage.practice=id;
+  if(scenario){
+    storage.exerciseStart={hotel:"intake",circular:"circular",farm:"farm_start"}[scenario];
+    storage.exerciseLang=lang;
+  }
   storage.practiceChoice="manual";
   storage.demoRole="demo";
   storage.removeItem("demoPartner");
@@ -111,7 +124,7 @@ export function LiveRescue(){
   useEffect(()=>{
     const requested=new URLSearchParams(location.search).get("scenario");
     if(["hotel","farm"].includes(requested))select(requested);
-    setAr(localStorage.lang==="ar" || new URLSearchParams(location.search).get("lang")==="ar");
+    setAr((new URLSearchParams(location.search).get("lang")||localStorage.lang)==="ar");
     document.documentElement.classList.toggle("dark",localStorage.theme==="dark");
     setReady(true);
   },[]);
@@ -122,7 +135,7 @@ export function LiveRescue(){
     }
   },[ar,ready]);
   return <main className={"live-room"+(present?" presenting":"")}>
-    <div className="bar"><Link href="/">← CircaPlate</Link>
+    <div className="bar"><Link href="/?dashboard=1">CircaPlate · {t("Explore dashboard","استكشف اللوحة")} ↗</Link>
       <Button aria-pressed={present} onClick={toggle}>{present?t("Exit presentation","إنهاء العرض"):t("Presentation mode","وضع العرض")}</Button>
       <Button onClick={()=>{localStorage.lang=ar?"en":"ar";setAr(!ar)}}>{ar?"English":"عربي"}</Button></div>
     <div className="bar live-title"><div><small>{t("GUIDED SIMULATION","محاكاة موجهة")}</small>
@@ -273,6 +286,13 @@ function Tour({t,scenario,select,voice}){
   const metered=advice?[...usage,{usd:advice.estimated_usd ?? 0}]:usage;
   const cost=metered.reduce((sum,row)=>sum+row.usd,0);
   return <div className="tour" data-step={index}>
+    {!index && !panel && !playing && <div className="stage">
+      <div><small>{t("DUBAI  /  SIMULATION","دبي  /  محاكاة")}</small>
+      <h2 className="opening">{farm?t("Can the farm take 8 kg?","هل تستقبل المزرعة ٨ كغ؟"):t("One kitchen. One hour. "+total+" kg.","مطبخ واحد. ساعة واحدة. "+total+" كغ.")}</h2>
+      <p>{farm?t("Verify the farm and produce separately.","تحقق من المزرعة والخضار بشكل منفصل."):t("The shelter is full. Where does the food go next?","امتلأ الملجأ. أين سيذهب الطعام؟")}</p></div>
+      <div><Button className="stage-play" disabled={busy} onClick={()=>{voice.toggle(true);pace(true);pause(false);play(true)}}><Play size={18}/>{t("Play rescue","شغّل الإنقاذ")} · ~{duration}{t("s","ث")}</Button>
+      <small>{t("With English narration","مع تعليق صوتي عربي")}</small>
+      <Practice scenario={scenario} t={t}/></div></div>}
     <div className="narration-bar">{narration.controls}<small>{t("Real routing rules · simulated approvals, capacity changes and QR scans. No external messages.","قواعد توزيع حقيقية مع محاكاة الاعتماد والسعة والرموز دون رسائل خارجية.")}</small></div>
     {!index && !panel && <div className="scenario-picker" role="group" aria-label={t("Rescue scenario","سيناريو الإنقاذ")}>
       {[[ "circular",t("Championship","البطولة"),50,90],["hotel",t("Hotel rescue","إنقاذ الفندق"),42,70],["farm",t("Farm recovery","استرداد المزرعة"),8,30]].map(([key,label,mass,seconds])=>
@@ -280,14 +300,13 @@ function Tour({t,scenario,select,voice}){
           const url=new URL(location.href);url.searchParams.set("scenario",key);window.history.replaceState(null,"",url);select(key);
         }}>{label} · {mass} {t("kg","كغ")} · ~{seconds}{t("s","ث")}</Button>)}
     </div>}
-    {!index && <p className="opening">{farm?t("Can a farm receive this segregated produce? Review the site and lot before any simulated transfer.","هل يمكن للمزرعة استلام الخضار؟ راجع الموقع والدفعة قبل محاكاة النقل."):!classic?t("Dubai · 10:45 pm. One hour to place 38 kg of rice, review 8 kg of produce and check 4 kg of dairy.","دبي · ١٠:٤٥ مساءً. ساعة لتوزيع ٣٨ كغ أرز ومراجعة ٨ كغ خضار وفحص ٤ كغ ألبان."):t("Dubai · 10:45 pm. The hotel buffet just closed. The chef has one hour to place 38 kg of rice and check 4 kg of dairy sauce. Who can take it?","دبي · ١٠:٤٥ مساءً. انتهى بوفيه الفندق وأمام الطاهي ساعة لتوزيع ٣٨ كغ من الأرز وفحص ٤ كغ من صلصة الألبان. من يستطيع الاستلام؟")}</p>}
     <div className="bar live-controls">
       {!finished && !error && !holding && <>
         <select aria-label={t("Playback speed","سرعة العرض")} disabled={playing} value={slow?"stage":"quick"} onChange={e=>pace(e.target.value==="stage")}>
           <option value="quick">{t("Quick","سريع")}</option>
           <option value="stage">{t("Presentation","عرض")} · ~{duration}{t("s","ث")}</option>
         </select>
-        <Button className="button" disabled={busy&&!playing} onClick={()=>{open(false);pause(playing);play(!playing)}}>{playing?t("Pause","إيقاف مؤقت"):t("Play automatically","تشغيل تلقائي")}</Button>
+        <Button className={index?"button":""} disabled={busy&&!playing} onClick={()=>{open(false);pause(playing);play(!playing)}}>{playing?t("Pause","إيقاف مؤقت"):t("Play automatically","تشغيل تلقائي")}</Button>
         {!reviewing && <Button disabled={busy||playing} onClick={()=>{open(false);advance()}}>{!farm && index===3?t("Simulate Shelter A full","محاكاة امتلاء الملجأ"):t("Next step","الخطوة التالية")} <ArrowRight size={14}/></Button>}
       </>}
       {holding && !error && <Button disabled={busy} onClick={()=>advance()}>{t("Approve separate compost review","اعتماد التسميد بشكل منفصل")}</Button>}
@@ -321,22 +340,21 @@ function Tour({t,scenario,select,voice}){
       <span>{kg(m.donated)} {t("kg donated","كغ تبرعات")} · {kg(m.sold)} {t("kg sold","كغ مبيعات")} · {kg(m.feed||0)} {t("kg feed","كغ أعلاف")} · {kg(m.recycled)} {t("kg compost","كغ تسميد")}</span>
       <b>{m.receipts?.length} {m.receipts?.length===1?t("receipt","إيصال"):t("receipts","إيصالات")} · {m.pending?kg(m.pending)+t(" kg pending"," كغ معلقة"):t("All lots accounted for","تمت مطابقة جميع الدفعات")}</b>
       <Button onClick={()=>launch(false)}>{t("View this rescue in dashboard","عرض الإنقاذ في اللوحة")}</Button>
-      <a href="/" target="_blank" rel="noopener noreferrer">{t("Separate role practice ↗","تدريب منفصل ↖")}</a>
+      <Practice t={t} scenario={scenario}/>
+      <a href="/?dashboard=1" target="_blank" rel="noopener noreferrer">{t("Separate role practice ↗","تدريب منفصل ↖")}</a>
       <div aria-hidden="true" className="outcome-track">{[m.donated,m.sold,m.feed,m.recycled,m.pending].map((n,i)=>n>0?<i key={i} style={{flex:n,background:["#83e3c0","#ffc463","#bcadff","#ffaf76","#788597"][i]}}/>:null)}</div>
     </div>}
     <div className="tour-metrics">
-      {[[t("Elapsed","الوقت"),(elapsed/1000).toFixed(1)+" s"],[t("Request time","زمن الطلبات"),(history.reduce((a,x)=>a+x.ms,0)/1000).toFixed(2)+" s"],
-        [t("AI requests · est.","طلبات الذكاء · تقدير"),metered.length+" · $"+(cost?cost.toFixed(5):"0")],
-        [t("Received","المستلم"),kg(m?.received||0)+" / "+total+t(" kg"," كغ")],
+      {[[t("Received","المستلم"),kg(m?.received||0)+" / "+total+t(" kg"," كغ")],
         [t("Meals","وجبات"),m?.meals||0],[t("Confirmed","المؤكد"),((m?.received||0)/(total*10)).toFixed(1)+"%"]].map(([name,v])=><div key={name}><small>{name}</small><strong>{v}</strong></div>)}
     </div>
     <progress aria-label={t("Rescue progress","تقدم الإنقاذ")} max={progress} value={index}/>
     <div ref={current} className="live-grid" data-start={index===0}><RouteBoard total={total} index={index} step={last?.step} explanation={last?why(last):null} response={response} batch={routes} t={t}/><section className="live-panel"><div aria-live="polite">
-      <b className="agent-caption">{agent(Math.max(0,index-1))} · {index}/{progress} {last && " · "+last.ms+" ms"}</b>
+      <b className="agent-caption">{agent(Math.max(0,index-1))} · {index}/{progress}</b>
       <h2>{last?decision(last):total+t(" kg at the end of service"," كغ في نهاية الخدمة")}</h2>
       {narration.caption || (last && <p className="agent-reason">{why(last)}</p>)}
       {!farm && index<3?<p>{!classic && t("8 kg produce · ","٨ كغ خضار · ")}{t("38 kg vegetable rice · 4 kg dairy sauce","٣٨ كغ أرز بالخضار · ٤ كغ صلصة ألبان")}</p>:
-        !reviewing && routes?.legs.filter(l=>l.status!=="cancelled").map(l=><div className="bar" key={l.id}><b>{localName(l.name,t)}</b><span>{l.feed?t("Animal feed","أعلاف"):l.partner==="compost-1"?t("Compost","تسميد"):t("Tier ","المستوى ")+l.tier} · {kg(grams(l))} {t("kg","كغ")} · {status(l.status,t)}</span></div>)}
+        !farm && index===4?<RouteChange b={batch} t={t}/>:!reviewing && routes?.legs.filter(l=>l.status!=="cancelled").map(l=><div className="bar" key={l.id}><b>{localName(l.name,t)}</b><span>{l.feed?t("Animal feed","أعلاف"):l.partner==="compost-1"?t("Compost","تسميد"):t("Tier ","المستوى ")+l.tier} · {kg(grams(l))} {t("kg","كغ")} · {status(l.status,t)}</span></div>)}
       {!farm && index>=2 && index<=8 && <small>{t("Dairy remains on hold. Only donation receipts count toward meals (400 g each).","الألبان معلقة. كل ٤٠٠ غرام من التبرعات المستلمة تعادل وجبة.")}</small>}
     </div>
     {reviewing && <div className="sample-chat farm-gate">
@@ -357,6 +375,9 @@ function Tour({t,scenario,select,voice}){
     {advice && <details open={index===1}><summary>{t("AI advisory only","استشارة الذكاء فقط")} · {advice.model}</summary>
       <p dir="auto">{advice.summary}</p><small>{advice.disclaimer}</small></details>}
     </section></div>
+    <details><summary>{t("Playback and AI usage","العرض واستهلاك الذكاء")}</summary>
+      {t("Elapsed","الوقت")} {(elapsed/1000).toFixed(1)} s · {t("Request time","زمن الطلبات")} {(history.reduce((a,x)=>a+x.ms,0)/1000).toFixed(2)} s · {t("AI requests · est.","طلبات الذكاء · تقدير")} {metered.length} · ${cost.toFixed(5)}
+    </details>
     <b>{t("Decision log","سجل القرارات")} · {index}/{progress}</b>
     {!farm && !index && <small>{t("Choose Next step to pause after intake and optionally request a live AI assessment.","اختر الخطوة التالية للتوقف بعد الإدخال وطلب تقييم ذكي اختياري.")}</small>}
     <div className="tour-log">{[...history].reverse().map(row=><div className="bar" key={row.index}><span>{row.index+1}. {agent(row.index)} · {decision(row)}<small>{why(row)}</small></span><small>{row.ms} ms</small></div>)}</div>

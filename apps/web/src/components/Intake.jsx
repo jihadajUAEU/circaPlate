@@ -1,4 +1,5 @@
 "use client";
+import {Practice} from "./DemoTools";
 import {GuidedChecks} from "./KitchenChecks";
 import {Measurement} from "./Measurement";
 import {Button} from "./ui/button";
@@ -63,12 +64,12 @@ const makeSample = (kitchen) => ({
   site: kitchen?.name || "Creekside banquet kitchen",
   lat: kitchen?.lat ?? 25.2425,
   lng: kitchen?.lng ?? 55.3412,
-  minutes: kitchen?.minutes ?? 40,
-  budget: kitchen?.budget ?? 6500,
+  minutes: 60,
+  budget: 15000,
   photo_url: "/demo-rice.jpg",
   analysis_summary: "",
   lots: [
-    {...makeLot(kitchen), _collapsed:true, name: "Vegetable rice", grams: 38000, temp: 67, hours: 1, expired: false, packaging: "sealed", vegetarian: true, halal: true, checked: true},
+    {...makeLot(kitchen), _collapsed:true, resale:true, name: "Vegetable rice", grams: 38000, temp: 67, hours: 1, expired: false, packaging: "sealed", vegetarian: true, halal: true, checked: true},
     {...makeLot(kitchen), name: "Dairy sauce", grams: 4000, category: "dairy", hours: 3, temp: "", expired: null, packaging: "unknown", allergens: ["milk"], checked: false},
   ],
 });
@@ -431,7 +432,9 @@ export default function Intake({ctx, correction}) {
         {(note || d.lots.some(l=>l.name || l.grams)) && <small>{t("Draft saved in this tab","تم حفظ المسودة في علامة التبويب")}</small>}
         <div className="actions" style={{margin: 0}}>
           <Button type="button" onClick={() => setPosOpen(true)}><FileJson size={15}/>{t("POS import","نقاط البيع")}</Button>
-          <Button type="button" onClick={() => { clearPhoto(); revise(n=>n+1); setReviewing(false); set(makeSample(defaultKitchen)); setPreviewUrl("/demo-rice.jpg"); setNote(""); setSound(null); }}>{t("Load sample","تحميل المثال")}</Button>
+          <Practice t={t} scenario="hotel">{t("Fresh hotel practice · 42 kg ↗","تدريب الفندق · ٤٢ كغ ↖")}</Practice>
+          <Practice t={t}>{t("Full practice · 50 kg ↗","تدريب كامل · ٥٠ كغ ↖")}</Practice>
+          <Button type="button" onClick={() => { clearPhoto(); revise(n=>n+1); setReviewing(false); set(makeSample(defaultKitchen)); setPreviewUrl("/demo-rice.jpg"); setNote(""); setSound(null); }}>{t("Load sample","تحميل المثال")}</Button><small>{t("Sample · AED 150 · resale allowed · current capacity","مثال · ١٥٠ درهماً · يسمح بالبيع · السعة الحالية")}</small>
         </div>
       </div>
     )}
@@ -724,7 +727,7 @@ export default function Intake({ctx, correction}) {
               {!autoRelease
                 ? t("Manual supervisor review required.","سيتم إرساله لمراجعة المشرف يدوياً.")
                 : allEligible
-                  ? t("All lots pass HACCP checks — Safety Agent will release and match recipients immediately.","جميع الأصناف مطابقة — سيفرج عنها الوكيل ويخصص الشركاء فوراً.")
+                  ? t("Recorded checks complete. Review the proposed release.","اكتملت الفحوص المسجلة. راجع الإفراج المقترح.")
                   : totalGrams > 100000
                     ? t("Batch exceeds 100 kg — will pause for human supervisor approval.","تتجاوز الدفعة ١٠٠ كغ — ستتوقف لموافقة المشرف.")
                     : t("Some lots have pending checks — will pause for supervisor review.","بعض الأصناف غير مكتملة — ستتوقف لمراجعة المشرف.")}
