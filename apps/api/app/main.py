@@ -280,7 +280,7 @@ async def actions(request: Request, data: dict):
     check(isinstance(action, str) and isinstance(rid, str) and 8 <= len(rid) <= 100, "Missing request ID")
     if action == "walkthrough" and (role != "demo" or not key.startswith("demo:")):
         raise HTTPException(403, "Demo only")
-    if action == "reset" and (role != "admin" or not request.headers.get("authorization")):
+    if action == "reset" and (role != "admin" or not request.headers.get("authorization", "").removeprefix("Bearer ").strip()):
         raise HTTPException(403, "Signed-in demo administrator required")
     if action == "member":
         check(role in ("admin", "demo"), "Admin access required")
