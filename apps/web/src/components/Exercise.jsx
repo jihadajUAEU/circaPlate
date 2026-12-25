@@ -16,7 +16,7 @@ export function DecisionList({rows,t}) {
     const verdict=lot.decision==="pending" && issues.length?"paused":lot.decision||"pending";
     return <div key={b.id+i}>
       <div><b>{lot.name} · {kg(lot.grams)} {t("kg","كغ")}</b>
-        <small>{t("Allergens","مسببات الحساسية")} · {lot.allergens?.map(a=>foodLabel(a,t)).join(", ")||t("None recorded","لا توجد بيانات مسجلة")}</small></div>
+        <small>{t("Allergens","مسببات الحساسية")} · {lot.allergens?.map(a=>foodLabel(a,t)).join(", ")||(lot.allergen_status==="none"?t("None confirmed","لا توجد مسببات مؤكدة"):t("Unknown","غير معروف"))}</small></div>
       <div><b>{status(verdict,t)}</b>
         <small>{issues.length?[...new Set(issues.map(x=>x.rule))].join(" · "):t("No rule flags recorded","لا توجد تنبيهات مسجلة")}</small></div>
       <div>{routes.length?routes.map(l=><small key={l.id}>{kg(l.split[i])} {t("kg","كغ")} → {localName(l.name,t)} · {status(l.status,t)}</small>):t("No route yet","لم يحدد مسار بعد")}</div>

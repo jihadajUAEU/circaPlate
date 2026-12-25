@@ -1,6 +1,7 @@
 "use client";
 import {PartnerDesk,localName} from "./FieldWork";
 const Impact=dynamic(()=>import("./Impact"),{loading:Pending});
+import {Submitted,ResumeDraft,draftKey} from "./IntakeStatus";
 import {DemoTools,MyRuns} from "./DemoTools";
 import {Button} from "./ui/button";
 import {useEffect, useState, useRef} from "react";
@@ -28,7 +29,7 @@ import {ConfirmDialog, PromptDialog} from "./Modal";
 
 const NAV_ITEMS = [
   {url: "", en: "Overview", ar: "نظرة عامة", icon: LayoutDashboard, roles: ["demo","admin","chef","supervisor","operations","recipient","courier","analyst"]},
-  {url: "intake", en: "New rescue", ar: "طلب جديد", icon: Plus, roles: ["chef"]},
+  {url: "intake", en: "New rescue", ar: "طلب جديد", icon: Plus, roles: ["chef","demo","admin"]},
   {url: "rescues", en: "Rescues", ar: "الطلبات", icon: ClipboardList, roles: ["demo","admin","chef","supervisor","operations","recipient","courier","analyst"]},
   {url: "approvals", en: "Approvals", ar: "الموافقات", icon: ClipboardCheck, roles: ["demo","admin","supervisor"]},
   {url: "dispatch", en: "Dispatch", ar: "النقل", icon: Truck, roles: ["demo","admin","operations","courier"]},
@@ -163,7 +164,8 @@ function Dashboard({ctx}) {
   }
   if (section === "messages") {
     return <section><h2>{t("Partner messages","رسائل الشركاء")}</h2>
-      {!w.messages.length && <p className="empty">{t("No messages yet. Partner offers and delivery updates appear here.","لا توجد رسائل.")}</p>}
+    {rows.filter(b=>b.legs.some(l=>l.status==="offered")).map(b=><p key={b.id}><Link href={"/rescues/"+b.id}>{b.id} · {t("Awaiting reply","بانتظار الرد")} · {b.legs.filter(l=>l.status==="offered").map(l=>localName(l.name,t)).join(", ")}</Link></p>)}
+      {!w.messages.length && <p className="empty">{t("No messages recorded. Check Dispatch for offers awaiting a reply.","لا توجد رسائل.")}</p>}
       {[...w.messages].reverse().map((m, i) => <article key={i}>
         <div>{w.demo && <span className="pill subtle">{t("WhatsApp · simulated","واتساب · محاكاة")}</span>} {m.batch ? <Link prefetch={false} href={"/rescues/" + m.batch}>{w.partners.find(p=>p.id===m.partner)?.name || t("Partner","الشريك")} · {m.leg ? m.body.replace(m.leg,"") : m.body}</Link> : m.body}<small>{time(m.at, tz, t)} · {status(m.status, t)}</small></div>
         {can("notify") && ["pending","failed"].includes(m.status) && rows.some(b => b.id === m.batch && b.legs.some(l => l.id === m.leg && l.status === "offered")) &&
@@ -380,9 +382,9 @@ function SettingsView({ctx, health, changeKey, onResetRequest}) {
     <section hidden={canKitchen && panel!=="access"}>
       <h2>{t("Workspace access","الدخول")}</h2>
       <form className="inline-form" onSubmit={e => { e.preventDefault(); changeKey(e.currentTarget.elements.key.value); }}>
-        <label htmlFor="op-key">{t("Workspace sign-in key","مفتاح دخول مساحة العمل")}</label>
+        <p>{t("Ask your organization administrator for a sign-in key. The simulation needs no key.","اطلب مفتاح الدخول من مسؤول المؤسسة. لا يلزم مفتاح للتجربة.")}</p><label htmlFor="op-key">{t("Workspace sign-in key","مفتاح دخول مساحة العمل")}</label>
         <div className="password-wrap">
-          <input id="op-key" required name="key" type={showKey ? "text" : "password"} autoComplete="current-password" placeholder={t("Paste role access key…","ألصق مفتاح الدخول…")}/>
+          <input id="op-key" required name="key" type={showKey ? "text" : "password"} autoComplete="current-password" placeholder={t("Paste your sign-in key…","ألصق مفتاح الدخول…")}/>
           <Button type="button" aria-pressed={showKey} aria-label={showKey ? "Hide key" : "Show key"} onClick={() => setShowKey(s => !s)}>
             {showKey ? <EyeOff size={16}/> : <Eye size={16}/>}
           </Button>
@@ -501,6 +503,7 @@ export default function Workspace() {
   const [open, setOpen] = useState(false), [ar, setAr] = useState(false), [dark, setDark] = useState(false), [health, setHealth] = useState(null);
   const [demoRole, setDemoRole] = useState("demo"), [demoPartner, setDemoPartner] = useState("shelter-a");
   const [confirmReset, setConfirmReset] = useState(false);
+  const [submitted,setSubmitted]=useState(null),[roleChanged,setRoleChanged]=useState(false);
   const [dupPrompt, setDupPrompt] = useState(null);
   const lock = useRef(false), retry = useRef({});
   const t = (en, arabic) => ar ? arabic : en;
@@ -526,7 +529,8 @@ export default function Workspace() {
         router.replace("/rescues/"+batch.id);return
       }
       if((!section || (!id && ["reports","rescues"].includes(section))) && next.demo && next.role==="demo" && !next.batches.length && !next.version &&
-        !sessionStorage.practice && !sessionStorage.practiceChoice && !params.has("blank")){
+        !sessionStorage.practice && !sessionStorage.practiceChoice && !sessionStorage.getItem(draftKey(next)) &&
+        !sessionStorage.getItem(draftKey(next,true)) && !params.has("blank")){
         sessionStorage.practiceChoice="automatic";
         const sample=crypto.randomUUID();
         const headers={"X-Demo":sample,"Content-Type":"application/json"};
@@ -554,6 +558,8 @@ export default function Workspace() {
     setDemoPartner(sessionStorage.getItem("demoPartner") || "shelter-a");
   }, []);
   useEffect(() => { setOpen(false);
+    if(!id)setSubmitted(null);
+    setDupPrompt(null);
     if(!w || id || Date.now()-loaded.current>10000) load();
     window.scrollTo(0,0); }, [path]);
   useEffect(() => {
@@ -585,7 +591,11 @@ export default function Workspace() {
     try {
       const result = await post("actions", {...data, request: retry.current[fingerprint]});
       await load();
-      if (["submit","correct"].includes(action)) router.push("/rescues/" + result.id);
+      if(action==="submit"){
+        sessionStorage.removeItem(draftKey(w,new URLSearchParams(location.search).has("sample")));
+        setSubmitted(result.id);
+        router.replace("/rescues/"+result.id);
+      } else if(action==="correct")router.push("/rescues/"+result.id);
       return result;
     } catch (e) {
       if (e.message.startsWith("Updates available") && ["split_review","capacity","accept","assign_driver","request_checks","answer_checks","review","replan","hold_balance"].includes(action)) {
@@ -611,7 +621,7 @@ export default function Workspace() {
 
   function switchDemoRole(nextRole, nextPartner) {
     setW(null);
-    setDemoRole(nextRole);
+    setRoleChanged(true);setSubmitted(null);setDupPrompt(null);setDemoRole(nextRole);
     sessionStorage.setItem("demoRole", nextRole);
     if (nextPartner !== undefined) {
       setDemoPartner(nextPartner);
@@ -633,6 +643,7 @@ export default function Workspace() {
   const blocked=w && navMatch && (section==="intake"?!can("submit"):!navMatch.roles.includes(w.role));
   const currentBatch = id && w?.batches?.find(b=>b.id===id);
   const title = blocked ? t("Access restricted","الوصول مقيد") : !section ? t("Rescue overview","نظرة عامة على الإنقاذ") : section === "handoff" ? t("Handoff","التسليم") : id || (navMatch ? t(navMatch.en, navMatch.ar) : t("New rescue","طلب جديد"));
+  const original=dupPrompt && w?.batches.find(b=>dupPrompt.message.includes(b.id));
   const tz = w?.settings?.timezone || "Asia/Dubai";
   const cityLabel = w?.settings?.city || "Global Hub";
 
@@ -647,10 +658,10 @@ export default function Workspace() {
   const reviewCount = w?.batches.filter(approval).length || 0;
   const dispatchCount = w?.batches.filter(b=>w.role==="courier"?b.legs.some(l=>["booked","picked"].includes(l.status)):dispatch(b)).length || 0;
 
-  return <div className="workspace" data-compact={compact}>
+  return <div className="workspace" data-focused={section==="intake"&&!blocked} data-compact={compact}>
     <a className="skip-link" href="#workspace-content">{t("Skip to content","تخطي إلى المحتوى")}</a>
     <aside className={open ? "open" : ""}>
-      <div className="brand"><Leaf/>CircaPlate<Button type="button" className="mobile" aria-label={t("Close","إغلاق")} onClick={() => setOpen(false)}><X/></Button></div>
+      <div className="brand"><Link className="brand-link" href="/?dashboard=1"><Leaf/>CircaPlate</Link><Button type="button" className="mobile" aria-label={t("Close","إغلاق")} onClick={() => setOpen(false)}><X/></Button></div>
       <nav aria-label={t("Primary","التنقل الرئيسي")}>
         {visibleNav.map(item => {
           const Icon = item.icon;
@@ -668,12 +679,13 @@ export default function Workspace() {
     </aside>
     <main>
       <header>
+        {section==="intake"&&<Link className="intake-home brand-link" href="/?dashboard=1"><Leaf size={20}/>CircaPlate</Link>}
         <Button type="button" className="mobile" aria-label={t("Menu","القائمة")} onClick={() => setOpen(!open)}><Menu/></Button>
         <span className="mode">{w?.demo ? t("Demo","تجريبي") : w ? t("Live Ops","عمليات حية") : "…"}</span>
         {w?.demo && (
           <div className="role-switcher">
-            <label htmlFor="demo-role-select" className="visually-hidden">{t("Active role","الدور النشط")}</label>
-            <select id="demo-role-select" value={demoRole} onChange={e => switchDemoRole(e.target.value)}>
+            <label htmlFor="demo-role-select" className="role-caption">{t("Demo · View as","محاكاة · عرض بدور")}</label>
+            <select aria-label={t("Active role","الدور النشط")} id="demo-role-select" value={demoRole} onChange={e => switchDemoRole(e.target.value)}>
               {Object.entries(ROLE_META).map(([k, v]) => <option key={k} value={k}>{t(v.en, v.ar)}</option>)}
             </select>
             {["recipient","courier"].includes(demoRole) && (w.demo_partners?.length > 0) && (
@@ -684,11 +696,11 @@ export default function Workspace() {
           </div>
         )}
         <span className="spacer"/>
-        {w?.demo && !section && <Link prefetch={false} className="operator-access" href="/settings?tab=access">{t("Sign in","دخول")}</Link>}
+        {w?.demo && <a className="operator-access" href="/settings?tab=access">{t("Sign in","دخول")}</a>}
         {!!questions && <Link prefetch={false} className="mode" role="status" href="/#questions">{t("Requests","طلبات")} · {questions}</Link>}
-        <Button className="density" type="button" title={t("Compact layout","تخطيط مضغوط")} aria-label={t("Compact layout","تخطيط مضغوط")} aria-pressed={compact} onClick={()=>{localStorage.density=compact?"comfortable":"compact";setCompact(!compact)}}><Rows3 size={17}/></Button>
-        <Button type="button" onClick={load} title={t("Refresh","تحديث")} aria-label={t("Refresh","تحديث")}><RefreshCw size={17}/></Button>
-        <Button type="button" onClick={() => { setDark(!dark); localStorage.theme = dark ? "light" : "dark"; }} title={t("Theme","المظهر")} aria-label={t("Toggle theme","تغيير المظهر")}>{dark ? <Sun size={18}/> : <Moon size={18}/>}</Button>
+        <Button className="density" type="button" title={t("Compact layout","تخطيط مضغوط")} aria-label={t("Compact layout","تخطيط مضغوط")} aria-pressed={compact} onClick={()=>{localStorage.density=compact?"comfortable":"compact";setCompact(!compact)}}><Rows3 size={17}/><span className="tool-label">{t("Compact","مضغوط")}</span></Button>
+        <Button className="refresh-data" type="button" onClick={load} title={t("Refresh","تحديث")} aria-label={t("Refresh","تحديث")}><RefreshCw size={17}/><span className="tool-label">{t("Refresh","تحديث")}</span></Button>
+        <Button type="button" onClick={() => { setDark(!dark); localStorage.theme = dark ? "light" : "dark"; }} title={t("Theme","المظهر")} aria-label={t("Toggle theme","تغيير المظهر")}>{dark ? <Sun size={18}/> : <Moon size={18}/>}<span className="tool-label">{t("Theme","المظهر")}</span></Button>
         <Button type="button" onClick={() => { setAr(!ar); localStorage.lang = ar ? "en" : "ar"; }}><Globe size={16}/>{ar ? "EN" : "عربي"}</Button>
       </header>
       <div className="content" data-view={section||"overview"} id="workspace-content" tabIndex={-1}>
@@ -702,8 +714,12 @@ export default function Workspace() {
           </div>
           {w && can("submit") && !id && ["","rescues"].includes(section||"") && <Link prefetch={false} className="button" href="/intake"><Plus size={17}/>{t("New rescue","طلب جديد")}</Link>}
         </div>
+        {roleChanged&&w&&section!=="intake"&&<div className="bar role-changed" role="status">
+          <span>{t("Viewing as","العرض بدور")} {t(ROLE_META[w.role]?.en,ROLE_META[w.role]?.ar)} · {t("Navigation and totals reflect this role.","التنقل والإجماليات حسب هذا الدور.")}</span>
+          <Button onClick={()=>setRoleChanged(false)}>{t("Dismiss","إغلاق")}</Button></div>}
         {error && <div className="alert" role="alert">{error} <Button type="button" onClick={load}>{t("Refresh","تحديث")}</Button>{!w && <Button type="button" onClick={() => changeKey("")}>Demo</Button>}</div>}
         {blocked ? <section role="alert"><h2>{t("Unavailable for this role","غير متاح لهذا الدور")}</h2><Link prefetch={false} href="/">{t("Return to overview","العودة للرئيسية")}</Link></section> : w ? <fieldset disabled={busy}>
+          {!section&&can("submit")&&<ResumeDraft w={w} t={t}/>}
           {w.demo && ((!section && w.role!=="demo") || section==="reports") && <DemoTools ctx={ctx}/>}
           {w.demo && w.role==="demo" && currentBatch?.status==="awaiting_recipient" &&
             sessionStorage.practice && sessionStorage.practice===sessionStorage.customRescue &&
@@ -712,7 +728,8 @@ export default function Workspace() {
             {currentBatch.legs.map(l=><p key={l.id}>{l.name} · {kg(Object.values(l.split).reduce((n,g)=>n+g,0))} {t("kg","كغ")}</p>)}
             <p>{t("Practice only. Simulate partner acceptance, booking, pickup and delivery for these offers. No messages are sent.","للتدريب فقط. محاكاة القبول والحجز والجمع والتسليم بلا رسائل.")}</p>
             <Button onClick={()=>act("walkthrough",{step:"deliver_reviewed"})}>{t("Simulate delivery","محاكاة التسليم")}</Button></section>}
-          {section === "settings" ? <SettingsView key={w.role} ctx={ctx} health={health} changeKey={changeKey} onResetRequest={() => setConfirmReset(true)}/>
+          {currentBatch&&submitted===id?<Submitted b={currentBatch} t={t} w={w} view={()=>setSubmitted(null)}/>:
+           section === "settings" ? <SettingsView key={w.role} ctx={ctx} health={health} changeKey={changeKey} onResetRequest={() => setConfirmReset(true)}/>
             : section === "network" ? <Network ctx={ctx}/>
             : section === "intake" ? <Intake ctx={ctx}/>
             : id && w.exercise?.id===id ? <Exercise ctx={ctx}/> : id ? <Case key={[id,w.role,currentBatch?.status,currentBatch?.lots?.length,currentBatch?.answered_checks?.length].join()} ctx={ctx}/>
@@ -742,9 +759,9 @@ export default function Workspace() {
       open={!!dupPrompt}
       onClose={() => setDupPrompt(null)}
       onConfirm={() => dupPrompt && act("submit", {...dupPrompt.fields, distinct: true})}
-      title={t("Possible duplicate batch","احتمال تكرار الطلب")}
-      message={(dupPrompt?.message || "") + " — " + t("Submit as a separate batch anyway?","هل تريد إرساله كطلب مستقل؟")}
-      confirmLabel={t("Submit separate batch","إرسال كطلب مستقل")}
+      title={t("Possible duplicate rescue","احتمال تكرار الطلب")}
+      message={<>{original?<Link href={"/rescues/"+original.id} onClick={()=>setDupPrompt(null)}>{original.lots.map(l=>l.name).join(", ")} · {time(original.created,tz,t)} · {original.id} ↗</Link>:dupPrompt?.message} {t("Submit as a separate rescue?","هل تريد إرساله كطلب مستقل؟")}</>}
+      confirmLabel={t("Submit separate rescue","إرسال كطلب مستقل")}
       cancelLabel={t("Cancel","إلغاء")}
     />
   </div>;

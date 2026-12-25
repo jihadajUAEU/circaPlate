@@ -353,7 +353,7 @@ export default function Case({ctx}) {
         booked:t("Courier / Driver","السائق"), in_transit:t("Recipient Partner","المستلم")
       }[b.status] || t("Review routes","مراجعة المسارات")}</small>}
       <div className="bar"><Badge t={t} s={b.status}/></div>
-      <p>{t("Deliver by","الموعد")} {time(b.deadline, tz, t)} · {kg(b.metrics.total)} {t("kg","كغ")} · {money(b.metrics.cost, cur)} / {money(b.budget, cur)}</p>
+      <p>{t("Deliver by","الموعد")} {time(b.deadline, tz, t)} · {kg(b.metrics.total)} {t("kg","كغ")} · {t("Transport / limit","النقل / الحد")} {money(b.metrics.cost, cur)} / {money(b.budget, cur)}</p>
       {b.illustration!=null && <div className="demo-evidence">
         <DemoFood index={b.illustration} label={b.lots[0].name}/>
         <div>
@@ -463,7 +463,7 @@ export default function Case({ctx}) {
                   {b.eligible[i] ? <><CheckCircle2 size={13}/>{t("Eligible","مؤهل")}</> : <><ShieldAlert size={13}/>{t("Blocked","محظور")}</>}
                 </span>
               </div>
-              <p className="reading-summary">{l.temp ?? "—"} °C · {l.hours ?? "—"} {t("h","س")} · {status(l.packaging, t)} · {status(l.category,t)} · {l.allergens.map(a => foodLabel(a,t)).join(t(", ","، ")) || t("No allergens recorded","لا توجد بيانات حساسية مسجلة")}</p>
+              <p className="reading-summary">{l.temp ?? "—"} °C · {l.hours ?? "—"} {t("h","س")} · {status(l.packaging, t)} · {status(l.category,t)} · {l.allergens.map(a => foodLabel(a,t)).join(t(", ","، ")) || (l.allergen_status==="none"?t("No allergens confirmed","لا توجد مسببات مؤكدة"):t("Allergens unknown","مسببات الحساسية غير معروفة"))}</p>
               <small>{l.checked ? t("Verified","تم التحقق") : t("Unverified","غير مؤكد")} · {l.expired === true ? t("Expired","منتهي") : l.expired === false ? t("In date","صالح") : t("Expiry unknown","صلاحية مجهولة")}{l.halal ? t(" · Halal"," · حلال") : ""}{l.vegetarian ? t(" · Vegetarian"," · نباتي") : ""}{l.resale ? ` · ${t("Resale OK","البيع مسموح")}` : ""}</small>
               {!b.eligible[i] && (
                 <div className="alert" style={{marginTop: 10}}>

@@ -34,8 +34,11 @@ def run(browser, width, photo):
         expect(weight).to_have_value("")
         assert weight.evaluate("el => el.validity.valueMissing")
         weight.fill("10")
+    for declaration in page.get_by_label("Allergen declaration").all():
+        declaration.select_option("unknown")
     # Leave physical checks unverified. A photograph must never authorize release.
-    page.get_by_role("button", name="Submit for safety review").click()
+    page.get_by_role("button", name="Submit rescue").click()
+    page.get_by_role("button", name="View rescue").click()
     page.get_by_role("button", name="Request correction").wait_for()
     page.locator(".case-photo-card summary").click()
     image = page.locator(".case-photo-card img")

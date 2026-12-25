@@ -1085,3 +1085,89 @@ svg.lucide{stroke-width:1.75}
  .workspace .tour-launch.bar{padding:12px}
  .workspace .tour-launch .bar{justify-content:flex-start}
 }
+
+/* Focused kitchen intake */
+.brand-link{display:inline-flex;align-items:center;gap:9px;color:var(--ink);font-weight:650;letter-spacing:-.03em}
+.brand-link svg{color:var(--accent)}
+.workspace[data-focused=true]{display:block}
+.workspace[data-focused=true] :is(aside,header .mobile,.role-switcher,.density,.refresh-data){display:none}
+.workspace[data-focused=true] .content{max-width:1160px;margin:auto}
+.workspace[data-focused=true] header{padding-inline:5%;flex-wrap:wrap}
+.workspace[data-focused=true] .heading small{display:none}
+.workspace[data-focused=true] .heading,.entry-tools,.entry-options,.sample-notice,
+.workspace .intake-grid.guided-grid,.workspace .intake-start,.workspace .submitted{width:min(100%,760px);margin-inline:auto}
+.workspace .intake-grid.guided-grid{display:flex;flex-direction:column;gap:4px}
+.guided-grid>.capture-wrap,.guided-grid>.lot-form{width:100%}
+.entry-tools,.entry-options,.answers>div,.offer-time{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.entry-tools .mode-switch{margin:0}
+.entry-tools,.entry-options{margin-block:8px}
+.training summary,.entry-options button,.guided-grid summary{font-size:15px;color:var(--accent);cursor:pointer;font-weight:550}
+.training summary{padding-block:10px}
+.training[open]{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+.intake-start .training{border-top:1px solid var(--line);margin-top:20px}
+.workspace .intake-start,.workspace .submitted{padding:clamp(18px,4vw,44px);margin-top:20px}
+.workspace :is(.intake-start,.submitted) h2{font-size:clamp(27px,3vw,38px);margin:10px 0;line-height:1.2}
+.intake-start>button{margin-block:12px;width:100%;min-height:52px!important;justify-content:center}
+.intake-start .actions,.entry-options .actions,.resume-draft,.role-changed{flex-wrap:wrap}
+.sample-notice,.role-changed,.workspace .resume-draft{background:var(--tint);color:var(--ink);padding:12px 16px;border-radius:10px;margin-block:12px}
+.sample-dish{width:100%;height:134px;object-fit:cover;border-radius:10px}
+.guided-grid .guided{margin-block:0}
+.guided-grid .guided-body{margin-top:10px;gap:12px}
+.guided-grid .check-step{gap:10px}
+.guided-grid .check-step .actions{margin:4px 0}
+.guided .item-tabs{flex-wrap:wrap;margin-block:10px}
+.item-tabs button{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.item-tabs button[aria-pressed=true]{background:var(--tint);color:var(--accent);border-color:var(--accent)}
+.answers{margin:4px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;font-size:14px}
+.answers>div,.offer-time{padding:7px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.answers dt{color:var(--muted)}
+.answers dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.guided-grid .check-result{display:block;overflow-wrap:anywhere}
+.guided-grid .check-result button{display:inline-flex;margin:8px 8px 0 0}
+.workspace .operator-access{display:inline-flex}
+.workspace header{height:auto;min-height:64px;flex-wrap:wrap;padding-block:6px}
+.role-caption,.tool-label{font-size:13px}
+.workspace header .role-caption{margin:0}
+.workspace header select{max-width:260px}
+.workspace [aria-busy=true].button:before{content:"";width:16px;height:16px;border:2px solid currentColor;border-inline-end-color:transparent;border-radius:50%;animation:submitting 1s linear infinite}
+@keyframes submitting{to{transform:rotate(360deg)}}
+@media(max-width:1280px){.tool-label{display:none}}
+@media(max-width:760px){
+ .answers{grid-template-columns:1fr}
+ .workspace .role-caption{font-size:12px;max-width:74px}
+ .workspace header .role-switcher select{min-width:0;max-width:100%}
+ .workspace .submitted .actions{flex-wrap:wrap}
+ .workspace .intake-home{font-size:15px}
+ .workspace[data-focused=true] header{padding-inline:10px;gap:4px}
+ .workspace[data-focused=true] header button{padding-inline:6px}
+ .workspace .entry-tools button{font-size:14px;padding-inline:9px}
+ .workspace .guided-grid .check-options label.tick{white-space:normal;overflow-wrap:normal}
+}
+
+.workspace .guided-grid.intake-grid>*,
+.workspace .guided-grid .lot-form>*{width:100%;min-width:0}
+.workspace .guided-grid .lot-form{display:block}
+.workspace .guided-grid .kitchen-details:not([open]),.workspace .guided-grid .capture-wrap:not([open]){margin:0}
+.workspace .guided-grid .check-step{scroll-margin-top:18px}
+.workspace .guided-grid .check-step .actions{margin-block:0}
+.workspace .guided-grid .guided{padding-block:18px}
+.workspace .guided-grid .guided-body{margin-top:6px}
+.workspace .guided-grid .guided .check-step h2{font-size:clamp(23px,2vw,30px)}
+.workspace .guided-grid .check-step [role=status]{line-height:1.4}
+.workspace .guided-grid .check-step>button{align-self:flex-start;color:var(--accent)}
+.workspace .submitted,.workspace .resume-draft{overflow-wrap:anywhere}
+.workspace .guided-grid .submit-bar{gap:10px;flex-wrap:wrap}
+.workspace .intake-start .button{font-size:17px}
+.workspace .entry-tools .mode-switch{flex-wrap:wrap}
+@media(max-width:480px){
+ .workspace .guided-grid .guided{padding:12px}
+ .workspace .guided-grid .check-step .actions button{font-size:14px;padding-inline:10px}
+ .workspace .guided-grid .check-options{grid-template-columns:repeat(auto-fit,minmax(86px,1fr))}
+ .workspace .entry-tools{gap:6px}
+ .workspace .entry-tools button{min-height:44px}
+ .workspace .submitted .actions>*{width:100%;justify-content:center}
+ .workspace .guided-grid .submit-bar button{width:100%;justify-content:center}
+}
+
+.workspace .guided-grid .guided{scroll-margin-block-start:14px}
+.workspace .check-step h2:focus{outline:none}

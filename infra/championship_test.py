@@ -85,7 +85,11 @@ with sync_playwright() as p:
         expect(page.locator(".stage-play")).to_be_visible()
         layout(page,f"landing-{width}-{lang}")
         page.goto(base+"/intake")
+        page.locator(".training summary").click()
         page.get_by_role("button",name="Load sample" if lang=="en" else "تحميل المثال",exact=True).click()
+        expect(page.locator(".sample-dish")).to_be_visible()
+        page.locator("[data-continue]").click()
+        expect(page.locator(".sample-dish")).to_have_count(0)
         page.locator(".check-step input[type=number]").first.fill("4")
         page.locator(".check-step [data-continue]").first.click()
         for field in ["packaging","expired"]:

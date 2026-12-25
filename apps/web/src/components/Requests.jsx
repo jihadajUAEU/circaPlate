@@ -4,11 +4,11 @@ import {useState} from "react";
 import {ChevronRight, MessageSquare} from "lucide-react";
 import {Button} from "./ui/button";
 import {FoodThumbnail} from "./FoodThumbnail";
-import {CheckInput,labels} from "./KitchenChecks";
+import {CheckInput,labels,Declaration} from "./KitchenChecks";
 import {kg} from "./workspaceApi";
 
 const byIssue={missing_temp:"temp",danger_zone:"temp",missing_hours:"hours",packaging:"packaging",
-  expired:"expired",expiry_unknown:"expired",unchecked:"checked"};
+  expired:"expired",expiry_unknown:"expired",allergens:"allergens",unchecked:"checked"};
 const options=["temp","hours","packaging","expired","allergens","checked"];
 
 function RequestForm({b,index,ctx:{t,act}}) {
@@ -61,9 +61,9 @@ export function SafetyReview({b,ctx}) {
 export function AnswerRequest({b,ctx:{t,act,ai}}) {
   const req=b.kitchen_request;
   const item=b.lots[req.index];
-  const [values,setValues]=useState({...item,temp:"",hours:"",packaging:"unknown",expired:null,checked:false});
+  const [values,setValues]=useState({...item,allergen_status:"",temp:"",hours:"",packaging:"unknown",expired:null,checked:false});
   const [later,setLater]=useState(false);
-  function change(v) { setValues(prev=>({...prev,checked:false,...v})); setLater(false); }
+  function change(v) { setValues(prev=>({...prev,checked:false,...v,...(v.allergens?{allergen_status:""}:{})})); setLater(false); }
   const fields=options.filter(k=>req.fields.includes(k));
   return <form className="question-panel" onSubmit={async e=>{
     e.preventDefault();
@@ -73,9 +73,10 @@ export function AnswerRequest({b,ctx:{t,act,ai}}) {
     <h2>{item.name} <span className="pill warn">{t("On hold","معلّق")}</span></h2>
     <small>{b.id} · {b.site} · {kg(item.grams)} {t("kg","كغ")}</small>
     <p className="request-message"><MessageSquare size={16}/> {req.message}</p>
+    {fields.includes("allergens")&&<Declaration lot={values} change={change} t={t} allowUnknown={false}/>}
     {fields.map(field=><CheckInput key={field} ai={ai} field={field} lot={values} change={change} t={t}/>)}
     <small>{t("Recorded details","البيانات المسجلة")} · {item.temp==null?"—":item.temp+" °C"} · {item.hours??"—"} h · {item.packaging} · {item.expired==null?t("Use-by unknown","الصلاحية غير مؤكدة"):item.expired?t("Expired","منتهي"):t("In date","صالح")} · {item.allergens.join(", ")||t("No allergens listed","لا توجد مسببات مسجلة")}</small>
-    <Button type="submit" variant="primary" disabled={fields.includes("checked") && !values.checked}>{t("Send answers for review","إرسال الإجابات للمراجعة")}</Button>
+    <Button type="submit" variant="primary" disabled={fields.includes("allergens")&&!values.allergen_status||fields.includes("checked") && !values.checked}>{t("Send answers for review","إرسال الإجابات للمراجعة")}</Button>
     <Button type="button" onClick={()=>setLater(true)}>{t("I can’t confirm yet","لا يمكنني التأكيد الآن")}</Button>
     {later && <p role="status">{t("Still on hold. Return here when you have the information.","لا يزال معلّقاً. عد عند توفر المعلومات.")}</p>}
   </form>;

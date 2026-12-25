@@ -1,6 +1,7 @@
 "use client";
+import {draftKey} from "./IntakeStatus";
 import {Practice} from "./Practice";
-import {GuidedChecks} from "./KitchenChecks";
+import {GuidedChecks,Declaration} from "./KitchenChecks";
 import {Measurement} from "./Measurement";
 import {Button} from "./ui/button";
 import {useState, useRef, useEffect} from "react";
@@ -40,6 +41,7 @@ function previewSafetyIssues(l, t = en => en) {
   }
   if (l.expired === true) issues.push(foodLabel("expired", t, "Marked expired — processing or exclude only"));
   else if (l.expired === null) issues.push(foodLabel("expiry_unknown", t, "Confirm use-by status is In date"));
+  if(l.allergen_status==="unknown")issues.push(t("Allergens unknown","مسببات الحساسية غير معروفة"));
   if (!l.checked) issues.push(foodLabel("unchecked", t, "Confirm the verification above"));
   return issues;
 }
@@ -54,24 +56,25 @@ const makeLot = (kitchen) => ({
   packaging: "unknown",
   allergens: [],
   checked: false,
-  halal: !!kitchen?.halal_default,
+  allergen_status:"",
+  halal:false,
   vegetarian: false,
-  resale: !!kitchen?.resale_default,
+  resale: false,
   _aiWeight: false,
 });
 
 const makeSample = (kitchen) => ({
-  sample: true,
+  sample:true, training:true,
   site: kitchen?.name || "Creekside banquet kitchen",
   lat: kitchen?.lat ?? 25.2425,
   lng: kitchen?.lng ?? 55.3412,
   minutes: 60,
   budget: 15000,
-  photo_url: "/demo-rice.jpg",
+  photo_url: "",
   analysis_summary: "",
   lots: [
-    {...makeLot(kitchen), _collapsed:true, resale:true, name: "Vegetable rice", grams: 38000, temp: 67, hours: 1, expired: false, packaging: "sealed", vegetarian: true, halal: true, checked: true},
-    {...makeLot(kitchen), name: "Dairy sauce", grams: 4000, category: "dairy", hours: 3, temp: "", expired: null, packaging: "unknown", allergens: ["milk"], checked: false},
+    {...makeLot(kitchen), _sampleReview:true, allergen_status:"none", _collapsed:true, resale:true, name: "Vegetable rice", grams: 38000, temp: 67, hours: 1, expired: false, packaging: "sealed", vegetarian: true, halal: true, checked: true},
+    {...makeLot(kitchen), name: "Dairy sauce", grams: 4000, category: "dairy", hours: 3, temp: "", expired: null, packaging: "unknown", allergens: ["milk"], allergen_status:"listed", checked: false},
   ],
 });
 
@@ -114,19 +117,33 @@ export default function Intake({ctx, correction}) {
   const [posError,setPosError] = useState("");
   const [posText, setPosText] = useState("");
   const [customAllergen, setCustomAllergen] = useState({});
-  const [autoRelease, setAutoRelease] = useState(!new URLSearchParams(location.search).has("liveAI") && w.settings?.auto_approve_eligible !== false);
+  const [autoRelease,setAutoRelease]=useState(false);
+  const [started,start]=useState(!!correction || new URLSearchParams(location.search).has("liveAI"));
+  const [capture,setCapture]=useState(false);
+  const [replace,askReplace]=useState(false);
+  const dirty=!!(note.trim()||file||sound||d.photo_url||d.lots.some(l=>l.name.trim()||l.grams||l.temp!==""||l.hours!==""));
+  function loadSample(){
+    clearPhoto();setSound(null);setNote("");setAutoRelease(false);
+    setKitchenId(defaultKitchen?.id || "custom");set(makeSample(defaultKitchen));
+    revise(n=>n+1);setReviewing(false);askReplace(false);start(true);setCapture(false);
+  }
+  function remove(i){
+    if(d.lots.length<2 || !confirm(t("Remove this item?","إزالة هذا الصنف؟")))return;
+    if(correction)setRemoved([...removed,d.lots[i]]);
+    patch({lots:d.lots.filter((_,j)=>j!==i)});
+  }
 
   const fileInput = useRef(null);
   const cameraInput = useRef(null);
   const rec = useRef(null);
-  const key = "draft_v3:" + (sessionStorage.getItem("practice") || localStorage.getItem("demo")) + ":" + w.demo + ":" + (correction?.id || (w.demo && new URLSearchParams(location.search).has("sample")?"sample":""));
+  const key=draftKey(w,w.demo&&!correction&&new URLSearchParams(location.search).has("sample"))+(correction?.id||"");
 
   useEffect(() => {
     const saved = sessionStorage.getItem(key);
     const incoming = w.demo && !correction && sessionStorage.practice && sessionStorage.getItem("liveDraft:"+sessionStorage.practice);
     if (incoming && !saved) {
       const draft = JSON.parse(incoming);
-      setAnalysis(draft);
+      start(true);setAnalysis(draft);
       applyAnalysis(draft);
       setAutoRelease(false);
       setReady(true);
@@ -139,12 +156,12 @@ export default function Intake({ctx, correction}) {
       setKitchenId(match ? match.id : "custom");
       set({
         site, lat, lng, minutes, budget, photo_url, analysis_summary,
-        lots: lots.map(({left, decision, ...l}, i) => ({...l, _originalIndex: i, temp: l.temp ?? "", hours: l.hours ?? "", _aiWeight: false})),
+        lots: lots.map(({left, decision, ...l}, i) => ({...l, allergen_status:l.allergen_status||(l.allergens.length?"listed":""), _originalIndex: i, temp: l.temp ?? "", hours: l.hours ?? "", _aiWeight: false})),
       });
       if (photo_url) setPreviewUrl(photo_url);
     } else if (!saved && w.demo && new URLSearchParams(location.search).has("sample")) {
       set(makeSample(defaultKitchen));
-      setPreviewUrl("/demo-rice.jpg");
+      start(true);
     } else if (saved) {
       try {
         const old = JSON.parse(saved);
@@ -159,7 +176,8 @@ export default function Intake({ctx, correction}) {
             if (merged.lng === "" || merged.lng == null) merged.lng = k.lng;
             if (merged.budget === "" || merged.budget == null) merged.budget = k.budget;
           }
-          set(merged);
+          if(merged.sample && merged.photo_url==="/demo-rice.jpg")merged.photo_url="";
+          set(merged);start(true);
           if(merged.photo_url) setPreviewUrl(merged.photo_url);
         }
         if (old?.note) setNote(old.note);
@@ -172,19 +190,23 @@ export default function Intake({ctx, correction}) {
   }, []);
 
   useEffect(() => {
-    if (ready) sessionStorage.setItem(key, JSON.stringify({d, note, kitchenId}));
-  }, [ready, d, note, kitchenId]);
+    if (ready && started && !correction && dirty) sessionStorage.setItem(key, JSON.stringify({d,note,kitchenId}));
+    else if(ready && started && !correction)sessionStorage.removeItem(key);
+  }, [ready,started,dirty,d,note,kitchenId]);
 
   useEffect(() => () => {
     if (previewUrl && previewUrl.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
   }, [previewUrl]);
 
   function patch(values) {
-    if (values.lots) { revise(n=>n+1); setReviewing(false); }
+    if (values.lots) { setAutoRelease(false); revise(n=>n+1); setReviewing(false); }
     set(prev => ({...prev, ...values}));
   }
   function edit(i, v) {
-    const reset=Object.keys(v).some(k=>!["checked","_aiWeight"].includes(k));
+    const reset=Object.keys(v).some(k=>!["checked","_aiWeight","_held","_sampleReview"].includes(k));
+    if(reset || v.checked===false)setAutoRelease(false);
+    if(v.allergens)v={...v,allergen_status:""};
+    if(reset&&!v._held)v={...v,_held:d.lots[i]._held?.filter(k=>k!=="checked"&&!(k in v))};
     set(prev=>({...prev,lots:prev.lots.map((l,j)=>i===j?{...l,...(reset?{checked:false}:{}),...v}:l)}));
   }
 
@@ -257,8 +279,8 @@ export default function Intake({ctx, correction}) {
         packaging: x.packaging || "unknown",
         expired: x.expired ?? null,
         allergens: x.allergens || [],
-        halal: x.halal_likely != null ? !!x.halal_likely : !!activeKitchen?.halal_default,
-        vegetarian: x.vegetarian_likely != null ? !!x.vegetarian_likely : false,
+        halal:false,
+        vegetarian:false,
         _aiWeight: measuredKg == null,
       };
     });
@@ -272,6 +294,7 @@ export default function Intake({ctx, correction}) {
   }
 
   async function analyze() {
+    if(d.lots.some(l=>l.name||l.grams)&&!confirm(t("Replace these items with a new draft?","استبدال الأصناف بمسودة جديدة؟")))return;
     if (!file && !sound && !note.trim()) {
       setError(t("Add a photo, record a voice note, or type a quick description first.","أضف صورة أو صوتاً أو وصفاً أولاً."));
       return;
@@ -318,7 +341,7 @@ export default function Intake({ctx, correction}) {
         })),
       });
       clearPhoto();
-      setPosOpen(false);
+      start(true);setPosOpen(false);
       setPosText(""); setPosError("");
       setError("");
     } catch (err) {
@@ -356,6 +379,9 @@ export default function Intake({ctx, correction}) {
       setError(t("Enter a measured weight for every lot.", "أدخل الوزن المقاس لكل صنف."));
       return;
     }
+    if(d.lots.some(l=>!l.name.trim()||!l.allergen_status)){
+      setError(t("Enter a dish name and confirm the allergen declaration for each item.","أدخل اسم كل صنف وأكّد إقرار الحساسية."));return;
+    }
     const offer = {
       site,
       lat,
@@ -373,7 +399,8 @@ export default function Intake({ctx, correction}) {
         packaging: ["sealed", "covered", "open", "unknown"].includes(l.packaging) ? l.packaging : "unknown",
         expired: l.expired === true ? true : l.expired === false ? false : null,
         allergens: Array.isArray(l.allergens) ? l.allergens.map(a => String(a).trim()).filter(Boolean) : [],
-        checked: Boolean(l.checked),
+        allergen_status:l.allergen_status,
+        checked: Boolean(l.checked&&l.allergen_status!=="unknown"),
         halal: Boolean(l.halal),
         vegetarian: Boolean(l.vegetarian),
         resale: Boolean(l.resale),
@@ -399,11 +426,37 @@ export default function Intake({ctx, correction}) {
     return <section><p>{t("Switch to Chef or Admin to submit surplus.","يتطلب صلاحية المطبخ لإرسال الطلبات.")}</p></section>;
   }
 
+  if(!ready)return <div className="skeleton" aria-busy="true"/>;
+  const sampleButton=<Button type="button" onClick={()=>dirty?askReplace(true):loadSample()}>{t("Load sample","تحميل المثال")}</Button>;
+  const posButton=<Button type="button" onClick={()=>{
+    if(!dirty||confirm(t("Importing will replace your current items. Continue?","سيستبدل الاستيراد الأصناف الحالية. متابعة؟")))setPosOpen(true)
+  }}><FileJson size={15}/>{t("Paste from till / POS","لصق من نقاط البيع")}</Button>;
+  const training=w.demo&&!correction&&<details className="training">
+    <summary>{t("Demo and training","التجربة والتدريب")}</summary>
+    <p>{t("Learn intake with two sample dishes. Practice scenarios open a separate tab after intake.","تدرّب بصنفين تجريبيين. تفتح سيناريوهات التوزيع في علامة تبويب منفصلة بعد الإدخال.")}</p>
+    <div className="actions">{sampleButton}<Practice t={t} scenario="hotel">{t("Hotel dispatch · 42 kg ↗","توزيع الفندق · ٤٢ كغ ↖")}</Practice>
+    <Practice t={t}>{t("Full rescue · 50 kg ↗","إنقاذ كامل · ٥٠ كغ ↖")}</Practice><Practice scenario="farm" t={t}>{t("Farm review · 8 kg ↗","مراجعة المزرعة · ٨ كغ ↖")}</Practice></div>
+  </details>;
+  const invalid=d.lots.find(l=>!l.name.trim()||!(l.grams>0)||l.grams>10000000||l._aiWeight||!l.allergen_status);
   return <>
-    <div className="mode-switch" role="group" aria-label={t("Intake mode","وضع الإدخال")}>
+    {!started?<section className="intake-start">
+      <small>{t("Kitchen intake","إدخال المطبخ")}</small>
+      <h2>{t("What food is left today?","ما الطعام الفائض اليوم؟")}</h2>
+      <p>{t("Seven questions per item. Have the weight and temperature ready. You can pause and return in this tab.","سبعة أسئلة لكل صنف. جهّز الوزن ودرجة الحرارة. يمكنك العودة في علامة التبويب نفسها.")}</p>
+      <Button className="button" onClick={()=>{setGuided(true);start(true)}}>{dirty?t("Resume rescue","متابعة الإنقاذ"):t("Start a rescue","ابدأ الإنقاذ")}</Button>
+      {ctx.ai&&<Button onClick={()=>{setCapture(true);start(true)}}>{t("Use a photo, voice memo or note","استخدم صورة أو تسجيلاً أو ملاحظة")}</Button>}
+      <p>{t("Optional tools help draft items. Confirm every reading yourself.","الأدوات اختيارية لإعداد المسودة. أكّد كل قراءة بنفسك.")}</p>
+      <div className="actions">{posButton}<Button onClick={()=>{setGuided(false);start(true)}}>{t("Advanced","متقدم")}</Button></div>
+      <small>{t("Advanced shows all fields on one page.","يعرض الوضع المتقدم كل الحقول في صفحة واحدة.")}</small>
+      {training}
+    </section>:<>
+    {(d.sample||d.training)&&<div className="sample-notice" role="status">{t("Sample only · Simulated rescue · Transport limit","مثال محاكاة فقط · حد النقل")} {money(d.budget,cur)}</div>}
+    {(file||sound)&&<small>{t("Local photos and recordings must be reattached after leaving.","أعد إرفاق الملفات المحلية عند العودة.")}</small>}
+    <div className="entry-tools"><div className="mode-switch" role="group" aria-label={t("Intake mode","وضع الإدخال")}>
       <Button type="button" aria-pressed={guided} onClick={()=>setGuided(true)}>{t("Guided","موجّه")}</Button>
       <Button type="button" aria-pressed={!guided} onClick={()=>setGuided(false)}>{t("Advanced","متقدم")}</Button>
     </div>
+    {!correction && <Button type="button" onClick={()=>ctx.router.push("/?dashboard=1")}>{dirty?t("Save & exit","حفظ وخروج"):t("Exit","خروج")}</Button>}</div>
     {correction && <section className="correction-notice">
       <div className="bar"><h2>{t("Correction requested","طلب تصحيح")}</h2>
         <span className="pill warn">{t("Kitchen","المطبخ")}</span></div>
@@ -429,26 +482,10 @@ export default function Intake({ctx, correction}) {
       </div>)}
     </section>}
     {w.demo && !correction && new URLSearchParams(location.search).has("liveAI") && <section className="ops"><h2>{t("Live AI intake","إدخال بالذكاء الاصطناعي")}</h2><p>{t("Add a photo, recording or note. Analyze it, verify each reading, then submit for review. This separate practice uses real routing rules and simulated delivery. Automatic release starts off here.","أضف صورة أو تسجيلاً أو ملاحظة ثم تحقق من القياسات وأرسل للمراجعة في تجربة منفصلة مع محاكاة التسليم. الإفراج التلقائي معطل مبدئياً.")}</p><a href="/live">{t("Back to simulation","العودة للمحاكاة")}</a></section>}
-    {w.demo && !correction && (
-      <div className="bar hint demo-inputs">
-        {(note || d.lots.some(l=>l.name || l.grams)) && <small>{t("Draft saved in this tab","تم حفظ المسودة في علامة التبويب")}</small>}
-        <div className="actions" style={{margin: 0}}>
-          <Button type="button" onClick={() => setPosOpen(true)}><FileJson size={15}/>{t("POS import","نقاط البيع")}</Button>
-          <details><summary>{t("Practice scenarios","سيناريوهات التدريب")}</summary><div className="actions">
-          <Practice t={t} scenario="hotel">{t("Fresh hotel practice · 42 kg ↗","تدريب الفندق · ٤٢ كغ ↖")}</Practice>
-          <Practice t={t}>{t("Full practice · 50 kg ↗","تدريب كامل · ٥٠ كغ ↖")}</Practice></div></details>
-          <Button type="button" onClick={() => { clearPhoto(); revise(n=>n+1); setReviewing(false); setKitchenId(defaultKitchen?.id || "custom"); set(makeSample(defaultKitchen)); setPreviewUrl("/demo-rice.jpg"); setNote(""); setSound(null); }}>{t("Load sample","تحميل المثال")}</Button>{d.sample && <small>{t("Sample · AED 150 · resale allowed · current capacity","مثال · ١٥٠ درهماً · يسمح بالبيع · السعة الحالية")}</small>}
-        </div>
-      </div>
-    )}
-
-    {ctx.ai === false && !correction && <div className="bar hint">
-      <small>{t("Photo and voice analysis unavailable. Enter food details manually.","تحليل الصور والصوت غير متاح. أدخل البيانات يدوياً.")}</small>
-      {!w.demo && <Button type="button" onClick={() => setPosOpen(true)}>{t("POS import","استيراد من نقاط البيع")}</Button>}
-    </div>}
+    {!correction && <div className="entry-options">{training}{!guided&&posButton}</div>}
     <div className={"intake-grid"+(guided?" guided-grid":"")+(previewUrl==="/demo-rice.jpg" ? " sample-intake":"")}>
-    {ctx.ai && <details className="capture-wrap" open={!correction}>
-    <summary hidden={!correction}>{t("Update photo or voice notes","تحديث الصورة أو الملاحظات الصوتية")}</summary>
+    {ctx.ai && <details className="capture-wrap" open={capture||!guided&&!correction}>
+    <summary>{t("Optional · Photo, voice or note","اختياري · صورة أو صوت أو ملاحظة")}</summary>
     <section className="capture-card">
       <div className="bar">
         <div>
@@ -595,7 +632,7 @@ export default function Intake({ctx, correction}) {
         </details>
         <small className="verify-note">{t("Verify weight, temperature and packaging before submission.","تحقق من الوزن والحرارة والتغليف قبل الإرسال.")}</small>
       </div>}
-      {guided ? <GuidedChecks key={revision} ai={ctx.ai} {...{d,t,edit,previewUrl}} categories={CATEGORIES} issues={previewSafetyIssues} onReady={setReviewing}/> : <>
+      {guided ? <GuidedChecks remove={remove} onExit={()=>correction?setGuided(false):start(false)} key={revision} ai={ctx.ai} {...{d,t,edit,previewUrl}} categories={CATEGORIES} issues={previewSafetyIssues} onReady={setReviewing}/> : <>
       <h2 className="lot-title">{t("Food lots","الأصناف")}</h2>
       {d.lots.map((l,i)=>({l,i})).sort((a,b)=>
           Number(!!correction?.eligible[a.l._originalIndex])-Number(!!correction?.eligible[b.l._originalIndex])
@@ -694,8 +731,9 @@ export default function Intake({ctx, correction}) {
             <label className="tick"><input type="checkbox" checked={l.resale} onChange={e => edit(i, {resale: e.target.checked})}/>{t("Resale authorized","البيع مصرح")}</label>
           </details>
 
+          <Declaration t={t} lot={l} change={v=>edit(i,v)}/>
           <label className="tick confirm-check">
-            <input type="checkbox" checked={l.checked} onChange={e => edit(i, {checked: e.target.checked})}/>
+            <input type="checkbox" disabled={l.allergen_status==="unknown"} checked={l.checked} onChange={e => edit(i, {checked: e.target.checked})}/>
             {t("Temperature, packaging & allergens verified","تم التحقق من الحرارة والتغليف والحساسية")}
           </label>
 
@@ -716,6 +754,7 @@ export default function Intake({ctx, correction}) {
       ))}
 
       </>}
+      {!guided&&<p>{t("Confirm every allergen declaration. Unverified items go to a supervisor. Only authorize resale with kitchen permission.","أكّد مسببات الحساسية. تُحال الأصناف غير المؤكدة للمشرف. البيع يتطلب إذن المطبخ.")}</p>}
       {(!guided || reviewing) && w.settings?.auto_approve_eligible !== false && (() => {
         const totalGrams = d.lots.reduce((sum, l) => sum + (Number(l.grams) || 0), 0);
         const allEligible = d.lots.every(l => previewSafetyIssues(l).length === 0) && totalGrams > 0 && totalGrams <= 100000;
@@ -724,7 +763,7 @@ export default function Intake({ctx, correction}) {
             {w.demo && w.partners.some(n=>n.kind==="farm" && n.approval) && <small>{t("For farm review, submit one produce lot from the quoted kitchen with automatic release off.","لمراجعة المزرعة أرسل صنف خضار أو فاكهة واحداً من المطبخ المحدد وأوقف الإفراج التلقائي.")}</small>}
             <label className="tick" style={{margin: 0}}>
               <input type="checkbox" checked={autoRelease} onChange={e => setAutoRelease(e.target.checked)}/>
-              <b>{t("Food Safety Agent: Auto-release & match if eligible (≤100 kg)","وكيل سلامة الغذاء: الإفراج التلقائي والتخصيص عند الأهلية (≤١٠٠ كغ)")}</b>
+              <b>{t("Send eligible food to partners automatically after safety checks (up to 100 kg)","أرسل الطعام المؤهل تلقائياً بعد فحوص السلامة حتى ١٠٠ كغ")}</b>
             </label>
             <small>
               {!autoRelease
@@ -740,25 +779,22 @@ export default function Intake({ctx, correction}) {
       })()}
 
       </div>
-      <div className="bar submit-bar">
-        {!correction && d.lots.some(l=>!l.name.trim() || !l.grams) && <small className="missing-field">
-          {t("Enter dish and weight","أدخل الصنف والوزن")}
-        </small>}
-        <strong>{d.lots.length} {d.lots.length===1 ? t("lot","صنف") : t("lots","أصناف")} · {kg(d.lots.reduce((sum,l)=>sum+Number(l.grams||0),0))} {t("kg","كغ")}</strong>
-        <Button type="button" onClick={() => patch({lots: [...d.lots, makeLot(kitchens.find(k => k.id === kitchenId) || defaultKitchen)]})}>
-          <Plus size={16}/>{t("Add lot","إضافة صنف")}
+      {(!guided||reviewing)&&<div className="bar submit-bar">
+        {invalid && <small role="status">{!invalid.name.trim()?t("Enter a dish name.","أدخل اسم الصنف."):invalid.grams<=0||invalid.grams>10000000||invalid._aiWeight?t("Enter a measured weight above 0 kg.","أدخل وزناً أكبر من صفر."):t("Confirm allergens for every item.","أكّد الحساسية لكل صنف.")}</small>}
+        <strong>{d.lots.length} {d.lots.length===1 ? t("item","صنف") : t("items","أصناف")} · {kg(d.lots.reduce((sum,l)=>sum+Number(l.grams||0),0))} {t("kg","كغ")}</strong>
+        <Button type="button" disabled={!!invalid||d.lots.length>=30} onClick={() => patch({lots: [...d.lots, makeLot(kitchens.find(k => k.id === kitchenId) || defaultKitchen)]})}>
+          <Plus size={16}/>{t("Add item","إضافة صنف")}
         </Button>
-        <Button type="submit" className="button" disabled={working || recording || (guided && !reviewing)}>
-          {(() => {
-            const totalGrams = d.lots.reduce((sum, l) => sum + (Number(l.grams) || 0), 0);
-            const willAuto = autoRelease && w.settings?.auto_approve_eligible !== false && d.lots.every(l => previewSafetyIssues(l).length === 0) && totalGrams > 0 && totalGrams <= 100000;
-            if (correction) return t("Review changes","مراجعة التعديلات");
-            return willAuto ? t("Submit & auto-release","إرسال وإفراج تلقائي") : t("Submit for safety review","إرسال لمراجعة السلامة");
-          })()}
+        <Button type="submit" aria-busy={ctx.busy} className="button" disabled={working||recording||!!invalid||ctx.busy}>
+          {ctx.busy?t("Submitting…","جار الإرسال…"):correction?t("Review changes","مراجعة التعديلات"):t("Submit rescue","إرسال طلب الإنقاذ")}
         </Button>
-      </div>
+      </div>}
     </form></div>
-
+    </>}
+    <Modal open={replace} title={t("Replace your draft?","استبدال المسودة؟")} onClose={()=>askReplace(false)}>
+      <p>{t("This replaces your current dishes and notes with a training sample.","سيحل المثال التدريبي محل الأصناف والملاحظات.")}</p>
+      <div className="actions"><Button onClick={()=>askReplace(false)}>{t("Cancel","إلغاء")}</Button><Button className="button" onClick={loadSample}>{t("Replace draft","استبدال المسودة")}</Button></div>
+    </Modal>
     <Modal open={!!reviewOffer} onClose={() => setReviewOffer(null)} title={t("Review changes","مراجعة التعديلات")}>
       {reviewOffer && (() => {
         const total = reviewOffer.lots.reduce((n,l) => n+l.grams,0);

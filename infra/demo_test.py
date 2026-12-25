@@ -86,7 +86,7 @@ with sync_playwright() as pw:
         expect(button("Explore by role")).to_be_visible()
         page.goto(base+"/intake")
         dialog = page.get_by_role("dialog")
-        button("POS import").click()
+        button("Paste from till / POS").click()
         page.locator("#pos-json").fill("{bad")
         button("Load lots").click()
         expect(dialog.get_by_role("alert")).to_be_visible()
@@ -145,9 +145,13 @@ with sync_playwright() as pw:
     with page.expect_popup() as popup:
         button("Try your own rescue").click()
     page=popup.value
+    expect(page.get_by_label("Halal",exact=True)).not_to_be_checked()
+    page.get_by_label("Halal",exact=True).check()
+    page.get_by_label("Allergen declaration").select_option("none")
     page.get_by_label("I verified the measurements",exact=False).check()
     button("Continue").click()
-    button("Submit for safety review").click()
+    button("Submit rescue").click()
+    button("View rescue").click()
     page.get_by_label("Vegetable rice",exact=True).select_option("release")
     page.get_by_label("Supervisor log / note").fill("DEMO")
     button("Confirm decisions").click()

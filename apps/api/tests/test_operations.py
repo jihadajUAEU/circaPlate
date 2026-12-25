@@ -100,6 +100,14 @@ class TestOperations(unittest.TestCase):
         with patch.dict(os.environ, DEMO_AI_DAILY_REQUESTS="0"):
             self.assertEqual(self.c.post("/api/extract",data={"note":"sample"}).status_code,429)
 
+    def test_allergen_declaration_blocks_unverified_release(self):
+        for declaration, names, eligible in [
+                ("unknown", [], False), ("none", ["milk"], False),
+                ("listed", [], False), ("none", [], True), ("listed", ["milk"], True)]:
+            lot = Offer.model_validate(dict(OFFER, lots=[dict(LOT, allergens=names,
+                                                               allergen_status=declaration)])).lots[0]
+            self.assertEqual(releaseable(lot.model_dump()), eligible)
+
     def test_demo_directory(self):
         from app.agents.workflow import ensure_defaults
         w = fresh(True,0)

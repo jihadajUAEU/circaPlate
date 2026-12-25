@@ -29,6 +29,7 @@ class Lot(Input):
     packaging: Literal["sealed", "covered", "open", "unknown"] = "unknown"
     expired: bool | None = None
     allergens: list[str] = []
+    allergen_status: Literal["listed", "none", "unknown"] | None = None
     checked: bool = False
     halal: bool = False
     vegetarian: bool = False
@@ -212,6 +213,12 @@ def safety_issues(lot):
     elif lot["expired"] is None:
         issues.append(dict(code="expiry_unknown", rule="DM-FC-4.2.1",
                            message="Use-by check is unknown — confirm item is in date."))
+    # Older records only have the kitchen verification flag. New submissions
+    # distinguish an explicit negative declaration from an unanswered question.
+    declaration = lot.get("allergen_status")
+    if declaration == "unknown" or (declaration and (declaration == "listed") != bool(lot["allergens"])):
+        issues.append(dict(code="allergens", rule="Kitchen verification",
+                           message="Confirm the allergen declaration before release."))
     if not lot["checked"]:
         issues.append(dict(code="unchecked", rule="EU-1169-2011",
                            message="Kitchen temperature, packaging & allergen check not confirmed."))
@@ -420,6 +427,8 @@ def request_checks(w, b, p, note, now, actor):
     check(type(index) is int and 0 <= index < len(b["lots"]), "Choose a lot")
     check(isinstance(fields, list) and 0 < len(fields) <= len(CHECK_FIELDS)
           and all(f in CHECK_FIELDS for f in fields), "Select kitchen checks")
+    if b["lots"][index].get("allergen_status") == "unknown" and "allergens" not in fields:
+        fields = [*fields, "allergens"]
     held = b
     if p.get("separate"):
         check(len(b["lots"]) > 1, "Nothing to separate")
@@ -458,9 +467,11 @@ def answer_checks(b, p, now, actor):
         if field in answers:
             check(type(answers[field]) in (int, float), "Enter a measured number")
     lot = b["lots"][req["index"]]
-    values = {k: lot[k] for k in Lot.model_fields}
+    values = {k: lot[k] for k in Lot.model_fields if k in lot}
     values.update(checked=False)
     values.update(answers)
+    if "allergens" in answers:
+        values["allergen_status"] = "listed" if answers["allergens"] else "none"
     lot.update(Lot.model_validate(values).model_dump())
     b.setdefault("answered_checks", []).append(dict(**req, answered=now, by=actor,
                                                     dish=lot["name"], answers=answers))
