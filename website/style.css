@@ -534,3 +534,8 @@ dialog::backdrop {
 [hidden] {
   display: none;
 }
+#validation{padding:clamp(40px,6vw,90px) 6%;background:#f1f4ff;color:#17254a}
+.proof-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:2rem;margin-top:2rem}
+.proof-grid article{border-top:2px solid #4862be;padding-top:1.3rem}
+.proof-grid strong{font-size:1.45rem}
+.proof-grid p{line-height:1.55;margin:1rem 0}

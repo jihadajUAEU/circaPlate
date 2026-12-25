@@ -117,7 +117,15 @@ ${signIn}</nav>${lang}<button id="toggle" aria-label="${t("Menu", "القائم�
 <div id="impact"><h3>${t("Impact calculator", "حاسبة الأثر")}</h3>
 <div class="inputs">${fields.map(([id, title, value, min, max]) => `<label>${title}<input type="number" id="${id}" min="${min}" max="${max}" value="${value}" step="${["cost", "kg"].includes(id) ? "0.01" : "1"}" required></label>`).join("")}</div>
 <output></output><small>${t("Monthly estimates assume all surplus is donated at 400 g per meal equivalent. Potential disposal savings exclude transport and handling.", "تقديرات شهرية بافتراض التبرع بكامل الفائض واحتساب ٤٠٠ غرام لكل وجبة مكافئة. لا تشمل الوفورات المحتملة تكاليف النقل والمناولة.")}</small></div></section>
-<section id="about"><div><h2>${t("Born in the UAE.<br><em>Built for the world.</em>", "انطلقنا من الإمارات.<br><em>لخدمة العالم.</em>")}</h2><p>${t("CircaPlate AI helps hotels, caterers and retailers coordinate collections and track what partners receive. Your team decides what to release.", "نساعد الفنادق وشركات التموين والمتاجر على تنسيق عمليات الجمع وتتبّع ما يستلمه الشركاء. فريقكم يقرر ما يمكن تسليمه.")}</p></div>${button}</section>
+<section id="validation">
+  <h2>${t("What the demo proves","ما تثبته المحاكاة")}</h2>
+  <div class="proof-grid">
+    <article><strong>38 / 42 ${t("kg","كغ")}</strong><p>${t("Three simulated receipts confirm 30 kg donated and 8 kg sold. The 4 kg on hold stays out of the total.","تؤكد ثلاثة إيصالات محاكاة التبرع بـ٣٠ كغ وبيع ٨ كغ. تبقى ٤ كغ معلقة خارج الإجمالي.")}</p></article>
+    <article><strong>${t("75 meal equivalents","٧٥ وجبة مكافئة")}</strong><p>${t("We divide donated weight by 400 g. A separate processor receipt can account for the final 4 kg without adding meals.","نقسم وزن التبرعات على ٤٠٠ غرام. يمكن احتساب آخر ٤ كغ بإيصال معالجة منفصل دون إضافة وجبات.")}</p></article>
+    <article><strong>${t("Next up · Field pilot","الخطوة التالية · تجربة ميدانية")}</strong><p>${t("We’re inviting UAE kitchens and receiving partners to measure handoff time, missed pickups and confirmed weight in a 30-day pilot.","ندعو المطابخ والشركاء في الإمارات لقياس زمن التسليم وعمليات الجمع الفائتة والوزن المؤكد في تجربة لمدة ٣٠ يوماً.")}</p>${button}</article>
+  </div>
+</section>
+<section id="about"><div><h2>${t("Born in the UAE.<br><em>Built for the world.</em>", "انطلقنا من الإمارات.<br><em>لخدمة العالم.</em>")}</h2><p>${t("CircaPlate AI helps hotels, caterers and retailers coordinate collections and track what partners receive. Your team decides what to release.", "نساعد الفنادق وشركات التموين والمتاجر على تنسيق عمليات الجمع وتتبّع ما يستلمه الشركاء. فريقكم يقرر ما يمكن تسليمه.")}</p><p><strong>${t("Jihad Aravassery · Founder · Dubai","جهاد أرافاسيري · المؤسس · دبي")}</strong></p></div>${button}</section>
 <footer>${logo}<nav>${menu}</nav>${lang}</footer>
 <dialog aria-labelledby="title"><button id="close" aria-label="${t("Close", "إغلاق")}">${icon("x")}</button><h3 id="title">${t("Let’s work together", "لنعمل معاً")}</h3>
 <form><label>${t("I’m interested in", "أرغب في")}<select name="interest"><option>${t("A 30-day pilot", "تجربة لمدة ٣٠ يوماً")}</option><option>${t("Becoming a partner", "الانضمام كشريك")}</option></select></label>

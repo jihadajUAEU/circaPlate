@@ -1,8 +1,9 @@
 const locations=[
-  ["shelter-a","Shelter A","ملجأ أ",65],
-  ["shelter-b","Shelter B","ملجأ ب",151],
-  ["shelter-c","Shelter C","ملجأ ج",237],
-  ["b2b-canteen-1","Canteen","المقصف",323],
+  ["shelter-a","Shelter A","ملجأ أ",40],
+  ["shelter-b","Shelter B","ملجأ ب",114],
+  ["shelter-c","Shelter C","ملجأ ج",188],
+  ["b2b-canteen-1","Canteen","المقصف",262],
+  ["compost-1","Processor","المعالج",336],
 ];
 export function RouteBoard({batch,index,t}){
   const explanations=[
@@ -14,7 +15,9 @@ export function RouteBoard({batch,index,t}){
     ["Partners confirmed their allocations. No receipt has been counted yet.","أكد المستلمون الحصص ولم يسجل الاستلام بعد."],
     ["Each accepted allocation now has a transport booking and separate handoff codes.","لكل حصة حجز نقل ورموز تسليم مستقلة."],
     ["Pickup is recorded. Impact waits for the receiving partners to confirm weight.","تم الجمع وبانتظار تأكيد الوزن من المستلمين."],
-    ["30 kg donated and 8 kg sold. The 4 kg dairy hold remains outside the confirmed total.","تم التبرع بـ٣٠ كغ وبيع ٨ كغ وتبقى ٤ كغ ألبان معلقة."]
+    ["30 kg donated and 8 kg sold. The 4 kg dairy hold remains outside the confirmed total.","تم التبرع بـ٣٠ كغ وبيع ٨ كغ وتبقى ٤ كغ ألبان معلقة."],
+    ["The kitchen reports expired dairy. A simulated reviewer restricts it to Tier 3. An offer is still worth zero confirmed kg.","أبلغ المطبخ عن انتهاء الصلاحية. خصص المراجع الألبان للمعالجة فقط ولا يحتسب العرض قبل الاستلام."],
+    ["The processor confirmed 4 kg. All 42 kg now have receipts. Only donated rice counts toward meals.","أكد المعالج استلام ٤ كغ واكتملت إيصالات ٤٢ كغ. يُحتسب الأرز المتبرع به وحده ضمن الوجبات."]
   ];
   return <section className="route-board">
     <div className="bar"><b>{t("Dubai · Route simulation","دبي · محاكاة المسارات")}</b><small>{t("Illustrative routes","مسارات توضيحية")}</small></div>
@@ -29,7 +32,7 @@ export function RouteBoard({batch,index,t}){
       {locations.map(([id,en,ar,y])=>{
         const l=batch?.legs.find(l=>l.partner===id && l.status!=="cancelled");
         const full=index>=4 && id==="shelter-a";
-        const color=full?"#ffa997":l?"#78d5ff":"#a3b7d4";
+        const color=l?.status==="received"?"#ffc463":full?"#ffa997":l?"#78d5ff":"#a3b7d4";
         return <g key={id}>
           <path className={l?"moving-route":""} d={"M130 190 C255 190 245 "+y+" 373 "+y} fill="none" stroke={color} strokeWidth={l?5:2} opacity={l?1:full?.55:.22}/>
           <circle cx="373" cy={y} r="11" fill={color} stroke="#14274d" strokeWidth="4"/>

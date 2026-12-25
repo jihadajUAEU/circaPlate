@@ -58,3 +58,18 @@
 .live-controls button{flex:1 1 auto}
 .live-room .tour-metrics>div{overflow-wrap:anywhere}
 }
+.live-room .live-controls{position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:3;flex-wrap:wrap;gap:8px}
+.live-controls select{min-height:44px;width:auto;max-width:100%}
+.live-room .try-ai{background:#ffc463;color:#102447;border-color:#ffc463;font-weight:700}
+.live-room .tour-metrics{position:static}
+.live-room .opening{font-size:clamp(17px,1.5vw,21px);line-height:1.45;margin:0}
+.live-room .live-title{margin:10px 0}
+.live-ai,.rescue-result{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-radius:16px;background:var(--paper);padding:18px;border:1px solid var(--line)}
+.live-ai>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.live-ai label{flex:1 1 250px}
+.live-ai input{width:100%;display:block}
+.live-ai>small,.live-ai>div{flex-basis:100%}
+.rescue-result{justify-content:space-between;color:white;background:#102447}
+.rescue-result strong,.rescue-result a{color:#ffc463}
+.rescue-result strong{font-size:1.4rem}
+@media(max-width:700px){.live-controls select{flex:auto}.live-room .live-controls{position:static}.live-grid .live-panel{order:-1}.live-room{padding-top:10px}.live-room .tour{gap:9px}}
