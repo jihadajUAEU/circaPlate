@@ -29,7 +29,7 @@ export function WeightBar({values, colors}) {
 }
 
 export function Receipt({b, t, setError}) {
-  const {total, received} = b.metrics;
+  const {total, received} = b.consolidated||b.metrics;
   const parts = Object.entries(b.without_receipt || {});
   async function download() {
     try {
@@ -41,6 +41,9 @@ export function Receipt({b, t, setError}) {
     } catch (e) { setError(e.message); }
   }
   return <div className="receipt">
+    {b.consolidated && <><b>{t("Live Rescue · original and linked receipts","الإنقاذ المباشر · الإيصالات المرتبطة")}</b>
+      <span>{b.consolidated.meals} {t("meal equivalents","وجبة مكافئة")} · {b.consolidated.receipts.length} {t("receipts","إيصالات")}</span>
+      {b.consolidated.links.slice(1).map(id=><Link key={id} href={"/rescues/"+id}>{t("Linked dairy review","مراجعة الألبان")} · {id}</Link>)}</>}
     <i className="ring" style={{"--portion":(100*received/total)+"%"}}/><strong className="quantity">{kg(received)} {t("of","من")} {kg(total)} {t("kg","كغ")}</strong>
     <small>{t("Received","المستلم")} · {(100 * received / total).toFixed(1)}% {t("confirmed diversion","نسبة التحويل المؤكدة")}</small>
     <WeightBar values={[received, total - received]}/>

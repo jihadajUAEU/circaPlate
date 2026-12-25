@@ -27,11 +27,18 @@ with sync_playwright() as pw:
         dialog = page.locator(".tour")
         expect(dialog).to_be_visible()
         if width == 1440:
+            page.set_viewport_size({"width":1366,"height":768})
+            button("Presentation mode").click()
+            expect(button("Exit presentation")).to_be_visible()
             for i in range(3):
                 button("Next step").click()
             button("Simulate Shelter A full").click()
             expect(dialog).to_contain_text("planner reassigned")
             shot("replan")
+            for selector in [".sample-chat",".route-board p"]:
+                bounds = page.locator(selector).bounding_box()
+                assert bounds["y"]+bounds["height"] <= 768, bounds
+            button("Exit presentation").click()
         button("Play automatically").click()
         expect(button("Download impact PDF")).to_be_visible(timeout=95000)
         expect(dialog).to_contain_text("38 / 42 kg")
@@ -48,6 +55,12 @@ with sync_playwright() as pw:
         expect(dialog).to_contain_text("75 meal equivalents")
         expect(dialog).to_contain_text("100.0%")
         shot("processor")
+        with page.expect_popup() as dashboard:
+            button("View this rescue in dashboard").click()
+        detail = dashboard.value
+        expect(detail.locator(".receipt").first).to_contain_text("75 meal equivalents")
+        expect(detail.locator(".receipt").first).to_contain_text("42 of 42 kg")
+        detail.close()
         button("Try live AI").click()
         expect(page.get_by_label("Voice memo")).to_be_visible()
         shot("preview")
@@ -115,4 +128,30 @@ with sync_playwright() as pw:
         assert not errors, errors
         print("PASS demo",width)
         page.close()
+    page = browser.new_page()
+    page.goto(base+"/live")
+    for choice, message in [("Accept 10 kg","12 kg reassigned"), ("Accept 22 kg","accepted all 22 kg")]:
+        for i in range(3):
+            button("Next step").click()
+        button(choice).click()
+        expect(page.locator(".live-panel h2")).to_contain_text(message)
+        button("Restart").click()
+    page.route("**/api/extract", lambda route:route.fulfill(json={
+        "scene_summary":"Vegetable rice","trays":[{"name":"Vegetable rice","weight_kg":6,
+        "temp_c":65,"hours_held":1,"packaging":"sealed","expired":False,"halal_likely":True}]}))
+    button("Try live AI").click()
+    page.get_by_label("Kitchen note").fill("6 kg vegetable rice")
+    button("Analyze with Azure AI").click()
+    with page.expect_popup() as popup:
+        button("Try your own rescue").click()
+    page=popup.value
+    page.get_by_label("I verified the measurements",exact=False).check()
+    button("Continue").click()
+    button("Submit for safety review").click()
+    page.get_by_label("Vegetable rice",exact=True).select_option("release")
+    page.get_by_label("Supervisor log / note").fill("DEMO")
+    button("Confirm decisions").click()
+    button("Simulate delivery").click()
+    expect(page.locator(".receipt").first).to_contain_text("6 of 6 kg")
+    print("PASS shelter responses and guided AI handoff with fixture")
     browser.close()

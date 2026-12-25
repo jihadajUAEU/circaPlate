@@ -5,7 +5,7 @@ const locations=[
   ["b2b-canteen-1","Canteen","المقصف",262],
   ["compost-1","Processor","المعالج",336],
 ];
-export function RouteBoard({batch,index,t}){
+export function RouteBoard({batch,index,t,response}){
   const explanations=[
     ["Follow a 42 kg kitchen surplus through safety checks, assignment and handoff.","تتبّع ٤٢ كغ من المطبخ إلى المستلم."],
     ["Two items enter review. The safety rules check each item independently.","يفحص النظام كل صنف على حدة."],
@@ -19,6 +19,9 @@ export function RouteBoard({batch,index,t}){
     ["The kitchen reports expired dairy. A simulated reviewer restricts it to Tier 3. An offer is still worth zero confirmed kg.","أبلغ المطبخ عن انتهاء الصلاحية. خصص المراجع الألبان للمعالجة فقط ولا يحتسب العرض قبل الاستلام."],
     ["The processor confirmed 4 kg. All 42 kg now have receipts. Only donated rice counts toward meals.","أكد المعالج استلام ٤ كغ واكتملت إيصالات ٤٢ كغ. يُحتسب الأرز المتبرع به وحده ضمن الوجبات."]
   ];
+  if(response==="take_all")explanations[4]=["A accepts 22 kg. B keeps 16 kg. Both shelters cover the rice, so no sale is needed.","قبل أ ٢٢ كغ وتبقى حصة ب ١٦ كغ ولا حاجة للبيع."];
+  if(response==="take_ten")explanations[4]=["A can store only 10 kg. C takes the remaining 12 kg. B keeps its 16 kg.","يستوعب أ ١٠ كغ فقط. انتقلت ١٢ كغ إلى ج وبقيت حصة ب ١٦ كغ."];
+  if(response && response!=="reroute")explanations[8]=["Shelters received all 38 kg of rice. The 4 kg of dairy still needs a decision.","استلمت الملاجئ ٣٨ كغ من الأرز وتبقى ٤ كغ من الألبان للمراجعة."];
   return <section className="route-board">
     <div className="bar"><b>{t("Dubai · Route simulation","دبي · محاكاة المسارات")}</b><small>{t("Illustrative routes","مسارات توضيحية")}</small></div>
     <svg viewBox="0 0 580 380" aria-hidden="true" direction="ltr">
@@ -31,7 +34,7 @@ export function RouteBoard({batch,index,t}){
       <path d="M260 -20L236 114L300 235L236 400M-20 301L253 273L609 50" stroke="#728fbb" strokeWidth="6" opacity=".5" fill="none"/>
       {locations.map(([id,en,ar,y])=>{
         const l=batch?.legs.find(l=>l.partner===id && l.status!=="cancelled");
-        const full=index>=4 && id==="shelter-a";
+        const full=response==="reroute" && id==="shelter-a";
         const color=l?.status==="received"?"#ffc463":full?"#ffa997":l?"#78d5ff":"#a3b7d4";
         return <g key={id}>
           <path className={l?"moving-route":""} d={"M130 190 C255 190 245 "+y+" 373 "+y} fill="none" stroke={color} strokeWidth={l?5:2} opacity={l?1:full?.55:.22}/>

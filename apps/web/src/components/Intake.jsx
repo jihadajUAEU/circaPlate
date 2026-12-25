@@ -112,7 +112,7 @@ export default function Intake({ctx, correction}) {
   const [posError,setPosError] = useState("");
   const [posText, setPosText] = useState("");
   const [customAllergen, setCustomAllergen] = useState({});
-  const [autoRelease, setAutoRelease] = useState(w.settings?.auto_approve_eligible !== false);
+  const [autoRelease, setAutoRelease] = useState(!new URLSearchParams(location.search).has("liveAI") && w.settings?.auto_approve_eligible !== false);
 
   const fileInput = useRef(null);
   const cameraInput = useRef(null);
@@ -121,6 +121,16 @@ export default function Intake({ctx, correction}) {
 
   useEffect(() => {
     const saved = sessionStorage.getItem(key);
+    const incoming = w.demo && !correction && sessionStorage.practice && sessionStorage.getItem("liveDraft:"+sessionStorage.practice);
+    if (incoming && !saved) {
+      const draft = JSON.parse(incoming);
+      setAnalysis(draft);
+      applyAnalysis(draft);
+      setAutoRelease(false);
+      setReady(true);
+      sessionStorage.removeItem("liveDraft:"+sessionStorage.practice);
+      return;
+    }
     if (correction) {
       const {site, lat, lng, minutes, budget, lots, photo_url = "", analysis_summary = ""} = correction;
       const match = kitchens.find(k => k.name === site);
@@ -415,7 +425,7 @@ export default function Intake({ctx, correction}) {
         }}>{t("Undo","تراجع")}</Button>
       </div>)}
     </section>}
-    {w.demo && !correction && new URLSearchParams(location.search).has("liveAI") && <section className="ops"><h2>{t("Live AI intake","إدخال بالذكاء الاصطناعي")}</h2><p>{t("Add a photo, recording or note. Analyze it, verify each reading, then submit for review. This is a separate demo rescue.","أضف صورة أو تسجيلاً أو ملاحظة ثم تحقق من القياسات وأرسل للمراجعة في تجربة منفصلة.")}</p><a href="/live">{t("Back to simulation","العودة للمحاكاة")}</a></section>}
+    {w.demo && !correction && new URLSearchParams(location.search).has("liveAI") && <section className="ops"><h2>{t("Live AI intake","إدخال بالذكاء الاصطناعي")}</h2><p>{t("Add a photo, recording or note. Analyze it, verify each reading, then submit for review. This separate practice uses real routing rules and simulated delivery. Automatic release starts off here.","أضف صورة أو تسجيلاً أو ملاحظة ثم تحقق من القياسات وأرسل للمراجعة في تجربة منفصلة مع محاكاة التسليم. الإفراج التلقائي معطل مبدئياً.")}</p><a href="/live">{t("Back to simulation","العودة للمحاكاة")}</a></section>}
     {w.demo && !correction && (
       <div className="bar hint">
         {(note || d.lots.some(l=>l.name || l.grams)) && <small>{t("Draft saved in this tab","تم حفظ المسودة في علامة التبويب")}</small>}

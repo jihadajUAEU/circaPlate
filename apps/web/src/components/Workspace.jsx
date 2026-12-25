@@ -721,6 +721,13 @@ export default function Workspace() {
         {error && <div className="alert" role="alert">{error} <Button type="button" onClick={load}>{t("Refresh","تحديث")}</Button>{!w && <Button type="button" onClick={() => changeKey("")}>Demo</Button>}</div>}
         {blocked ? <section role="alert"><h2>{t("Unavailable for this role","غير متاح لهذا الدور")}</h2><Link href="/">{t("Return to overview","العودة للرئيسية")}</Link></section> : w ? <fieldset disabled={busy}>
           {w.demo && (!section || section==="reports") && <DemoTools ctx={ctx}/>}
+          {w.demo && w.role==="demo" && currentBatch?.status==="awaiting_recipient" &&
+            sessionStorage.practice && sessionStorage.practice===sessionStorage.customRescue &&
+            currentBatch.legs.length>0 && currentBatch.legs.every(l=>l.status==="offered") && !currentBatch.lots.some(l=>l.left>0) &&
+            <section className="ops"><h2>{t("Review the proposed routes","راجع المسارات المقترحة")}</h2>
+            {currentBatch.legs.map(l=><p key={l.id}>{l.name} · {kg(Object.values(l.split).reduce((n,g)=>n+g,0))} {t("kg","كغ")}</p>)}
+            <p>{t("Practice only. Simulate partner acceptance, booking, pickup and delivery for these offers. No messages are sent.","للتدريب فقط. محاكاة القبول والحجز والجمع والتسليم بلا رسائل.")}</p>
+            <Button onClick={()=>act("walkthrough",{step:"deliver_reviewed"})}>{t("Simulate delivery","محاكاة التسليم")}</Button></section>}
           {section === "settings" ? <SettingsView key={w.role} ctx={ctx} health={health} changeKey={changeKey} onResetRequest={() => setConfirmReset(true)}/>
             : section === "network" ? <Network ctx={ctx}/>
             : section === "intake" ? <Intake ctx={ctx}/>
