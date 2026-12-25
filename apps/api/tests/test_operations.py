@@ -223,6 +223,22 @@ class TestOperations(unittest.TestCase):
             self.assertEqual(sum(next(l for l in parent["legs"] if l["partner"]=="shelter-a")["split"].values()), amount)
             self.assertTrue(all(l["status"]=="booked" for l in parent["legs"]))
 
+    def test_exercise_isolation(self):
+        self.send("reset",403)
+        self.c.headers["x-demo-role"]="admin"
+        self.send("reset",403)
+        del self.c.headers["x-demo-role"]
+        bid=self.send("walkthrough",step="circular",interactive=True)["id"]
+        for name in ("safety","match","reroute"):
+            self.send("walkthrough",step=name)
+        state=self.state()
+        self.assertEqual(state["exercise"]["id"],bid)
+        self.assertEqual(state["exercise"]["response"],"reroute")
+        self.assertEqual(sum(b["budget"] for b in state["batches"]),18000)
+        self.assertEqual(self.c.get("/api/impact").json()["timezone"],"Asia/Dubai")
+        self.c.headers["x-demo-role"]="recipient"
+        self.assertNotIn("exercise",self.state())
+
     def test_demo_history(self):
         self.send("walkthrough", step="practice")
         rows = [b for b in self.state()["batches"] if "illustration" in b]

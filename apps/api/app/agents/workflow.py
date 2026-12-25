@@ -212,7 +212,7 @@ def can_agent_release(b):
         issues = safety_issues(lot)
         if issues:
             return False, f"{lot['name']}: {issues[0]['message']}"
-    return True, "All lots passed HACCP checks (≤100 kg)."
+    return True, "Recorded checks complete (≤100 kg)."
 
 
 def run_safety_agent(w, b, now, *, plan_routes=None):
@@ -222,7 +222,7 @@ def run_safety_agent(w, b, now, *, plan_routes=None):
     for lot in b["lots"]:
         lot["decision"] = "release"
     log(b, now, "decisions_recorded",
-        "Auto-released: all lots passed HACCP checks (DM-FC-4.2.1 · DM-FC-4.3.4 · EU-1169-2011)",
+        "Auto-released using recorded checks (DM-FC-4.2.1 · DM-FC-4.3.4 · EU-1169-2011)",
         actor="Food Safety Agent")
     (plan_routes or allocate)(w, b, now)
 

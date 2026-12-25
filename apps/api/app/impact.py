@@ -1,18 +1,23 @@
 """Receipt-based impact. Optional user assumptions never change ledger data."""
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import datetime
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from io import BytesIO
 from reportlab.pdfgen.canvas import Canvas
 from app.agents.workflow import metrics, without_receipt, CLOSED
 
 
 def summarize(w, period, carbon, value):
+    try:
+        zone = ZoneInfo(w["settings"].get("timezone","UTC"))
+    except (ValueError, ZoneInfoNotFoundError):
+        zone = ZoneInfo("UTC")
     groups = defaultdict(lambda: dict(offered=0, received=0, pending=0, closed=0))
     kitchens, recipients, outcomes = defaultdict(int), defaultdict(int), defaultdict(int)
     total = dict(offered=0, received=0, closed=0, settled=0, pending=0, unverified=0,
                  donated=0, sold=0, recycled=0, feed=0, transport=0)
     for b in w["batches"].values():
-        date = datetime.fromtimestamp(b["created"], timezone.utc)
+        date = datetime.fromtimestamp(b["created"], zone)
         bucket = date.strftime({"day":"%Y-%m-%d","week":"%G-W%V","month":"%Y-%m"}[period])
         m = metrics(b)
         completed = b["status"] == "completed"
@@ -36,7 +41,7 @@ def summarize(w, period, carbon, value):
                 recipients[leg["name"]] += leg["received"]
     total["diversion"] = round(100*total["settled"]/total["closed"],1) if total["closed"] else None
     total["food"] = total["donated"] + total["sold"]
-    return dict(total=total, periods=dict(sorted(groups.items(), reverse=True)), kitchens=kitchens,
+    return dict(timezone=zone.key, total=total, periods=dict(sorted(groups.items(), reverse=True)), kitchens=kitchens,
                 recipients=recipients, reasons=outcomes, currency=w["settings"]["currency"],
                 carbon=carbon*total["food"]/1000 if carbon is not None else None,
                 value=value*total["sold"]/1000 if value is not None else None)
@@ -46,7 +51,7 @@ def pdf_report(data, demo, period, carbon, value):
     stream = BytesIO()
     pdf = Canvas(stream)
     m = data["total"]
-    lines = ["Confirmed receipts by submission "+period+" (UTC) · all dates",
+    lines = ["Confirmed receipts by submission "+period+" ("+data["timezone"]+") · all dates",
              "Offered: %.3f kg    Received: %.3f kg    Pending: %.3f kg" %
              tuple(m[k]/1000 for k in ("offered","received","pending")),
              "Unconfirmed on closed cases: %.3f kg" % (m["unverified"]/1000),

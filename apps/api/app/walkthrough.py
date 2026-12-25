@@ -1,4 +1,4 @@
-"""Simulated inputs, real ledger transitions. Only available in disposable demo workspaces."""
+"""Shared scenarios for the player and interactive dashboard. Only available in disposable demo workspaces."""
 from app.agents.workflow import Offer, new_batch, check, fresh, metrics, releaseable
 from app.agents.orchestration import transition
 

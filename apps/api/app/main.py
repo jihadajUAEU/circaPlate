@@ -181,6 +181,8 @@ def snapshot(w, role, partner, actor, now, members=None):
     nodes = [dict(n, state="unconfirmed") if n["until"] <= now else n.copy()
              for n in w["partners"].values() if not limited or n["id"] == partner]
     for n in nodes:
+        if n["state"]=="available" and not n["free"]:
+            n["state"]="full"
         if role not in ("demo","admin","supervisor","operations") and n.get("approval"):
             n["approval"] = True
         if role not in ("admin", "operations"):
@@ -197,6 +199,9 @@ def snapshot(w, role, partner, actor, now, members=None):
                   (role == "recipient" and m["partner"] == partner)],
         version=w["version"], now=now, permissions=perms,
     )
+    if w["demo"] and role == "demo" and w.get("exercise"):
+        payload["exercise"] = dict(id=w["exercise"], response=w.get("response"), feed=w.get("feed_choice"),
+                                   produce=w.get("produce_case"), scenario=w.get("tour_type","intake"))
     if w["demo"]:
         payload["demo_partners"] = [dict(id=p["id"], name=p["name"], tier=p["tier"]) for p in w["partners"].values()]
     if role in ("demo","admin","operations"):
@@ -275,6 +280,8 @@ async def actions(request: Request, data: dict):
     check(isinstance(action, str) and isinstance(rid, str) and 8 <= len(rid) <= 100, "Missing request ID")
     if action == "walkthrough" and (role != "demo" or not key.startswith("demo:")):
         raise HTTPException(403, "Demo only")
+    if action == "reset" and (role != "admin" or not request.headers.get("authorization")):
+        raise HTTPException(403, "Signed-in demo administrator required")
     if action == "member":
         check(role in ("admin", "demo"), "Admin access required")
         org_id = key.removeprefix("org:")
@@ -308,11 +315,17 @@ async def actions(request: Request, data: dict):
         bid = data.get("batch")
         if action == "reset":
             check(w["demo"] and role in ("demo", "admin"), "Reset is demo only")
+            w.clear()
             w.update(fresh(True, now))
             w["version"] = data["version"]
         elif action == "walkthrough":
             from app.walkthrough import advance
-            bid = advance(w, data.get("step"), now, bid)
+            step = data.get("step")
+            bid = advance(w, step, now, bid)
+            if step in ("circular","intake","farm_start") and data.get("interactive") is True:
+                w["exercise"] = bid
+            if step in ("take_all","take_ten","reroute") and w.get("exercise") == bid:
+                w["response"] = step
         elif action == "capacity":
             check(role == "recipient" and partner in w["partners"], "Recipient required")
             node = w["partners"][partner]
