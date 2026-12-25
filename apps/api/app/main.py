@@ -138,6 +138,9 @@ def snapshot(w, role, partner, actor, now, members=None):
                    agent_eligible=agent_ok and bool(w["settings"].get("auto_approve_eligible", True)),
                    agent_reason=agent_msg if w["settings"].get("auto_approve_eligible", True) else "Auto-release disabled in workspace settings.")
         row.pop("_graph", None)
+        if role == "demo" and w["demo"] and w.get("scenario") == b["id"] and b["status"] == "completed":
+            from app.receipt import summary
+            row["consolidated"] = summary(w,b)
         if role in ("demo", "admin", "operations"):
             row["dispatch_options"] = dispatch_options(w, b, now)
         if role not in ("demo", "admin", "chef", "supervisor"):
@@ -364,7 +367,7 @@ async def check_reading(request: Request, audio: UploadFile):
 
 @app.post("/api/extract")
 async def extract(request: Request, note: str = Form(""), photo: UploadFile | None = None,
-                  audio: UploadFile | None = None, site: str = Form("")):
+                  audio: UploadFile | None = None, site: str = Form(""), preview: bool = Form(False)):
     key, role, _, _ = await identity(request)
     permit(role, "submit")
     check(note.strip() or photo or audio, "Provide a note, photo or audio")
@@ -391,7 +394,7 @@ async def extract(request: Request, note: str = Form(""), photo: UploadFile | No
     draft = outputs["vision"]
     transcript = outputs["voice"][0] if sound else ""
     photo_url = ""
-    if clean_bytes:
+    if clean_bytes and not preview:
         photo_url = await upload_rescue_photo(f"intake-{uid()[:10]}", clean_bytes) or ""
     elapsed_ms = int((time.perf_counter() - t0) * 1000)
     return dict(
@@ -645,6 +648,9 @@ async def report(bid: str, request: Request):
     async with ledger.lock(key, int(time.time())) as w:
         b = w["batches"].get(bid)
         check(b and b["status"] == "completed", "Reconcile outstanding lots first")
+        if w["demo"] and w.get("scenario") == bid and b.get("separated"):
+            from app.receipt import render, summary
+            return Response(render(summary(w,b)),media_type="application/pdf",headers={"Cache-Control":"private, no-store"})
         m = metrics(b)
         from reportlab.pdfgen.canvas import Canvas
         stream = BytesIO()

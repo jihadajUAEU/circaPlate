@@ -114,6 +114,16 @@ class TestOperations(unittest.TestCase):
                     self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(sum(x["metrics"]["received"] for x in self.state()["batches"]), 38000)
         self.assertTrue(self.c.get("/api/report/"+bid).content.startswith(b"%PDF"))
+        def report():
+            return next(x["consolidated"] for x in self.state()["batches"] if x["id"] == bid)
+        self.assertEqual((report()["total"],report()["pending"],report()["confirmed"]), (42000,4000,90.5))
+        self.send("walkthrough",422,step="recover")
+        self.send("walkthrough",step="processor")
+        self.assertEqual(report()["recycled"],0)
+        self.send("walkthrough",step="recover")
+        self.assertEqual((report()["meals"],report()["confirmed"],report()["recycled"]), (75,100,4000))
+        self.assertEqual(len(report()["receipts"]),4)
+        self.send("walkthrough",422,step="recover")
         self.send("walkthrough", 422, step="practice")
 
     def test_practice(self):

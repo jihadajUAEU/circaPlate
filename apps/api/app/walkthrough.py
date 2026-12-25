@@ -1,5 +1,5 @@
 """Simulated inputs, real ledger transitions. Only available in disposable demo workspaces."""
-from app.agents.workflow import Offer, new_batch, check, fresh
+from app.agents.workflow import Offer, new_batch, check, fresh, metrics, releaseable
 from app.agents.orchestration import transition
 
 
@@ -35,7 +35,8 @@ def advance(w, step, now):
                 for action in ("accept", "book", "pickup", "receive")[:4-i*2]:
                     handoff(b, action)
         b = submit("Vegetable rice", 38000, True)
-        w["scenario"] = b["id"]
+        if step == "intake":
+            w["scenario"] = b["id"]
     else:
         check(w.get("scenario") in w["batches"], "Start a simulation first")
         b = w["batches"][w["scenario"]]
@@ -49,6 +50,27 @@ def advance(w, step, now):
             leg = next((l for l in b["legs"] if l["partner"] == "shelter-a" and l["status"] == "offered"), None)
             check(leg, "No open offer at Shelter A")
             run(b, "full", leg=leg["id"])
+        elif step in ("processor", "recover"):
+            check(b["status"] == "completed" and len(b.get("separated", [])) == 1, "Complete the rice delivery first")
+            held = w["batches"][b["separated"][0]]
+            check(held.get("parent") == b["id"] and held["deadline"] > now, "Restart this scenario")
+            if step == "processor":
+                check(held["status"] == "correction" and held.get("kitchen_request"), "Already reviewed")
+                run(held, "answer_checks", question=held["kitchen_request"]["id"],
+                    answers=dict(temp=12, hours=4, packaging="sealed", expired=True, checked=True))
+                check(not releaseable(held["lots"][0]), "Review the updated reading")
+                # Reassign unused simulated transport funds, never duplicate the budget.
+                transfer = b["budget"] - metrics(b)["cost"]
+                b["budget"] -= transfer
+                held["budget"] += transfer
+                run(held, "review", decisions=["recycle"], note="Simulated reviewer: processing only")
+                check(held["legs"] and all(l["tier"] == 3 for l in held["legs"]), "Processor unavailable")
+            else:
+                check(held["status"] == "awaiting_recipient" and all(l["tier"] == 3 for l in held["legs"]),
+                      "Processor approval required")
+                for action in ("accept", "book", "pickup", "receive"):
+                    handoff(held, action)
+                check(held["status"] == "completed", "Processor receipt missing")
         elif step in ("accept", "book"):
             handoff(b, step)
         else:
