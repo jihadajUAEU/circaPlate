@@ -147,7 +147,10 @@ with sync_playwright() as p:
         dialog.get_by_role("button", name="Confirm", exact=True).click()
         expect(page.get_by_text("Completed", exact=True)).to_be_visible()
         expect(page.get_by_text("Confirmed receipts: 29 kg")).to_be_visible()
-        expect(page.get_by_text("0 active routes", exact=False)).to_be_visible()
+        # Verify each route in the decision view after reconciliation.
+        decisions = page.locator(".case-head .decisions")
+        expect(decisions.get_by_text("Received", exact=False)).to_have_count(2)
+        expect(decisions.get_by_text("Excluded", exact=True)).to_be_visible()
         capture("completed")
         page.goto(base + "/reports")
         for label in ["29 of 42 kg", "13 kg without receipt", "Retained by kitchen",
