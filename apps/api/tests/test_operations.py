@@ -51,6 +51,30 @@ class TestOperations(unittest.TestCase):
         self.send("review", batch=self.bid, decisions=["release"], note="H-101")
         return self.state()["batches"][0]
 
+    def test_walkthrough(self):
+        for step in ("intake", "safety", "match", "reroute", "accept", "book"):
+            bid = self.send("walkthrough", step=step)["id"]
+            b = next(x for x in self.state()["batches"] if x["id"] == bid)
+            if step == "match":
+                self.assertEqual(sorted(sum(l["split"].values()) for l in b["legs"]), [16000, 22000])
+        self.assertTrue(any(l["status"] == "cancelled" for l in b["legs"]))
+        for phase in ("pickup", "dropoff"):
+            for leg in b["legs"]:
+                if leg["status"] != "cancelled":
+                    r = self.c.post("/api/scan/"+leg[phase], json=dict(confirm=True, grams=sum(leg["split"].values())))
+                    self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(sum(x["metrics"]["received"] for x in self.state()["batches"]), 38000)
+        self.assertTrue(self.c.get("/api/report/"+bid).content.startswith(b"%PDF"))
+        self.send("walkthrough", 422, step="practice")
+
+    def test_practice(self):
+        self.c.headers["x-demo-role"] = "recipient"
+        self.send("walkthrough", 403, step="practice")
+        del self.c.headers["x-demo-role"]
+        self.send("walkthrough", step="practice")
+        self.assertEqual({x["status"] for x in self.state()["batches"]},
+                         {"review","awaiting_recipient","booked","completed"})
+
     def test_check_transcript_is_a_suggestion_only(self):
         with patch("app.main.transcribe_voice_note", return_value=("٦٧", "ar", 780, None)):
             r = self.c.post("/api/check-reading", files={"audio": ("a.webm", b"fixture")})

@@ -156,7 +156,8 @@ def snapshot(w, role, partner, actor, now, members=None):
         batches=cases, partners=nodes,
         kitchens=list(w["kitchens"].values()) if not limited else [],
         settings=w["settings"],
-        messages=[m for m in w["messages"] if not limited or m["partner"] == partner],
+        messages=[m for m in w["messages"] if role in ("admin", "operations", "demo") or
+                  (role == "recipient" and m["partner"] == partner)],
         version=w["version"], now=now, permissions=perms,
     )
     if w["demo"]:
@@ -212,6 +213,8 @@ async def actions(request: Request, data: dict):
     key, role, partner, actor = await identity(request)
     action, rid = data.get("action"), data.get("request")
     check(isinstance(action, str) and isinstance(rid, str) and 8 <= len(rid) <= 100, "Missing request ID")
+    if action == "walkthrough" and (role != "demo" or not key.startswith("demo:")):
+        raise HTTPException(403, "Demo only")
     if action == "member":
         check(role in ("admin", "demo"), "Admin access required")
         org_id = key.split(":", 1)[1]
@@ -241,6 +244,9 @@ async def actions(request: Request, data: dict):
             check(w["demo"] and role in ("demo", "admin"), "Reset is demo only")
             w.update(fresh(True, now))
             w["version"] = data["version"]
+        elif action == "walkthrough":
+            from app.walkthrough import advance
+            bid = advance(w, data.get("step"), now)
         elif action == "partner":
             edit_partner(w, data, now)
         elif action == "kitchen":
@@ -563,14 +569,14 @@ async def report(bid: str, request: Request):
         from reportlab.pdfgen.canvas import Canvas
         stream = BytesIO()
         pdf = Canvas(stream)
-        pdf.setFillColorRGB(.04, .25, .21)
+        pdf.setFillColorRGB(.08, .23, .55)
         pdf.setFont("Helvetica-Bold", 21)
         pdf.drawString(48, 765, "CircaPlate   /   "+("SIMULATION" if w["demo"] else "Receipt report"))
         pdf.setFont("Helvetica", 13)
-        lines = [bid, "Reported, kg     "+str(m["total"]/1000),
-                 "Donation receipts, kg     "+str(m["donated"]/1000),
-                 "Sale receipts, kg     "+str(m["sold"]/1000),
-                 "Recycling receipts, kg     "+str(m["recycled"]/1000),
+        lines = [bid, "Impact by tier / confirmed receipts only", "Reported, kg     "+str(m["total"]/1000),
+                 "Tier 1 / Donation receipts, kg     "+str(m["donated"]/1000),
+                 "Tier 2 / Sale receipts, kg     "+str(m["sold"]/1000),
+                 "Tier 3 / Recycling receipts, kg     "+str(m["recycled"]/1000),
                  "Unconfirmed, kg     "+str((m["total"]-m["received"])/1000),
                  "Estimated meal equivalents (400 g)     "+str(m["meals"]),
                  "Confirmed diversion     %.1f%%"%(100*m["received"]/m["total"]),
