@@ -100,6 +100,47 @@ class TestOperations(unittest.TestCase):
         with patch.dict(os.environ, DEMO_AI_DAILY_REQUESTS="0"):
             self.assertEqual(self.c.post("/api/extract",data={"note":"sample"}).status_code,429)
 
+    def test_demo_directory(self):
+        from app.agents.workflow import ensure_defaults
+        w = fresh(True,0)
+        hotels = [x for x in w["partners"].values() if x.get("kind")=="hotel"]
+        self.assertEqual(len(hotels),24)
+        self.assertEqual(len({x["origin"] for x in hotels}),24)
+        self.assertFalse(fresh(False,0)["partners"])
+        w.pop("hotel_directory")
+        hotels[0]["name"]="Local edit"
+        ensure_defaults(w,2)
+        self.assertEqual(w["partners"][hotels[0]["id"]]["name"],"Local edit")
+        self.submit(site=hotels[0]["origin"],budget=20000,minutes=80,
+                    lots=[dict(LOT,grams=70000,resale=True)])
+        routes=self.release()["legs"]
+        self.assertIn(hotels[0]["id"],[l["partner"] for l in routes])
+
+    def test_animal_feed(self):
+        self.send("partner",partner=dict(name="Demo farm",kind="farm",address="Dubai",species="Test herd",
+            origin="Kitchen",tier=3,state="available",free=20000,price=500,eta=15,lat=25,lng=55))
+        farm=next(p for p in self.state()["partners"] if p.get("kind")=="farm")
+        self.assertEqual(farm["state"],"unconfirmed")
+        self.submit(lots=[dict(LOT,name="Sample carrots",category="produce",grams=5000)])
+        fields=dict(batch=self.bid,decisions=["feed"],farm=farm["id"],note="Supervisor",
+                    feed_verified=True,feed_reference="LOT-DEMO")
+        self.send("review",422,**fields)
+        self.c.headers["x-demo-role"]="operations"
+        self.send("farm_review",403,id=farm["id"],reference="SITE-DEMO")
+        del self.c.headers["x-demo-role"]
+        self.send("farm_review",id=farm["id"],reference="SITE-DEMO")
+        self.send("review",422,**{**fields,"feed_verified":False})
+        self.send("review",**fields)
+        leg=self.state()["batches"][0]["legs"][0]
+        self.assertEqual(leg["partner"],farm["id"])
+        self.send("walkthrough",step="deliver_reviewed",batch=self.bid)
+        m=self.state()["batches"][0]["metrics"]
+        self.assertEqual((m["received"],m["feed"],m["recycled"],m["meals"]),(5000,5000,0,0))
+        self.submit(lots=[dict(LOT,name="Expired produce",category="produce",expired=True)])
+        self.send("review",422,**{**fields,"batch":self.bid})
+        self.send("review",batch=self.bid,decisions=["recycle"],note="Compost")
+        self.assertNotIn(farm["id"],[l["partner"] for l in self.state()["batches"][0]["legs"]])
+
     def test_walkthrough(self):
         for step in ("intake", "safety", "match", "reroute", "accept", "book"):
             bid = self.send("walkthrough", step=step)["id"]

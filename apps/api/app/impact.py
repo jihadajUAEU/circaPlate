@@ -10,7 +10,7 @@ def summarize(w, period, carbon, value):
     groups = defaultdict(lambda: dict(offered=0, received=0, pending=0, closed=0))
     kitchens, recipients, outcomes = defaultdict(int), defaultdict(int), defaultdict(int)
     total = dict(offered=0, received=0, closed=0, settled=0, pending=0, unverified=0,
-                 donated=0, sold=0, recycled=0, transport=0)
+                 donated=0, sold=0, recycled=0, feed=0, transport=0)
     for b in w["batches"].values():
         date = datetime.fromtimestamp(b["created"], timezone.utc)
         bucket = date.strftime({"day":"%Y-%m-%d","week":"%G-W%V","month":"%Y-%m"}[period])
@@ -28,7 +28,7 @@ def summarize(w, period, carbon, value):
         total["unverified"] += m["total"] - m["received"] - pending
         for reason, grams in without_receipt(b).items():
             outcomes[reason] += grams
-        for k in ("donated","sold","recycled"):
+        for k in ("donated","sold","recycled","feed"):
             total[k] += m[k]
         kitchens[b["site"]] += m["received"]
         for leg in b["legs"]:
@@ -52,6 +52,7 @@ def pdf_report(data, demo, period, carbon, value):
              "Unconfirmed on closed cases: %.3f kg" % (m["unverified"]/1000),
              "Donations: %.3f kg    Sales: %.3f kg    Recovery: %.3f kg" %
              tuple(m[k]/1000 for k in ("donated","sold","recycled")),
+             f"Animal feed receipts: {m['feed']/1000:.3f} kg",
              f"Meal equivalents: {m['donated']//400} (400 g per confirmed donation portion)",
              "Completed diversion: %.3f of %.3f kg" % (m["settled"]/1000,m["closed"]/1000),
              "Completed transport quotes: %.2f %s" % (m["transport"]/100,data["currency"])]

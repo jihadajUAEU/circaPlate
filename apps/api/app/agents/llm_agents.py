@@ -331,9 +331,8 @@ def _run_counterfactual_simulations(w: dict, b: dict, now: int) -> list[dict]:
     current_budget = b["budget"]
     remaining_mins = max(0, (b["deadline"] - now) // 60)
 
-    nodes = [dict(n, state="unconfirmed") if now >= n["until"] else dict(n) for n in w["partners"].values()]
-    if not w["demo"]:
-        nodes = [dict(n, state="different_origin") if n["origin"].casefold() != b["site"].casefold() else n for n in nodes]
+    from app.agents.workflow import planning_nodes
+    nodes = planning_nodes(w,b,now)
 
     # Collect candidate total budgets: current + budgets that unlock over_budget partners + +25%/+50%
     extra_prices = sorted({

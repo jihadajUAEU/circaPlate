@@ -3,6 +3,7 @@ import secrets
 from typing import Literal
 from pydantic import BaseModel, Field, ConfigDict, field_validator
 from app.agents.planner import plan
+from app.seed.hotels import add_directory
 from app.seed.dubai_network import DEFAULT_DUBAI_RECIPIENTS, haversine_km
 
 
@@ -66,6 +67,8 @@ class WorkspaceSettings(Input):
 
 
 class Partner(Input):
+    kind: Literal["standard", "hotel", "farm"] = "standard"
+    species: str = Field(default="", max_length=80)
     address: str = Field(default="", max_length=200)
     name: str = Field(min_length=1, max_length=90)
     tier: Literal[1, 2, 3]
@@ -117,13 +120,15 @@ def default_settings(demo):
     return dict(city="Operations Hub", currency="USD", timezone="UTC", lat=25.2425, lng=55.3412, auto_approve_eligible=True)
 
 
-def ensure_defaults(w):
+def ensure_defaults(w, now=None):
     if "kitchens" not in w or not isinstance(w["kitchens"], dict):
         w["kitchens"] = default_kitchens(w.get("demo", False))
     if "settings" not in w or not isinstance(w["settings"], dict):
         w["settings"] = default_settings(w.get("demo", False))
     else:
         w["settings"].setdefault("auto_approve_eligible", True)
+    if now is not None:
+        add_directory(w, now)
     return w
 
 
@@ -136,8 +141,10 @@ def fresh(demo, now):
                                   lat=n.lat, lng=n.lng, excludes=n.excluded_allergens,
                                   vegetarian=n.vegetarian_only, halal=n.halal_required,
                                   phone="", until=now+3600)
-    return dict(demo=demo, partners=partners, kitchens=default_kitchens(demo),
+    w = dict(demo=demo, partners=partners, kitchens=default_kitchens(demo),
                 settings=default_settings(demo), batches={}, requests={}, messages=[], version=0)
+    add_directory(w, now)
+    return w
 
 
 def check(condition, message):
@@ -257,7 +264,9 @@ def metrics(b):
                      and l["status"] in ("received", "discrepancy")) for t in (1, 2, 3)]
     if b["status"] == "recalled":
         confirmed = [0, 0, 0]
-    return dict(total=total, donated=confirmed[0], sold=confirmed[1], recycled=confirmed[2],
+    feed = sum(l["received"] for l in b["legs"] if l.get("feed") and
+               l["status"] in ("received", "discrepancy") and b["status"] != "recalled")
+    return dict(total=total, donated=confirmed[0], sold=confirmed[1], recycled=confirmed[2]-feed, feed=feed,
                 received=sum(confirmed), meals=confirmed[0]//400,
                 cost=sum(l["price"] for l in b["legs"] if l["status"] != "cancelled"))
 
@@ -298,7 +307,8 @@ def cancel(w, b, leg, now, full=False):
 
 def planning_nodes(w, b, now):
     nodes = [dict(n, state="unconfirmed") if now >= n["until"] else n
-             for n in w["partners"].values()]
+             for n in w["partners"].values()
+             if n.get("kind") not in ("hotel", "farm") or n["origin"].casefold()==b["site"].casefold()]
     if not w["demo"]:
         nodes = [dict(n, state="different_origin") if n["origin"].casefold() != b["site"].casefold() else n
                  for n in nodes]
@@ -335,6 +345,8 @@ def allocate(w, b, now, target=None):
                    price=n["price"], eta=n["eta"], status="offered", received=0,
                    expires=min(now+600, b["deadline"]-n["eta"]*60+1, n["until"]),
                    pickup=secrets.token_urlsafe(24), dropoff=secrets.token_urlsafe(24))
+        if n.get("kind") == "farm":
+            leg["feed"] = True
         leg["distance"] = haversine_km(b["lat"], b["lng"], n["lat"], n["lng"])
         b["legs"].append(leg)
         w["messages"].append(dict(batch=b["id"], leg=leg["id"], partner=n["id"], at=now,
@@ -482,7 +494,18 @@ def command(w, b, action, p, now, actor, *, plan_routes=None):
             choices = p.get("decisions", [])
             check(isinstance(choices, list) and len(choices) == len(b["lots"]), "Review every lot")
             for lot, choice in zip(b["lots"], choices):
-                check(choice in ("release", "reject", "recycle"), "Select a decision")
+                check(choice in ("release", "reject", "recycle", "feed"), "Select a decision")
+                if choice == "feed":
+                    farm = next((n for n in planning_nodes(w,b,now) if n["id"] == p.get("farm")), None)
+                    ref = p.get("feed_reference")
+                    check(w["demo"] and farm and farm.get("kind")=="farm" and farm.get("approval")
+                          and farm["state"]=="available", "Choose an approved demo farm for this kitchen")
+                    check(len(b["lots"]) == 1 and lot["category"]=="produce" and releaseable(lot)
+                          and not lot.get("allergens"), "Separate verified produce only")
+                    check(isinstance(ref,str) and 4 <= len(ref.strip()) <= 100 and p.get("feed_verified") is True,
+                          "Separate feed review and evidence required")
+                    lot.update(feed_farm=farm["id"], feed_approval=farm["approval"]["id"],
+                               feed_reference=ref.strip(), feed_reviewer=actor)
                 if choice == "release":
                     issues = safety_issues(lot)
                     check(not issues, f"{lot['name']}: " + " ".join(i["message"] for i in issues))

@@ -35,7 +35,7 @@ app = FastAPI(lifespan=lifespan, title="CircaPlate operations", version="2.0")
 app.include_router(maps_router)
 ACCESS = {
     "chef": {"answer_checks", "submit", "correct"},
-    "supervisor": {"split_review", "request_checks", "review", "agent_review", "reject", "return", "resume", "recall", "resolve", "pause", "close_balance"},
+    "supervisor": {"farm_review", "split_review", "request_checks", "review", "agent_review", "reject", "return", "resume", "recall", "resolve", "pause", "close_balance"},
     "operations": {"assign_driver", "hold_balance", "partner", "kitchen", "replan", "cancel", "pause", "delay", "driver_cancel", "book", "notify"},
     "courier": {"pickup", "driver_cancel", "delay", "pause"},
     "recipient": {"capacity", "accept", "decline", "full", "receive", "pause"},
@@ -120,7 +120,7 @@ def assigned(leg, role, partner):
 
 
 def snapshot(w, role, partner, actor, now, members=None):
-    ensure_defaults(w)
+    ensure_defaults(w, now)
     limited = role in ("courier", "recipient")
     cases = []
     for b in reversed(list(w["batches"].values())):
@@ -181,6 +181,8 @@ def snapshot(w, role, partner, actor, now, members=None):
     nodes = [dict(n, state="unconfirmed") if n["until"] <= now else n.copy()
              for n in w["partners"].values() if not limited or n["id"] == partner]
     for n in nodes:
+        if role not in ("demo","admin","supervisor","operations") and n.get("approval"):
+            n["approval"] = True
         if role not in ("admin", "operations"):
             n.pop("phone", None)
     all_perms = sorted({a for perms in ACCESS.values() for a in perms} | {"settings", "member", "kitchen"})
@@ -225,7 +227,27 @@ def edit_partner(w, data, now):
     check(w["demo"] or node["origin"], "Specify which kitchen this quote covers")
     pid = data.get("id") or uid()
     old = w["partners"].get(pid)
-    check(old or len(w["partners"]) < 10, "Maximum ten partners per area")
+    check(old or len(w["partners"]) < 100, "Maximum 100 directory entries")
+    kind = node["kind"]
+    check(not old or old.get("kind","standard")==kind, "Register a separate site to change its purpose")
+    if kind in ("farm","hotel"):
+        check(node["origin"] and node["address"], "Kitchen and receiving address required")
+        check(node["tier"] == (3 if kind=="farm" else 2), "Invalid site tier")
+    if kind=="farm":
+        check(w["demo"] and node["species"], "Animal-feed registration requires a demo and animal type")
+        if old and old.get("approval") and all(node[k]==old[k] for k in
+                ("species","name","address","lat","lng","origin","phone")):
+            node["approval"] = old["approval"]
+        else:
+            node["state"]="unconfirmed"
+    # Keep the exact route search bounded per source even in a large directory.
+    peers=[n for n in w["partners"].values() if n["id"]!=pid and n.get("kind")!="farm"]
+    if kind!="farm":
+        def scope(n):
+            return "" if w["demo"] and n.get("kind")!="hotel" else n["origin"].casefold()
+        scopes=[scope(n) for n in peers+[node]]
+        check(scopes.count("")+max((scopes.count(k) for k in set(scopes) if k),default=0)<=10,
+              "Limit each kitchen to ten delivery partners")
     if old:
         check(not any(l["partner"] == pid and l["status"] not in ("received", "cancelled")
                       for b in w["batches"].values() for l in b["legs"]),
@@ -242,7 +264,7 @@ def edit_kitchen(w, data):
         return
     k = Kitchen.model_validate(data.get("kitchen", {})).model_dump()
     kid = data.get("id") or ("kitchen-" + uid()[:8])
-    check(kid in w["kitchens"] or len(w["kitchens"]) < 20, "Maximum 20 saved kitchens")
+    check(kid in w["kitchens"] or len(w["kitchens"]) < 100, "Maximum 100 saved kitchens")
     w["kitchens"][kid] = dict(k, id=kid)
 
 
@@ -278,7 +300,7 @@ async def actions(request: Request, data: dict):
                   and str(m["partner"]).startswith("driver-") for m in members), "Choose an active driver")
     now = int(time.time())
     async with ledger.lock(key, now) as w:
-        ensure_defaults(w)
+        ensure_defaults(w, now)
         if rid in w["requests"]:
             return w["requests"][rid]
         if data.get("version") != w["version"]:
@@ -298,6 +320,14 @@ async def actions(request: Request, data: dict):
             free = data.get("grams")
             check(type(free) is int and 0 <= free <= 100000000, "Enter remaining space")
             node.update(free=free, state="available" if free else "full")
+        elif action == "farm_review":
+            farm = w["partners"].get(str(data.get("id")))
+            ref = data.get("reference")
+            check(w["demo"] and farm and farm.get("kind")=="farm" and not farm.get("approval"),
+                  "Select a pending farm")
+            check(isinstance(ref,str) and 4<=len(ref.strip())<=100, "Farm evidence reference required")
+            farm.update(approval=dict(id=uid(), actor=actor, at=now, reference=ref.strip()),
+                        state="available" if farm["free"] else "full", until=now+3600)
         elif action == "partner":
             edit_partner(w, data, now)
         elif action == "kitchen":
@@ -665,6 +695,7 @@ async def report(bid: str, request: Request):
                  "Tier 1 / Donation receipts, kg     "+str(m["donated"]/1000),
                  "Tier 2 / Sale receipts, kg     "+str(m["sold"]/1000),
                  "Tier 3 / Recycling receipts, kg     "+str(m["recycled"]/1000),
+                 "Animal feed receipts, kg     "+str(m["feed"]/1000),
                  "Unconfirmed, kg     "+str((m["total"]-m["received"])/1000),
                  "Estimated meal equivalents (400 g)     "+str(m["meals"]),
                  "Confirmed diversion     %.1f%%"%(100*m["received"]/m["total"]),
