@@ -367,10 +367,12 @@ async def check_reading(request: Request, audio: UploadFile):
 
 @app.post("/api/extract")
 async def extract(request: Request, note: str = Form(""), photo: UploadFile | None = None,
-                  audio: UploadFile | None = None, site: str = Form(""), preview: bool = Form(False)):
+                  audio: UploadFile | None = None, site: str = Form(""), preview: bool = Form(False),
+                  language: str = Form("")):
     key, role, _, _ = await identity(request)
     permit(role, "submit")
     check(note.strip() or photo or audio, "Provide a note, photo or audio")
+    check(language in ("", "en", "ar", "hi", "ml", "ur", "tl"), "Choose a supported voice language")
     image = await photo.read(8000001) if photo else None
     sound = await audio.read(8000001) if audio else None
     check(len(image or b"") <= 8000000 and len(sound or b"") <= 8000000 and len(note) <= 8000,
@@ -385,7 +387,7 @@ async def extract(request: Request, note: str = Form(""), photo: UploadFile | No
     await reserve_demo_ai(key)
     outputs, cost, usage = await infer(
         "voice" if sound else "vision",
-        voice=lambda _: transcribe_voice_note(sound, audio.filename or "voice.webm"),
+        voice=lambda _: transcribe_voice_note(sound, audio.filename or "voice.webm", language),
         vision=lambda results: analyze_surplus_multimodal(
             image_bytes=clean_bytes,
             transcript_or_text=(results["voice"][0] + " " + note).strip() if sound else note,

@@ -127,6 +127,8 @@ class TestOperations(unittest.TestCase):
         self.send("walkthrough", 422, step="practice")
 
     def test_reviewed_demo_delivery(self):
+        invalid = self.c.post("/api/extract", data={"language":"invalid", "note":"rice"})
+        self.assertEqual(invalid.status_code, 422)
         self.submit(lots=[dict(LOT, grams=6000)])
         self.send("walkthrough", 422, step="deliver_reviewed", batch=self.bid)
         self.release()

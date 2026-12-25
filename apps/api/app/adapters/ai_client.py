@@ -56,9 +56,10 @@ def _get_azure_client() -> Optional[AsyncAzureOpenAI]:
 async def transcribe_voice_note(
     audio_bytes: bytes,
     filename: str = "voice.webm",
+    language: str = "",
 ) -> tuple[str, str, int, float | None]:
     """
-    Transcribe a 5-second kitchen voice note in 50+ languages via Azure OpenAI Whisper.
+    Transcribe a kitchen voice note with an optional language hint.
     Returns (transcript, detected_lang, duration_ms, cost_usd).
     """
     t0 = time.perf_counter()
@@ -76,6 +77,7 @@ async def transcribe_voice_note(
                 model=settings.azure_openai_deployment_whisper,
                 file=audio_file,
                 response_format="verbose_json",
+                **({"language": language} if language else {}),
             )
             transcript = getattr(resp, "text", "") or ""
             lang = getattr(resp, "language", "en") or "en"
