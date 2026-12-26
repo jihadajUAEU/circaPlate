@@ -857,6 +857,8 @@ dialog.modal-dialog:has(.tour){width:min(92vw,710px)}
 .live-room .stage p{margin:0;color:#e0edf4}
 .live-room .stage small{color:#a4ebdf}
 .stage>div:last-child{display:grid;text-align:center;gap:7px}
+.live-room .stage a.agent-game-link{display:flex;align-items:center;justify-content:center;gap:10px;border-radius:10px;min-height:44px;color:#19231e;background:#d3e7b4;padding:9px 16px;font-weight:700}
+.live-room .stage a.agent-game-link:hover{background:#e8f2da}
 .stage button.stage-play{background:var(--gold);color:var(--deep);font-weight:750;font-size:18px;border:none;padding:14px 24px}
 .stage button.stage-play:hover{background:#ffda90}
 .stage .practice-start{color:white;background:transparent;border-color:#80adae}

@@ -5,6 +5,17 @@ with fictional recipients. It never contacts carriers or sends WhatsApp messages
 A configured Azure OpenAI service can process intake, advice and partner
 messages in either mode. Use fictional inputs for demonstrations.
 
+## Play the rescue game
+
+Open [the mission chooser](https://ca-circaplate-web.wonderfulbush-b74cbed4.uaenorth.azurecontainerapps.io/play)
+or [start with the autonomous plan](https://ca-circaplate-web.wonderfulbush-b74cbed4.uaenorth.azurecontainerapps.io/play?mode=autonomous).
+Try **Challenge the agents** and **Three disruptions at once**, then inspect the
+proposed route before deciding. The 38 views and 73 choices use scripted agent
+messages and simulated receipts. For English or Arabic audio, choose Live Rescue.
+Run `python infra/game_test.py` against a production build at localhost port
+3000, or set `BROWSER_TEST_URL` to its origin. Set `GAME_EVIDENCE_DIR` to save
+each desktop and mobile screen.
+
 ## Rescue workflow
 
 [Hybrid LangGraph orchestration](docs/architecture.md) coordinates safety checks,

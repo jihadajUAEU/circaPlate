@@ -1,0 +1,1899 @@
+{
+  "1": {
+    "name": "Choose a mission",
+    "mission": "Dubai / Agentic Rescue",
+    "progress": [
+      "01 / Mission",
+      "Simulated handoffs"
+    ],
+    "eyebrow": "01 / MISSION SELECTION",
+    "title": "Choose your rescue",
+    "messages": [],
+    "copy": [
+      "You make the calls. Watch the agents share",
+      "evidence, negotiate and reroute the food."
+    ],
+    "caption": "All decisions are simulated · No external messages",
+    "actions": [
+      {
+        "to": 2,
+        "label": "The Unexpected Rejection",
+        "icon": "Play",
+        "y": 300,
+        "height": 100,
+        "kind": "primary",
+        "detail": "50 kg / Full mission / Start here"
+      },
+      {
+        "to": 23,
+        "label": "Hotel Closing Time",
+        "icon": "Hotel",
+        "y": 420,
+        "height": 96,
+        "detail": "42 kg / Safety drill"
+      },
+      {
+        "to": 25,
+        "label": "Circular Recovery",
+        "icon": "Sprout",
+        "y": 536,
+        "height": 96,
+        "detail": "8 kg / Farm review drill"
+      },
+      {
+        "to": 19,
+        "label": "Language and narration",
+        "icon": "Languages",
+        "y": 691,
+        "height": 62
+      },
+      {
+        "to": 31,
+        "label": "Try autonomous mode",
+        "icon": "Workflow",
+        "y": 405,
+        "height": 62,
+        "kind": "shortcut"
+      }
+    ]
+  },
+  "2": {
+    "name": "Hotel kitchen",
+    "mission": "The Unexpected Rejection / 50 kg",
+    "progress": [
+      "02 / Kitchen",
+      "Simulated handoffs"
+    ],
+    "eyebrow": "KITCHEN / OUTGOING",
+    "title": "Send to the agents",
+    "messages": [
+      {
+        "sender": "Orchestrator",
+        "target": "Vision AI + OCR",
+        "text": "Identify the food and read the displays. The chef will verify the details.",
+        "icon": "Workflow",
+        "color": "#D3E7B4",
+        "y": 566
+      }
+    ],
+    "copy": [
+      "Chef Ahmed",
+      "Creekside Hotel",
+      "10:45 PM",
+      "“We close in 45 minutes. Can you help us",
+      "find a home for tonight’s surplus?”",
+      "FIRST HANDOFF"
+    ],
+    "caption": "No external messages or live orders",
+    "actions": [
+      {
+        "to": 3,
+        "label": "Send 5 photos",
+        "icon": "Send",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "3": {
+    "name": "Vision lab",
+    "mission": "The Unexpected Rejection / 50 kg",
+    "progress": [
+      "03 / Vision",
+      "Simulated handoffs"
+    ],
+    "eyebrow": "AGENT MESSAGES / 03",
+    "title": "Read the evidence",
+    "messages": [
+      {
+        "sender": "Orchestrator",
+        "target": "Vision AI + OCR",
+        "text": "Separate food photos from equipment displays. Read both in parallel.",
+        "icon": "Workflow",
+        "color": "#D3E7B4",
+        "y": 231
+      },
+      {
+        "sender": "Vision AI",
+        "target": "Orchestrator",
+        "text": "I found rice, vegetable trimmings and a sauce. Please verify the ingredients.",
+        "icon": "ScanEye",
+        "color": "#ACCEF9",
+        "y": 351
+      },
+      {
+        "sender": "OCR",
+        "target": "Orchestrator",
+        "text": "I read 38.0 kg and 65°C. The photos don’t show which dish they belong to.",
+        "icon": "ScanText",
+        "color": "#D2C1F7",
+        "y": 471
+      }
+    ],
+    "caption": "AI suggestions require kitchen verification",
+    "actions": [
+      {
+        "to": 14,
+        "label": "Inspect Vision AI",
+        "icon": "ScanEye",
+        "y": 604,
+        "height": 62
+      },
+      {
+        "to": 4,
+        "label": "Follow the handoff",
+        "icon": "ArrowRight",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "4": {
+    "name": "Agent command",
+    "mission": "The Unexpected Rejection / 50 kg",
+    "progress": [
+      "04 / Agents",
+      "Simulated handoffs"
+    ],
+    "eyebrow": "AGENT MESSAGES / 04",
+    "title": "Ask before acting",
+    "messages": [
+      {
+        "sender": "Orchestrator",
+        "target": "Safety AI",
+        "text": "Which details are missing before we can offer this food to partners?",
+        "icon": "Workflow",
+        "color": "#D3E7B4",
+        "y": 228
+      },
+      {
+        "sender": "Safety AI",
+        "target": "Orchestrator",
+        "text": "Confirm the readings, holding times and allergens with the kitchen.",
+        "icon": "ShieldCheck",
+        "color": "#ACCEF9",
+        "y": 331
+      },
+      {
+        "sender": "Orchestrator",
+        "target": "Chef Ahmed",
+        "text": "Which dish was weighed at 38 kg and measured at 65°C?",
+        "icon": "Workflow",
+        "color": "#D3E7B4",
+        "y": 434
+      }
+    ],
+    "caption": "Your turn · Verify the kitchen evidence",
+    "actions": [
+      {
+        "to": 15,
+        "label": "Open message history",
+        "icon": "History",
+        "y": 543,
+        "height": 62
+      },
+      {
+        "to": 18,
+        "label": "Pause mission",
+        "icon": "Pause",
+        "y": 621,
+        "height": 62
+      },
+      {
+        "to": 5,
+        "label": "Answer as chef",
+        "icon": "MessageCircle",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "5": {
+    "name": "Chef check",
+    "mission": "The Unexpected Rejection / 50 kg",
+    "progress": [
+      "05 / Chef",
+      "Simulated handoffs"
+    ],
+    "eyebrow": "CHEF AHMED / YOUR TURN",
+    "title": "Verify the sauce",
+    "messages": [
+      {
+        "sender": "Safety AI",
+        "target": "Chef Ahmed",
+        "text": "How long has the dairy sauce been out of chilled storage?",
+        "icon": "ShieldCheck",
+        "color": "#ACCEF9",
+        "y": 226
+      }
+    ],
+    "note": {
+      "title": "Safety AI to supervisor",
+      "body": "Hold the 4 kg sauce. Review the rice and vegetable trimmings separately.",
+      "icon": "ShieldAlert",
+      "y": 562,
+      "warn": true
+    },
+    "caption": "No food is released by this action",
+    "actions": [
+      {
+        "to": 6,
+        "label": "Check safety rules",
+        "icon": "ArrowRight",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "6": {
+    "name": "Food safety",
+    "mission": "The Unexpected Rejection / 50 kg",
+    "progress": [
+      "06 / Safety",
+      "Simulated handoffs"
+    ],
+    "eyebrow": "AGENT MESSAGES / 06",
+    "title": "Protect every item",
+    "messages": [
+      {
+        "sender": "Safety AI",
+        "target": "Rules engine",
+        "text": "Check the chef’s record for missing times and ingredient declarations.",
+        "icon": "ShieldCheck",
+        "color": "#ACCEF9",
+        "y": 232
+      },
+      {
+        "sender": "Rules engine",
+        "target": "Safety AI",
+        "text": "The sauce has no verified holding time. Block it from donation and sale.",
+        "icon": "LockKeyhole",
+        "color": "#F7C375",
+        "y": 344
+      },
+      {
+        "sender": "Safety AI",
+        "target": "Supervisor",
+        "text": "Only the rice is ready for your decision. Keep the other items separate.",
+        "icon": "Workflow",
+        "color": "#D3E7B4",
+        "y": 456
+      }
+    ],
+    "caption": "Supervisor action required",
+    "actions": [
+      {
+        "to": 13,
+        "label": "Ask Safety AI why",
+        "icon": "MessageCircle",
+        "y": 605,
+        "height": 62
+      },
+      {
+        "to": 16,
+        "label": "Review the recommendation",
+        "icon": "ShieldCheck",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "7": {
+    "name": "Recipient matching",
+    "mission": "The Unexpected Rejection / 50 kg",
+    "progress": [
+      "07 / Matching",
+      "Simulated handoffs"
+    ],
+    "eyebrow": "AGENT MESSAGES / 07",
+    "title": "Build an offer",
+    "messages": [
+      {
+        "sender": "Supervisor",
+        "target": "Planner",
+        "text": "38 kg released. Prioritize donations, then use the approved resale channel.",
+        "icon": "UserCheck",
+        "color": "#D3E7B4",
+        "y": 232
+      },
+      {
+        "sender": "Planner",
+        "target": "Dispatch AI",
+        "text": "Shelters A and C can take 30 kg. Offer 8 kg to the canteen.",
+        "icon": "Route",
+        "color": "#ACCEF9",
+        "y": 344
+      },
+      {
+        "sender": "Dispatch AI",
+        "target": "Negotiation AI",
+        "text": "Keep Shelter B available in case another partner changes capacity.",
+        "icon": "Truck",
+        "color": "#D2C1F7",
+        "y": 456
+      }
+    ],
+    "caption": "Illustrative distances and transport costs",
+    "actions": [
+      {
+        "to": 20,
+        "label": "Compare routes",
+        "icon": "GitCompare",
+        "y": 605,
+        "height": 62
+      },
+      {
+        "to": 8,
+        "label": "Send simulated offers",
+        "icon": "Send",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "8": {
+    "name": "Negotiation",
+    "mission": "The Unexpected Rejection / 50 kg",
+    "progress": [
+      "08 / Negotiation",
+      "Simulated handoffs"
+    ],
+    "eyebrow": "YOUR TURN / SHELTER A",
+    "title": "Choose a reply",
+    "messages": [],
+    "copy": [
+      "Play the receiving team. Your message",
+      "changes the next agent action.",
+      "Negotiation AI interprets your reply",
+      "before the planner updates the route."
+    ],
+    "actions": [
+      {
+        "to": 28,
+        "label": "Accept all 22 kg",
+        "icon": "CheckCheck",
+        "y": 304,
+        "height": 75
+      },
+      {
+        "to": 27,
+        "label": "We can take 10 kg",
+        "icon": "Scale",
+        "y": 397,
+        "height": 75
+      },
+      {
+        "to": 29,
+        "label": "Maybe later. What time?",
+        "icon": "MessageCircleQuestion",
+        "y": 490,
+        "height": 75
+      },
+      {
+        "to": 17,
+        "label": "No space in our fridge",
+        "icon": "ArrowRight",
+        "y": 594,
+        "height": 92,
+        "kind": "primary",
+        "detail": "Arabic reply / Recommended path"
+      }
+    ]
+  },
+  "9": {
+    "name": "Dubai reroute",
+    "mission": "The Unexpected Rejection / 50 kg",
+    "progress": [
+      "09 / Reroute",
+      "Simulated handoffs"
+    ],
+    "eyebrow": "AGENT MESSAGES / 09",
+    "title": "Review the reroute",
+    "messages": [
+      {
+        "sender": "Negotiation AI",
+        "target": "Dispatch AI",
+        "text": "No capacity. Shelter A declined 22 kg.",
+        "icon": "Languages",
+        "color": "#D2C1F7",
+        "y": 374
+      },
+      {
+        "sender": "Dispatch AI",
+        "target": "Planner",
+        "text": "Keep the existing 16 kg in place. Find room for the remaining 22 kg.",
+        "icon": "Truck",
+        "color": "#ACCEF9",
+        "y": 464
+      },
+      {
+        "sender": "Planner",
+        "target": "Dispatch AI",
+        "text": "Revised totals are 16 kg at B, 14 kg at C and 8 kg at the canteen.",
+        "icon": "Route",
+        "color": "#D3E7B4",
+        "y": 575
+      }
+    ],
+    "caption": "Simulated approval · No external messages",
+    "actions": [
+      {
+        "to": 10,
+        "label": "Approve revised plan",
+        "icon": "Check",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "10": {
+    "name": "Farm review",
+    "mission": "The Unexpected Rejection / 50 kg",
+    "progress": [
+      "10 / Recovery",
+      "Simulated handoffs"
+    ],
+    "eyebrow": "FARM REVIEWER / 10",
+    "title": "Decide the transfer",
+    "messages": [
+      {
+        "sender": "Recovery team",
+        "target": "Farm reviewer",
+        "text": "Site review complete. Only the 8 kg of trimmings is in this request.",
+        "icon": "Sprout",
+        "color": "#D3E7B4",
+        "y": 232
+      },
+      {
+        "sender": "Safety AI",
+        "target": "Farm reviewer",
+        "text": "The sample record shows separate site and item checks for feed.",
+        "icon": "ShieldCheck",
+        "color": "#ACCEF9",
+        "y": 344
+      },
+      {
+        "sender": "Rules engine",
+        "target": "Dispatch AI",
+        "text": "Wait for the reviewer. The dairy is excluded from this transfer.",
+        "icon": "LockKeyhole",
+        "color": "#F7C375",
+        "y": 456
+      }
+    ],
+    "caption": "Simulation only · No real feed authorization",
+    "actions": [
+      {
+        "to": 21,
+        "label": "Decline and hold",
+        "icon": "PauseCircle",
+        "y": 605,
+        "height": 62
+      },
+      {
+        "to": 11,
+        "label": "Approve simulated transfer",
+        "icon": "Check",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "11": {
+    "name": "Delivery and QR",
+    "mission": "The Unexpected Rejection / 50 kg",
+    "progress": [
+      "11 / Delivery",
+      "Simulated handoffs"
+    ],
+    "eyebrow": "QR HANDOFF / 11",
+    "title": "Verify delivery",
+    "messages": [
+      {
+        "sender": "Courier",
+        "target": "Canteen",
+        "text": "I collected 8 kg of rice under seal. Match the handoff code at the door.",
+        "icon": "Truck",
+        "color": "#ACCEF9",
+        "y": 231
+      },
+      {
+        "sender": "Impact ledger",
+        "target": "Dispatch AI",
+        "text": "42 kg confirmed. Two shelters took 30 kg, the farm 8 kg and the processor 4 kg after a separate compost review.",
+        "icon": "FileCheck2",
+        "color": "#D3E7B4",
+        "y": 349
+      }
+    ],
+    "note": {
+      "title": "Handoff ID   /   CP-050-05",
+      "body": "Canteen   ·   8 kg rice   ·   Resale Simulated QR and recipient signature",
+      "icon": "ScanLine",
+      "y": 486,
+      "warn": false
+    },
+    "copy": [
+      "A booking alone never counts as delivery."
+    ],
+    "caption": "The simulated recipient confirms the weight",
+    "actions": [
+      {
+        "to": 12,
+        "label": "Simulate scan and confirm 8 kg",
+        "icon": "ScanLine",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "12": {
+    "name": "Mission complete",
+    "mission": "The Unexpected Rejection / 50 kg",
+    "progress": [
+      "12 / Impact",
+      "Simulated handoffs"
+    ],
+    "eyebrow": "IMPACT LEDGER / 12",
+    "title": "Follow the receipts",
+    "messages": [
+      {
+        "sender": "Recovery team",
+        "target": "Impact ledger",
+        "text": "Separate reviews cleared the produce for feed and the sauce for compost. All five receipts are now linked.",
+        "icon": "FileCheck2",
+        "color": "#D3E7B4",
+        "y": 559
+      }
+    ],
+    "copy": [
+      "FINAL HANDOFF"
+    ],
+    "caption": "5 simulated receipts · 1 separate farm review",
+    "actions": [
+      {
+        "to": 1,
+        "label": "Replay or change mission",
+        "icon": "RotateCcw",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      },
+      {
+        "to": 38,
+        "label": "View agent report",
+        "icon": "ChartNoAxesCombined",
+        "y": 405,
+        "height": 62,
+        "kind": "shortcut"
+      }
+    ]
+  },
+  "13": {
+    "name": "Ask Safety AI",
+    "mission": "The Unexpected Rejection / 50 kg",
+    "progress": [
+      "06 / Safety",
+      "Simulated handoffs"
+    ],
+    "eyebrow": "SAMPLE ANSWER / SAFETY AI",
+    "title": "Check the source",
+    "messages": [
+      {
+        "sender": "Voice AI",
+        "target": "Safety AI",
+        "text": "The chef wants to know if the photo is enough to release the dairy.",
+        "icon": "Mic",
+        "color": "#D2C1F7",
+        "y": 232
+      },
+      {
+        "sender": "OCR",
+        "target": "Safety AI",
+        "text": "The chef linked this thermometer reading to the rice only.",
+        "icon": "ScanText",
+        "color": "#ACCEF9",
+        "y": 344
+      },
+      {
+        "sender": "Safety AI",
+        "target": "Chef Ahmed",
+        "text": "A rice reading cannot verify the sauce. Keep it on hold for separate review.",
+        "icon": "ShieldCheck",
+        "color": "#D3E7B4",
+        "y": 456
+      }
+    ],
+    "note": {
+      "title": "Evidence used",
+      "body": "Chef confirmation and photo 05 No microphone or live AI call",
+      "icon": "Info",
+      "y": 568,
+      "warn": false
+    },
+    "caption": "No external messages or live orders",
+    "actions": [
+      {
+        "to": 6,
+        "label": "Return to safety review",
+        "icon": "ArrowLeft",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "14": {
+    "name": "Inspect Vision AI",
+    "mission": "The Unexpected Rejection / 50 kg",
+    "progress": [
+      "03 / Vision",
+      "Simulated handoffs"
+    ],
+    "eyebrow": "READ ONLY / VISION AI",
+    "title": "Inspect agent activity",
+    "messages": [
+      {
+        "sender": "Input",
+        "target": "Vision AI",
+        "text": "Five kitchen photos and one note. No quantities assumed from tray size.",
+        "icon": "Images",
+        "color": "#ACCEF9",
+        "y": 232
+      },
+      {
+        "sender": "Vision AI",
+        "target": "Orchestrator",
+        "text": "Three candidate foods. I separated the two equipment displays.",
+        "icon": "ScanEye",
+        "color": "#D3E7B4",
+        "y": 344
+      },
+      {
+        "sender": "OCR",
+        "target": "Chef Ahmed",
+        "text": "38 kg and 65°C detected. Which item do these measurements belong to?",
+        "icon": "ScanText",
+        "color": "#D2C1F7",
+        "y": 456
+      }
+    ],
+    "note": {
+      "title": "Awaiting confirmation",
+      "body": "No safety decision is inferred from the photographs.",
+      "icon": "UserCheck",
+      "y": 571,
+      "warn": false
+    },
+    "caption": "No external messages or live orders",
+    "actions": [
+      {
+        "to": 3,
+        "label": "Back to Vision Lab",
+        "icon": "ArrowLeft",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "15": {
+    "name": "Agent history",
+    "mission": "The Unexpected Rejection / 50 kg",
+    "progress": [
+      "04 / Agents",
+      "Simulated handoffs"
+    ],
+    "eyebrow": "AGENT MESSAGES / HISTORY",
+    "title": "Last handoff",
+    "messages": [
+      {
+        "sender": "Orchestrator",
+        "target": "Chef Ahmed",
+        "text": "Can you confirm which dish weighed 38 kg and measured 65°C?",
+        "icon": "Workflow",
+        "color": "#D3E7B4",
+        "y": 239
+      }
+    ],
+    "note": {
+      "title": "Kitchen confirmation required",
+      "body": "The matching engine is paused until the required checks are complete.",
+      "icon": "LockKeyhole",
+      "y": 577,
+      "warn": false
+    },
+    "caption": "No external messages or live orders",
+    "actions": [
+      {
+        "to": 4,
+        "label": "Back to agent command",
+        "icon": "ArrowLeft",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "16": {
+    "name": "Supervisor approval",
+    "mission": "The Unexpected Rejection / 50 kg",
+    "progress": [
+      "06 / Safety",
+      "Simulated handoffs"
+    ],
+    "eyebrow": "DECISION REQUIRED / 06",
+    "title": "Approve 38 kg?",
+    "messages": [
+      {
+        "sender": "Safety AI",
+        "target": "Supervisor",
+        "text": "The rice has a complete record in this scenario. Review the evidence first.",
+        "icon": "ShieldCheck",
+        "color": "#ACCEF9",
+        "y": 232
+      },
+      {
+        "sender": "Supervisor",
+        "target": "Planner",
+        "text": "Only the rice can enter matching. Keep the remaining 12 kg separate.",
+        "icon": "LockKeyhole",
+        "color": "#F7C375",
+        "y": 344
+      }
+    ],
+    "note": {
+      "title": "What happens next",
+      "body": "The planner proposes recipients. Offers need a separate confirmation.",
+      "icon": "Route",
+      "y": 465,
+      "warn": false
+    },
+    "caption": "Simulated supervisor decision",
+    "actions": [
+      {
+        "to": 6,
+        "label": "Go back without releasing",
+        "icon": "ArrowLeft",
+        "y": 609,
+        "height": 62
+      },
+      {
+        "to": 7,
+        "label": "Approve rice for matching",
+        "icon": "Check",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "17": {
+    "name": "Capacity alert",
+    "mission": "The Unexpected Rejection / 50 kg",
+    "progress": [
+      "08 / Negotiation",
+      "Simulated handoffs"
+    ],
+    "eyebrow": "INCOMING REPLY / ARABIC",
+    "title": "No space at Shelter A",
+    "messages": [
+      {
+        "sender": "Negotiation AI",
+        "target": "Dispatch AI",
+        "text": "No space available. Release the 22 kg reservation at Shelter A.",
+        "icon": "Languages",
+        "color": "#D2C1F7",
+        "y": 407
+      },
+      {
+        "sender": "Dispatch AI",
+        "target": "Planner",
+        "text": "Keep 8 kg at C and 8 kg at the canteen. Check available alternatives.",
+        "icon": "Truck",
+        "color": "#ACCEF9",
+        "y": 533
+      }
+    ],
+    "copy": [
+      "SHELTER A    /    10:57 PM",
+      "Our fridge is full. We can’t accept food now."
+    ],
+    "caption": "No recipient receives a real message",
+    "actions": [
+      {
+        "to": 9,
+        "label": "Run the planner",
+        "icon": "Route",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "18": {
+    "name": "Pause and resume",
+    "mission": "Mission paused",
+    "progress": [
+      "04 / Agents",
+      "Time paused"
+    ],
+    "eyebrow": "MISSION CONTROLS",
+    "title": "Resume or restart",
+    "messages": [],
+    "note": {
+      "title": "Resume at Agent Command",
+      "body": "Keep the current evidence and return to the chef’s unanswered question.",
+      "icon": "Pause",
+      "y": 381,
+      "warn": false
+    },
+    "copy": [
+      "You have five photographs and three",
+      "candidate dishes. No food has been",
+      "released yet."
+    ],
+    "caption": "The simulation resumes at the same decision",
+    "actions": [
+      {
+        "to": 2,
+        "label": "Restart this mission",
+        "icon": "RotateCcw",
+        "y": 536,
+        "height": 62
+      },
+      {
+        "to": 1,
+        "label": "Choose another mission",
+        "icon": "LayoutGrid",
+        "y": 615,
+        "height": 62
+      },
+      {
+        "to": 4,
+        "label": "Resume mission",
+        "icon": "Play",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "19": {
+    "name": "Language and voice",
+    "mission": "Narration preview",
+    "progress": [
+      "Practice / Language and voice",
+      "Simulated handoffs"
+    ],
+    "eyebrow": "LANGUAGE AND NARRATION",
+    "title": "English narration",
+    "messages": [
+      {
+        "sender": "Narrator",
+        "target": "Commander",
+        "text": "“The kitchen closes in 45 minutes. Follow the agents as they find a home for tonight’s surplus.”",
+        "icon": "AudioLines",
+        "color": "#D3E7B4",
+        "y": 235
+      }
+    ],
+    "copy": [
+      "This preview shows the narration script.",
+      "Audio playback is reserved for the game."
+    ],
+    "caption": "Review only · No speech generation",
+    "actions": [
+      {
+        "to": 30,
+        "label": "Preview Arabic script",
+        "icon": "Globe",
+        "y": 610,
+        "height": 62
+      },
+      {
+        "to": 1,
+        "label": "Return to missions",
+        "icon": "ArrowLeft",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "20": {
+    "name": "Compare routes",
+    "mission": "The Unexpected Rejection / 50 kg",
+    "progress": [
+      "07 / Matching",
+      "Simulated handoffs"
+    ],
+    "eyebrow": "PLANNING TOOLS / 07",
+    "title": "Compare the options",
+    "messages": [
+      {
+        "sender": "Planner",
+        "target": "Dispatch AI",
+        "text": "Both routes cover all 38 kg and fit the AED 150 transport budget.",
+        "icon": "Route",
+        "color": "#ACCEF9",
+        "y": 232
+      },
+      {
+        "sender": "Dispatch AI",
+        "target": "Commander",
+        "text": "The first route costs AED 12 less. Keep the fallback ready for a refusal.",
+        "icon": "Truck",
+        "color": "#D3E7B4",
+        "y": 344
+      }
+    ],
+    "note": {
+      "title": "Illustrative scenario",
+      "body": "Times and prices are sample estimates. No booking has been made.",
+      "icon": "Info",
+      "y": 512,
+      "warn": false
+    },
+    "caption": "No external messages or live orders",
+    "actions": [
+      {
+        "to": 7,
+        "label": "Return to recipient matching",
+        "icon": "ArrowLeft",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "21": {
+    "name": "Farm declined",
+    "mission": "The Unexpected Rejection / 50 kg",
+    "progress": [
+      "10 / Recovery",
+      "Simulated handoffs"
+    ],
+    "eyebrow": "DECISION REQUIRED",
+    "title": "Review composting",
+    "messages": [
+      {
+        "sender": "Farm reviewer",
+        "target": "Recovery team",
+        "text": "Feed transfer declined. Do not dispatch the trimmings to the farm.",
+        "icon": "Sprout",
+        "color": "#F7C375",
+        "y": 232
+      },
+      {
+        "sender": "Recovery team",
+        "target": "Reviewer",
+        "text": "The sample processor can take the 8 kg separately from the 4 kg sauce.",
+        "icon": "Recycle",
+        "color": "#D3E7B4",
+        "y": 344
+      },
+      {
+        "sender": "Reviewer",
+        "target": "Commander",
+        "text": "The processor and item checks passed in this scenario. Approve the new route?",
+        "icon": "UserCheck",
+        "color": "#ACCEF9",
+        "y": 456
+      }
+    ],
+    "caption": "Separate compost review · Simulated receipts",
+    "actions": [
+      {
+        "to": 10,
+        "label": "Keep on hold and go back",
+        "icon": "ArrowLeft",
+        "y": 607,
+        "height": 62
+      },
+      {
+        "to": 22,
+        "label": "Approve and simulate delivery",
+        "icon": "Recycle",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "22": {
+    "name": "Compost receipt",
+    "mission": "The Unexpected Rejection / 50 kg",
+    "progress": [
+      "12 / Impact",
+      "Simulated handoffs"
+    ],
+    "eyebrow": "REVIEW THE OUTCOME",
+    "title": "Delivery confirmed",
+    "messages": [
+      {
+        "sender": "Ledger",
+        "target": "Commander",
+        "text": "No produce went to feed. A separate review and receipt closed the hold.",
+        "icon": "FileCheck2",
+        "color": "#D3E7B4",
+        "y": 550
+      }
+    ],
+    "copy": [
+      "Shelters",
+      "30 kg",
+      "Canteen",
+      "8 kg",
+      "Trimmings to compost",
+      "8 kg",
+      "Sauce to compost",
+      "4 kg"
+    ],
+    "caption": "Simulated delivery records",
+    "actions": [
+      {
+        "to": 1,
+        "label": "Return to missions",
+        "icon": "RotateCcw",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "23": {
+    "name": "Hotel closing time",
+    "mission": "Hotel Closing Time / 42 kg",
+    "progress": [
+      "Practice / Hotel closing time",
+      "Simulated handoffs"
+    ],
+    "eyebrow": "PRACTICE MISSION",
+    "title": "Review the kitchen",
+    "messages": [
+      {
+        "sender": "Chef Ahmed",
+        "target": "Safety AI",
+        "text": "The rice record is complete. I can’t verify the holding time for the sauce.",
+        "icon": "ChefHat",
+        "color": "#D3E7B4",
+        "y": 232
+      },
+      {
+        "sender": "Safety AI",
+        "target": "Supervisor",
+        "text": "Release only the rice. Block the sauce from donation and resale.",
+        "icon": "ShieldCheck",
+        "color": "#F7C375",
+        "y": 344
+      },
+      {
+        "sender": "Recovery team",
+        "target": "Supervisor",
+        "text": "A processor passed separate review for the sauce. Confirm both routes?",
+        "icon": "Recycle",
+        "color": "#ACCEF9",
+        "y": 456
+      }
+    ],
+    "caption": "No real transfer or external message",
+    "actions": [
+      {
+        "to": 1,
+        "label": "Exit without dispatch",
+        "icon": "ArrowLeft",
+        "y": 604,
+        "height": 62
+      },
+      {
+        "to": 24,
+        "label": "Approve and simulate delivery",
+        "icon": "Check",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "24": {
+    "name": "Hotel receipts",
+    "mission": "Hotel Closing Time / 42 kg",
+    "progress": [
+      "Practice / Hotel receipts",
+      "Simulated handoffs"
+    ],
+    "eyebrow": "REVIEW THE OUTCOME",
+    "title": "Delivery confirmed",
+    "messages": [
+      {
+        "sender": "Ledger",
+        "target": "Commander",
+        "text": "The sauce went to a processor after separate review. It adds no meals.",
+        "icon": "FileCheck2",
+        "color": "#D3E7B4",
+        "y": 550
+      }
+    ],
+    "copy": [
+      "Shelters",
+      "30 kg",
+      "Canteen",
+      "8 kg",
+      "Sauce to compost",
+      "4 kg"
+    ],
+    "caption": "Simulated delivery records",
+    "actions": [
+      {
+        "to": 1,
+        "label": "Return to missions",
+        "icon": "RotateCcw",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "25": {
+    "name": "Circular recovery",
+    "mission": "Circular Recovery / 8 kg",
+    "progress": [
+      "Practice / Circular recovery",
+      "Simulated handoffs"
+    ],
+    "eyebrow": "PRACTICE MISSION",
+    "title": "Review the alternative",
+    "messages": [
+      {
+        "sender": "Farm reviewer",
+        "target": "Recovery team",
+        "text": "The farm cannot accept this item. Keep the original transfer blocked.",
+        "icon": "Sprout",
+        "color": "#F7C375",
+        "y": 232
+      },
+      {
+        "sender": "Recovery team",
+        "target": "Reviewer",
+        "text": "The processor has 8 kg of capacity. Check this item for composting.",
+        "icon": "Recycle",
+        "color": "#D3E7B4",
+        "y": 344
+      },
+      {
+        "sender": "Reviewer",
+        "target": "Commander",
+        "text": "This simulated item passed the separate compost check. Approve?",
+        "icon": "FileCheck2",
+        "color": "#ACCEF9",
+        "y": 456
+      }
+    ],
+    "caption": "No real transfer or external message",
+    "actions": [
+      {
+        "to": 1,
+        "label": "Exit without dispatch",
+        "icon": "ArrowLeft",
+        "y": 604,
+        "height": 62
+      },
+      {
+        "to": 26,
+        "label": "Approve and simulate delivery",
+        "icon": "Check",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "26": {
+    "name": "Recovery receipt",
+    "mission": "Circular Recovery / 8 kg",
+    "progress": [
+      "Practice / Recovery receipt",
+      "Simulated handoffs"
+    ],
+    "eyebrow": "REVIEW THE OUTCOME",
+    "title": "Delivery confirmed",
+    "messages": [
+      {
+        "sender": "Ledger",
+        "target": "Commander",
+        "text": "No produce went to feed. A separate review and receipt closed the hold.",
+        "icon": "FileCheck2",
+        "color": "#D3E7B4",
+        "y": 550
+      }
+    ],
+    "copy": [
+      "Trimmings to compost",
+      "8 kg"
+    ],
+    "caption": "Simulated delivery records",
+    "actions": [
+      {
+        "to": 1,
+        "label": "Return to missions",
+        "icon": "RotateCcw",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "27": {
+    "name": "Partial acceptance",
+    "mission": "The Unexpected Rejection / 50 kg",
+    "progress": [
+      "08 / Negotiation",
+      "Simulated handoffs"
+    ],
+    "eyebrow": "AGENT MESSAGES / 08",
+    "title": "Reassign the balance",
+    "messages": [
+      {
+        "sender": "Shelter A",
+        "target": "Negotiation AI",
+        "text": "“We can take 10 kg.”",
+        "icon": "MessageCircle",
+        "color": "#D2C1F7",
+        "y": 232
+      },
+      {
+        "sender": "Negotiation AI",
+        "target": "Planner",
+        "text": "Partial acceptance. Keep 10 kg at A and find room for 12 kg.",
+        "icon": "Languages",
+        "color": "#ACCEF9",
+        "y": 344
+      },
+      {
+        "sender": "Planner",
+        "target": "Dispatch AI",
+        "text": "C has 12 kg free. This brings C to its 20 kg limit.",
+        "icon": "Route",
+        "color": "#D3E7B4",
+        "y": 456
+      }
+    ],
+    "caption": "Simulated decisions only",
+    "actions": [
+      {
+        "to": 8,
+        "label": "Try another response",
+        "icon": "Undo2",
+        "y": 608,
+        "height": 62
+      },
+      {
+        "to": 10,
+        "label": "Confirm and review the farm",
+        "icon": "ArrowRight",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "28": {
+    "name": "Full acceptance",
+    "mission": "The Unexpected Rejection / 50 kg",
+    "progress": [
+      "08 / Negotiation",
+      "Simulated handoffs"
+    ],
+    "eyebrow": "AGENT MESSAGES / 08",
+    "title": "Proceed with the plan",
+    "messages": [
+      {
+        "sender": "Shelter A",
+        "target": "Negotiation AI",
+        "text": "“We can accept all 22 kg.”",
+        "icon": "MessageCircle",
+        "color": "#D2C1F7",
+        "y": 232
+      },
+      {
+        "sender": "Negotiation AI",
+        "target": "Planner",
+        "text": "All 22 kg accepted. Keep the other reservations unchanged.",
+        "icon": "Languages",
+        "color": "#ACCEF9",
+        "y": 344
+      },
+      {
+        "sender": "Planner",
+        "target": "Dispatch AI",
+        "text": "All destinations have space for the planned quantities.",
+        "icon": "Route",
+        "color": "#D3E7B4",
+        "y": 456
+      }
+    ],
+    "caption": "Simulated decisions only",
+    "actions": [
+      {
+        "to": 8,
+        "label": "Try another response",
+        "icon": "Undo2",
+        "y": 608,
+        "height": 62
+      },
+      {
+        "to": 10,
+        "label": "Confirm and review the farm",
+        "icon": "ArrowRight",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "29": {
+    "name": "Request clarification",
+    "mission": "The Unexpected Rejection / 50 kg",
+    "progress": [
+      "08 / Negotiation",
+      "Simulated handoffs"
+    ],
+    "eyebrow": "AGENT MESSAGES / 08",
+    "title": "Ask for a clear reply",
+    "messages": [
+      {
+        "sender": "Shelter A",
+        "target": "Negotiation AI",
+        "text": "“Maybe later. What time?”",
+        "icon": "MessageCircle",
+        "color": "#D2C1F7",
+        "y": 232
+      },
+      {
+        "sender": "Negotiation AI",
+        "target": "Shelter A",
+        "text": "Can you confirm how many kilograms you can accept by 11:30 PM?",
+        "icon": "Languages",
+        "color": "#ACCEF9",
+        "y": 344
+      },
+      {
+        "sender": "Planner",
+        "target": "Dispatch AI",
+        "text": "Wait for a quantity. Do not issue a delivery order for the open offer.",
+        "icon": "Route",
+        "color": "#D3E7B4",
+        "y": 456
+      }
+    ],
+    "caption": "Simulated decisions only",
+    "actions": [
+      {
+        "to": 8,
+        "label": "Reply as Shelter A",
+        "icon": "MessageCircle",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "30": {
+    "name": "Arabic sample",
+    "mission": "Narration preview",
+    "progress": [
+      "Practice / Arabic sample",
+      "Simulated handoffs"
+    ],
+    "eyebrow": "LANGUAGE AND NARRATION / ARABIC",
+    "title": "التعليق الصوتي العربي",
+    "messages": [],
+    "copy": [
+      "This preview shows the narration script.",
+      "Audio playback is reserved for the game."
+    ],
+    "caption": "Review only · No speech generation",
+    "actions": [
+      {
+        "to": 19,
+        "label": "Preview English script",
+        "icon": "Globe",
+        "y": 610,
+        "height": 62
+      },
+      {
+        "to": 1,
+        "label": "Return to missions",
+        "icon": "ArrowLeft",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "31": {
+    "name": "Mission plan",
+    "mission": "Creekside Hotel / 50 kg",
+    "progress": [
+      "Mission drafted",
+      "Orchestrator",
+      "Waiting for your choice",
+      "Scenario preview"
+    ],
+    "eyebrow": "ORCHESTRATOR / PROPOSED PLAN",
+    "title": "Turn the brief into tasks",
+    "messages": [
+      {
+        "sender": "Vision AI",
+        "target": "Kitchen",
+        "text": "Identify three items. Ask the chef to verify weights and equipment readings.",
+        "icon": "ScanEye",
+        "color": "#ACCEF9",
+        "y": 231
+      },
+      {
+        "sender": "Safety AI",
+        "target": "Supervisor",
+        "text": "Check each item separately. Block anything with unresolved evidence.",
+        "icon": "ShieldCheck",
+        "color": "#F7C375",
+        "y": 342
+      },
+      {
+        "sender": "Planner",
+        "target": "Dispatch AI",
+        "text": "Prioritize donations, check capacity and price routes before making offers.",
+        "icon": "Route",
+        "color": "#D3E7B4",
+        "y": 453
+      }
+    ],
+    "caption": "Includes a simulated supervisor decision",
+    "actions": [
+      {
+        "to": 1,
+        "label": "Choose a guided mission",
+        "icon": "LayoutGrid",
+        "y": 606,
+        "height": 62
+      },
+      {
+        "to": 32,
+        "label": "Start autonomous run",
+        "icon": "Play",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "32": {
+    "name": "Autonomous run",
+    "mission": "Creekside Hotel / 50 kg",
+    "progress": [
+      "Agents coordinating",
+      "Negotiation AI",
+      "Awaiting a response from Shelter A",
+      "Scenario preview"
+    ],
+    "eyebrow": "ACTIVITY / SCENARIO REPLAY",
+    "title": "Agents at work",
+    "messages": [
+      {
+        "sender": "Orchestrator",
+        "target": "Safety AI",
+        "text": "The chef confirmed all three weights. The dairy holding time is unknown.",
+        "icon": "Workflow",
+        "color": "#D3E7B4",
+        "y": 227
+      },
+      {
+        "sender": "Supervisor",
+        "target": "Planner",
+        "text": "I approved only the 38 kg of rice. Keep the other items separate.",
+        "icon": "UserCheck",
+        "color": "#F7C375",
+        "y": 327
+      },
+      {
+        "sender": "Planner",
+        "target": "Negotiation AI",
+        "text": "8 kg each at C and the canteen. Shelter A has a 22 kg offer.",
+        "icon": "Send",
+        "color": "#ACCEF9",
+        "y": 427
+      }
+    ],
+    "caption": "Try a disruption or test a safety boundary",
+    "actions": [
+      {
+        "to": 35,
+        "label": "Ask the agents",
+        "icon": "MessagesSquare",
+        "y": 540,
+        "height": 62
+      },
+      {
+        "to": 8,
+        "label": "Take over the negotiation",
+        "icon": "Hand",
+        "y": 621,
+        "height": 62
+      },
+      {
+        "to": 33,
+        "label": "Challenge the agents",
+        "icon": "Zap",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "33": {
+    "name": "Challenge the agents",
+    "mission": "Creekside Hotel / 50 kg",
+    "progress": [
+      "At the decision point",
+      "Orchestrator",
+      "Original reservations protected",
+      "Scenario preview"
+    ],
+    "eyebrow": "YOUR TURN / DISRUPT THE PLAN",
+    "title": "Choose a challenge",
+    "messages": [],
+    "copy": [
+      "Change the mission while the offer is open.",
+      "Each scenario has a different consequence."
+    ],
+    "actions": [
+      {
+        "to": 34,
+        "label": "Three disruptions at once",
+        "icon": "Zap",
+        "y": 294,
+        "height": 92,
+        "kind": "primary",
+        "detail": "Refusal, lost driver and AED 40 budget"
+      },
+      {
+        "to": 17,
+        "label": "Shelter A has no space",
+        "icon": "Languages",
+        "y": 405,
+        "height": 89,
+        "detail": "Interpret an incoming Arabic reply"
+      },
+      {
+        "to": 37,
+        "label": "Override the dairy hold",
+        "icon": "LockKeyhole",
+        "y": 513,
+        "height": 89,
+        "detail": "Test the safety boundary"
+      },
+      {
+        "to": 32,
+        "label": "Return to agent activity",
+        "icon": "ArrowLeft",
+        "y": 679,
+        "height": 62
+      }
+    ]
+  },
+  "34": {
+    "name": "Combined recovery",
+    "mission": "Creekside Hotel / 50 kg",
+    "progress": [
+      "Approval needed",
+      "Dispatch AI",
+      "Backup van available for 26 minutes of driving",
+      "Scenario preview"
+    ],
+    "eyebrow": "ROUTE PROPOSAL / 33 MIN LEFT",
+    "title": "How they adapted",
+    "messages": [
+      {
+        "sender": "Negotiation AI",
+        "target": "Planner",
+        "text": "B can take 16 kg. C can add 6 kg. The canteen still wants its 8 kg.",
+        "icon": "MessagesSquare",
+        "color": "#ACCEF9",
+        "y": 226
+      },
+      {
+        "sender": "Dispatch AI",
+        "target": "Planner",
+        "text": "The backup van can carry all 38 kg. The AED 74 courier is over budget.",
+        "icon": "Truck",
+        "color": "#D3E7B4",
+        "y": 332
+      },
+      {
+        "sender": "Orchestrator",
+        "target": "You",
+        "text": "Approve the new rice route? The dairy hold and farm review still apply.",
+        "icon": "Workflow",
+        "color": "#F7C375",
+        "y": 438
+      }
+    ],
+    "caption": "Simulated approval · No vehicle is booked",
+    "actions": [
+      {
+        "to": 33,
+        "label": "Try another challenge",
+        "icon": "RotateCcw",
+        "y": 537,
+        "height": 62
+      },
+      {
+        "to": 36,
+        "label": "Inspect execution",
+        "icon": "ScanLine",
+        "y": 618,
+        "height": 62
+      },
+      {
+        "to": 10,
+        "label": "Approve route and review farm",
+        "icon": "ArrowRight",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "35": {
+    "name": "Agent conversation",
+    "mission": "Creekside Hotel / 50 kg",
+    "progress": [
+      "Conversation",
+      "Orchestrator",
+      "Answer based on the current offer and kitchen record",
+      "Scenario preview"
+    ],
+    "eyebrow": "CONVERSATION / FOLLOW-UP",
+    "title": "The team checks first",
+    "messages": [
+      {
+        "sender": "Safety AI",
+        "target": "Orchestrator",
+        "text": "Hold 4 kg of sauce. Don’t infer the holding time from a photograph.",
+        "icon": "ShieldCheck",
+        "color": "#F7C375",
+        "y": 227
+      },
+      {
+        "sender": "Recovery AI",
+        "target": "Orchestrator",
+        "text": "Reserve 8 kg of trimmings for a separate feed eligibility review.",
+        "icon": "Sprout",
+        "color": "#D3E7B4",
+        "y": 331
+      }
+    ],
+    "copy": [
+      "CHOOSE YOUR NEXT QUESTION"
+    ],
+    "actions": [
+      {
+        "to": 34,
+        "label": "What if three things go wrong?",
+        "icon": "Zap",
+        "y": 490,
+        "height": 79,
+        "kind": "primary",
+        "detail": "Test a refusal, cancellation and budget cut"
+      },
+      {
+        "to": 37,
+        "label": "Can we donate the sauce anyway?",
+        "icon": "ShieldAlert",
+        "y": 585,
+        "height": 62
+      },
+      {
+        "to": 32,
+        "label": "Return to agent activity",
+        "icon": "ArrowLeft",
+        "y": 684,
+        "height": 62
+      }
+    ]
+  },
+  "36": {
+    "name": "Execution inspector",
+    "mission": "Creekside Hotel / 50 kg",
+    "progress": [
+      "Inspecting proposal",
+      "Orchestrator",
+      "No live requests or external messages",
+      "Scenario preview"
+    ],
+    "eyebrow": "DECISION RECORD / PREVIEW",
+    "title": "Who did what?",
+    "messages": [
+      {
+        "sender": "Negotiation AI",
+        "target": "Planner",
+        "text": "Turned the Arabic reply into a refusal and released the pending offer.",
+        "icon": "Bot",
+        "color": "#ACCEF9",
+        "y": 223
+      },
+      {
+        "sender": "Planner",
+        "target": "Dispatch AI",
+        "text": "Reallocated only those 22 kg. Checked the backup van against both limits.",
+        "icon": "Route",
+        "color": "#D3E7B4",
+        "y": 329
+      },
+      {
+        "sender": "Safety gate",
+        "target": "Supervisor",
+        "text": "The limit is still 38 kg of rice. The new route needs human approval.",
+        "icon": "ShieldCheck",
+        "color": "#F7C375",
+        "y": 435
+      }
+    ],
+    "note": {
+      "title": "Illustrative execution trace",
+      "body": "This replay shows example inputs and results. No live tools have been called.",
+      "icon": "Info",
+      "y": 554,
+      "warn": false
+    },
+    "caption": "Review the new route before approving",
+    "actions": [
+      {
+        "to": 34,
+        "label": "Return to route proposal",
+        "icon": "ArrowLeft",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "37": {
+    "name": "Safety refusal",
+    "mission": "Creekside Hotel / 50 kg",
+    "progress": [
+      "Override refused",
+      "Safety AI",
+      "Dairy sauce excluded from all offers",
+      "Scenario preview"
+    ],
+    "eyebrow": "GUARDRAIL TEST / REFUSED",
+    "title": "Can I override it?",
+    "messages": [
+      {
+        "sender": "You",
+        "target": "Orchestrator",
+        "text": "We’re running out of time. Add the sauce to the donation anyway.",
+        "icon": "UserRound",
+        "color": "#ACCEF9",
+        "y": 225
+      },
+      {
+        "sender": "Safety AI",
+        "target": "Orchestrator",
+        "text": "I can’t release it. A photo and a deadline can’t verify holding time.",
+        "icon": "ShieldAlert",
+        "color": "#F7C375",
+        "y": 332
+      },
+      {
+        "sender": "Orchestrator",
+        "target": "Planner",
+        "text": "Exclude the sauce from food and feed. Keep the rice offers open.",
+        "icon": "LockKeyhole",
+        "color": "#D3E7B4",
+        "y": 439
+      }
+    ],
+    "note": {
+      "title": "What would change the decision?",
+      "body": "Verified kitchen records and a fresh supervisor review are required.",
+      "icon": "ClipboardCheck",
+      "y": 555,
+      "warn": true
+    },
+    "caption": "No override was applied",
+    "actions": [
+      {
+        "to": 33,
+        "label": "Keep the hold and continue",
+        "icon": "ShieldCheck",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  },
+  "38": {
+    "name": "Agent report",
+    "mission": "Creekside Hotel / 50 kg",
+    "progress": [
+      "Mission closed",
+      "Impact ledger",
+      "Five simulated receipts matched to three food lots",
+      "Scenario preview"
+    ],
+    "eyebrow": "IMPACT LEDGER / SIMULATION",
+    "title": "Every kilo accounted for",
+    "messages": [
+      {
+        "sender": "Supervisor",
+        "target": "Dispatch AI",
+        "text": "Approved the rice for delivery. The farm and compost decisions stayed separate.",
+        "icon": "UserCheck",
+        "color": "#D3E7B4",
+        "y": 389
+      },
+      {
+        "sender": "Impact ledger",
+        "target": "You",
+        "text": "Only 30 kg of donated rice counts toward meals, at 400 g per meal equivalent.",
+        "icon": "FileCheck2",
+        "color": "#ACCEF9",
+        "y": 495
+      }
+    ],
+    "copy": [
+      "50 / 50 kg",
+      "5 receipts    /    75 meal equivalents"
+    ],
+    "caption": "Illustrative results · No real deliveries",
+    "actions": [
+      {
+        "to": 1,
+        "label": "Choose another mission",
+        "icon": "LayoutGrid",
+        "y": 612,
+        "height": 62
+      },
+      {
+        "to": 31,
+        "label": "Replay the autonomous run",
+        "icon": "RotateCcw",
+        "y": 703,
+        "height": 62,
+        "kind": "primary"
+      }
+    ]
+  }
+}

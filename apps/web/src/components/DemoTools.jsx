@@ -45,6 +45,7 @@ export function DemoTools({ctx:{w,t,section,setError}}){
         {w.role==="demo" && (samples.length ? <Link prefetch={false} href="/reports">{samples.length} {t("simulated rescues","عملية إنقاذ تجريبية")} · {kg(samples.reduce((n,b)=>n+b.metrics.received,0))} {t("kg","كغ")}</Link> :
           <Button type="button" disabled={loading} onClick={()=>seed(true)}>{t("Explore 24 simulated rescues","استكشف ٢٤ عملية إنقاذ تجريبية")}</Button>)}
         <Practice t={t}/><Link prefetch={false} className="button" href="/live"><Play size={15}/>{t("Watch a rescue","شاهد الإنقاذ")}</Link>
+        <Link prefetch={false} className="button" href="/play">{t("Play the agent game","لعبة الوكلاء بالإنجليزية")}</Link>
       </div>
     </section>
 

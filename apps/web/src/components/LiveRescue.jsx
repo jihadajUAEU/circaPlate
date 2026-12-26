@@ -222,6 +222,7 @@ function Tour({t,scenario,select,voice}){
       <p>{farm?t("Verify the farm and produce separately.","تحقق من المزرعة والخضار بشكل منفصل."):t("The shelter is full. Where does the food go next?","امتلأ الملجأ. أين سيذهب الطعام؟")}</p></div>
       <div><Button className="stage-play" disabled={busy} onClick={()=>{voice.toggle(true);pace(true);pause(false);play(true)}}><Play size={18}/>{t("Play rescue","شغّل الإنقاذ")} · ~{duration}{t("s","ث")}</Button>
       <small>{t("With English narration","مع تعليق صوتي عربي")}</small>
+      <Link prefetch={false} className="agent-game-link" href="/play">{t("Play the agent game","لعبة الوكلاء بالإنجليزية")} <ArrowRight size={17}/></Link>
       <Practice scenario={scenario} t={t}/></div></div>}
     <div className="narration-bar">{narration.controls}<small>{t("Real routing rules · simulated approvals, capacity changes and QR scans. No external messages.","قواعد توزيع حقيقية مع محاكاة الاعتماد والسعة والرموز دون رسائل خارجية.")}</small></div>
     {!index && !panel && <div className="scenario-picker" role="group" aria-label={t("Rescue scenario","سيناريو الإنقاذ")}>

@@ -1,6 +1,46 @@
 # Operations pilot
 
 The Next.js client accesses FastAPI through same-origin /api rewrites.
+
+## Interactive rescue game
+
+The website, Live Rescue and demo dashboard link to `/play`. The Next.js
+page renders the chooser by default. The optional `mode` query can start
+the autonomous mission, hotel drill, farm drill or Arabic script preview
+(`autonomous`, `hotel`, `farm`, `ar`). The game is a separate client bundle.
+
+```mermaid
+flowchart TD
+    Site[Cloudflare website] --> Web[Next.js on Azure Container Apps]
+    Web --> Game["/play · browser simulation"]
+    Game --> Flow["38 views · 73 choices"]
+    Flow --> Check["Confirm evidence · keep uncertain items on hold"]
+    Check --> Plan["Model shelter replies and review a new route"]
+    Plan --> Outcome["Separate farm decision and simulated handoffs"]
+    Web --> Live["/live · narrated practice"]
+    Web --> Ops[Operations workspace]
+    Live --> API[FastAPI and LangGraph]
+    Ops --> API
+    API --> Model[Optional Azure inference]
+    API --> Rules[Checks, approvals and allocation]
+    Rules --> Ledger[(PostgreSQL receipts)]
+    Ledger --> Impact[Impact PDF]
+```
+
+The game uses local artwork, scripted agent handoffs and a per-tab choice
+history. `scenes.json` holds control labels, messages and allowed transitions.
+`mission.js` preserves accepted capacity, records the recovery choice and
+reconciles simulated receipts. No game action contacts an AI model, modifies
+a workspace or sends a message. The inspector shows an example trace.
+The one-hour narrated tour and the 45-minute game have separate clocks.
+
+The 50 kg game releases only 38 kg of rice for human food. If A accepts
+10 kg, C takes 20 kg. If A declines, B takes 16 kg and C takes 14 kg.
+The canteen keeps 8 kg in both cases. A declined farm transfer needs a
+separate compost review. Only the 30 kg donated counts toward 75 meal
+equivalents at 400 g each. The browser suite exercises every edge at
+1440 and 390 px, including the hold, fallback and replay paths.
+
 ## Hybrid LangGraph workflow
 
 The transient inference graph runs voice transcription before extraction when
