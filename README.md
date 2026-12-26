@@ -8,6 +8,12 @@ messages in either mode. Use fictional inputs for demonstrations.
 ## Play the rescue game
 
 Open [the five-stage AI food rescue](https://ca-circaplate-web.wonderfulbush-b74cbed4.uaenorth.azurecontainerapps.io/play).
+The game starts in **Step by step**. Use **Next message** twice, then
+**Check safety**. After approving the rice, use **Next message** twice and
+**View challenge**. Select **Autoplay** for automatic handoffs. **Pause** holds
+the current message. Use **Next message** to advance once or **Resume** to
+continue automatically. Both modes wait for human decisions.
+
 Watch sample recognition and chef verification, then approve the 38 kg rice.
 Type a fictional English or Arabic reply such as “We can take only 7 kg”.
 Set a budget of AED 30 with the driver cancelled, then change it to AED 40.
@@ -17,7 +23,7 @@ Seven roles explain the workflow. The server runs a local text classifier and th
 capacity planner on fictional inputs. The game never sends partner messages,
 accesses the operational ledger or calls metered AI, speech or map providers.
 The [38-view replay](https://ca-circaplate-web.wonderfulbush-b74cbed4.uaenorth.azurecontainerapps.io/play?mode=guided)
-keeps all 73 scripted choices. Live Rescue provides separate recorded narration.
+keeps all 73 scripted choices, including English and Arabic charity reply examples.
 Run `python infra/agent_test.py` and `python infra/game_test.py` against a production
 build at localhost port 3000, or set `BROWSER_TEST_URL` to its origin. Set
 `GAME_EVIDENCE_DIR` to save the desktop and mobile captures.

@@ -517,7 +517,7 @@ export default function Workspace() {
       const params=new URLSearchParams(location.search);
       if(!section && (params.get("tour")==="1" || (!sessionStorage.dashboard && !sessionStorage.operator &&
         !sessionStorage.practice && !params.has("dashboard") && !params.has("blank")))){
-        location.replace("/live"+location.search);return
+        location.replace("/play");return
       }
       sessionStorage.dashboard="1";
       let next=await api("workspace");

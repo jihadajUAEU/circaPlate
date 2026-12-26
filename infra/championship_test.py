@@ -16,13 +16,21 @@ def layout(page, name):
 with sync_playwright() as p:
     browser = p.chromium.launch()
     page = browser.new_page(viewport={"width":1366,"height":768})
-    # The primary stage must arrive in HTML, before client hydration.
+    # The public entry and old tour shortcuts lead to the interactive game.
+    for path in ("", "/?tour=1"):
+        page.goto(base+path)
+        expect(page).to_have_url(base+"/play")
+        expect(page.get_by_role("button",name="Start the AI rescue")).to_be_visible()
+        expect(page.get_by_role("button",name="Step by step")).to_have_attribute("aria-pressed","true")
+        expect(page.locator('a[href*="/live"], audio')).to_have_count(0)
+    layout(page,"stage")
+    # Previously shared standalone links still work independently.
     for lang in ("en", "ar"):
         html = page.request.get(base+"/live?lang="+lang).text()
         assert 'class="stage-play"' in html
-    page.goto(base)
+    page.goto(base+"/live")
     expect(page.locator(".stage-play")).to_be_visible()
-    layout(page,"stage")
+    layout(page,"legacy-tour")
     page.locator(".stage-play").click()
     expect(page.locator(".tour-log>div").first).to_be_visible()
     page.wait_for_function("document.querySelector('audio').currentTime>0")
@@ -60,6 +68,8 @@ with sync_playwright() as p:
         work.close()
     page.goto(base+"/?dashboard=1")
     sidebar = page.locator("aside").first
+    expect(page.locator('a[href="/play"]').first).to_be_visible()
+    expect(page.locator('a[href*="/live"]')).to_have_count(0)
     sidebar.locator('a[href="/reports"]').click()
     expect(page.locator(".report-grid")).to_be_visible()
     original = sidebar.element_handle()

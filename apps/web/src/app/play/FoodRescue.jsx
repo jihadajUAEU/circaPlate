@@ -1,7 +1,7 @@
 "use client";
 
 import {useState, useEffect, useRef} from "react";
-import {Leaf, ArrowRight, Play, Pause, X, Clock3, RotateCcw, Check, ChevronRight, MapPin, FileCheck2, ShieldCheck, History, FastForward} from "lucide-react";
+import {Leaf, ArrowRight, Play, Pause, StepForward, X, Clock3, RotateCcw, Check, ChevronRight, MapPin, FileCheck2, ShieldCheck, History, FastForward} from "lucide-react";
 import {agents, Badge} from "./agents";
 
 const stages = ["Identify","Check safety","Match","Adapt","Confirm"];
@@ -75,29 +75,48 @@ function FoodList(){
 
 export default function FoodRescue() {
   const [step, change] = useState("start");
-  const [beat,tick]=useState(0), [paused,pause]=useState(false), [panel,open]=useState("");
+  const [beat,tick]=useState(0), [pace,setPace]=useState("manual"), [panel,open]=useState("");
   const [reply,write]=useState(sample), [budget,limit]=useState("40"), [cancelled,cancel]=useState(true);
   const [override,request]=useState(false), [error,fail]=useState(""), [busy,pending]=useState(false);
   const [runs,save]=useState([]);
-  const dialog=useRef(null),heading=useRef(null), lock=useRef(false);
+  const dialog=useRef(null),heading=useRef(null),playback=useRef(null),lock=useRef(false);
   const {result,input}=runs.at(-1)||{};
-  const stage=steps[step], auto=!!next[step];
+  const stage=steps[step], messages=phases[step], playing=pace==="auto";
+  const lastMessage=messages && beat===messages.length-1;
   const done=step==="report", approved=done||step==="receipt";
   const left=step==="start"||step==="photos"?45:step==="safety"?40:step==="match"?36:33;
-  const go=to=>{change(to);tick(0);pause(false);fail("")};
+  const go=to=>{change(to);tick(0);fail("")};
+  function advanceMessage(){
+    if(lastMessage)go(next[step]);
+    else tick(beat+1);
+  }
   useEffect(()=>{
     if(step!=="start")heading.current?.focus({preventScroll:true});
     window.scrollTo(0,0);
   },[step]);
   useEffect(()=>{
+    // Keep the newest handoff and the controls together on short screens.
+    playback.current?.scrollIntoView({block:"nearest",behavior:"instant"});
+  },[step,beat]);
+  useEffect(()=>{
     if(panel) dialog.current.showModal();
     else dialog.current.close();
   },[panel]);
   useEffect(()=>{
-    if(!auto||paused||panel)return;
-    const id=setTimeout(()=>beat<2?tick(beat+1):go(next[step]),4200);
-    return ()=>clearTimeout(id);
-  },[step,beat,auto,paused,panel]);
+    if(!messages||!playing||panel)return;
+    // Only agent messages can advance automatically. Leave every decision to the player.
+    let timer;
+    function schedule(){
+      clearTimeout(timer);
+      if(!document.hidden)timer=setTimeout(advanceMessage,4200);
+    }
+    schedule();
+    document.addEventListener("visibilitychange",schedule);
+    return ()=>{
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange",schedule);
+    };
+  },[step,beat,playing,panel]);
   async function submit(e){
     e.preventDefault();
     if(lock.current||!reply.trim()||!budget)return;
@@ -123,7 +142,7 @@ export default function FoodRescue() {
     plan:result?.status==="clarify"?"Ask for a clear reply":result?.status==="blocked"?"No affordable vehicle":"Approve the new plan?",
     receipt:"Confirm the last 8 kg",report:"Food rescue complete"};
   const refusal=runs.some(r=>r.input.override);
-  return <main className="food-run" lang="en" dir="ltr" data-run-step={step}>
+  return <main className="food-run" lang="en" dir="ltr" data-run-step={step} data-playing={!!messages&&playing&&!panel}>
     <div className="run-shell">
       <header><a className="run-brand" href="/play"><Leaf/>CircaPlate</a><span className="run-tag">Simulation</span>
         <button type="button" className="run-text" aria-label="Meet the agents" onClick={()=>open("Meet the agents")}>{step==="start"?"Meet the agents":"Agents"}</button>
@@ -149,17 +168,30 @@ export default function FoodRescue() {
           <small>{!stage?"Interactive prototype · Dubai":stage+" / 5 · "+stages[stage-1]+(done?" · Simulation":" · "+left+" min left")}</small>
           <h1 ref={heading} tabIndex={-1}>{titles[step]}</h1>
           {step==="start"&&<>
-            <p>The hotel closes in 45 minutes. You’re the supervisor. Watch the agents make a plan, then change a charity’s reply or the delivery budget.</p>
+            <p>You’re the supervisor. Review the agents’ plan, then change a charity’s reply or the delivery budget.</p>
             <div className="run-chef"><img src="/rescue/chefFace.webp" alt=""/><div><b>Chef Ahmed</b><p>“Can you find a home for tonight’s surplus before 11:30?”</p></div></div>
+            <div className="run-pace" role="group" aria-label="Playback mode" aria-describedby="pace-help">
+              <button type="button" aria-pressed={playing} onClick={()=>setPace("auto")}><Play/> Autoplay</button>
+              <button type="button" aria-pressed={!playing} onClick={()=>setPace("manual")}><StepForward/> Step by step</button>
+            </div>
+            <small id="pace-help" aria-live="polite">{playing?"Agents advance automatically and wait for your decisions.":"Each message waits for you to continue."}</small>
             {action("Start the AI rescue","photos",Play)}
             <a className="run-text" href="/play?mode=guided">Explore other scenarios <ChevronRight/></a>
-            <a className="run-text" href="/live">Narrated tour · English / العربية <ChevronRight/></a>
             <small>Sample photos · Simulated approvals and deliveries</small></>}
-          {auto&&<>
-            <Flow links={phases[step]} count={beat+1}/>
-            <div className="run-controls"><button onClick={()=>pause(!paused)}>{paused?<Play/>:<Pause/>}{paused?"Resume":"Pause"}</button>
-            <button onClick={()=>go(next[step])}>Skip ahead <FastForward/></button></div>
-            <small>{paused?"Paused":"Advances automatically"} · {step==="photos"?"Sample recognition results":"Simulated offers"}</small></>}
+          {messages&&<>
+            <Flow links={messages} count={beat+1}/>
+            <div className="run-playback" ref={playback}>
+              <small>{playing?"Autoplay":pace==="paused"?"Paused":"Step by step"} · Message {beat+1} of {messages.length} · {step==="photos"?"Sample readings":"Simulated offers"}</small>
+              <div className="run-controls">
+                <button type="button" onClick={()=>setPace(playing?"paused":"auto")}>
+                  {playing?<Pause/>:<Play/>}{playing?"Pause":pace==="paused"?"Resume":"Autoplay"}
+                </button>
+                {playing?<button type="button" onClick={()=>go(next[step])}>Skip ahead <FastForward/></button>:
+                  <button type="button" className="run-advance" onClick={advanceMessage}>
+                    {lastMessage?(step==="photos"?"Check safety":"View challenge"):"Next message"} <ArrowRight/>
+                  </button>}
+              </div>
+            </div></>}
           {step==="safety"&&<>
             <Flow links={[[2,"You","The chef verified the rice record. Approve just the 38 kg of rice for matching."],[6,0,"Keep the sauce out of donation and feed. Review the trimmings separately."]]}/>
             {action("Approve 38 kg of rice","match",Check)}

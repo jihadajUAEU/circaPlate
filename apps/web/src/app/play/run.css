@@ -30,6 +30,10 @@
 .food-run .run-primary:hover{background:#304728;text-decoration:none}
 .food-run .run-primary:disabled{opacity:.65;cursor:wait}
 .food-run .run-text{font-size:.98em;min-height:36px}
+.run-pace{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:#eceee7}
+.food-run .run-pace button{border:1px solid transparent;border-radius:10px;min-height:44px;font-size:.94em}
+.food-run .run-pace button[aria-pressed=true]{background:#fff;border-color:#869c77;box-shadow:0 1px 3px #19272014}
+.food-run #pace-help{margin-top:-6px}
 .run-chef,.run-alert,.run-recap{display:flex;gap:15px;background:#eaf0e4;padding:20px;border-radius:16px;align-items:flex-start}
 .run-chef img{width:52px;height:52px;border-radius:50%;object-fit:cover}
 .run-chef p,.run-recap p{font-size:1em;margin-top:.3em}
@@ -47,6 +51,11 @@
 .role-disc svg{width:23px;height:23px}
 .run-controls,.run-samples,.run-pics{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .food-run .run-controls button,.food-run .run-samples button{padding:.5em .85em;border-radius:10px;border:1px solid #c0c8b7;line-height:1.25}
+.food-run .run-controls button{min-height:44px}
+.food-run .run-advance{background:var(--leaf);color:white;border-color:var(--leaf)}
+.food-run .run-advance:hover{background:#304728;text-decoration:none}
+.run-playback small{margin-bottom:10px}
+.food-run[data-playing=false] :is(.run-flow,.run-trail)>div::after{animation-play-state:paused}
 .run-pics{justify-content:flex-start;margin-top:22px}
 .run-pics img{width:16%;aspect-ratio:1;object-fit:cover;border-radius:12px}
 .run-plan{display:flex;flex-direction:column;justify-content:center;gap:22px;padding:6%;margin:auto 0}
@@ -95,10 +104,19 @@
 .food-run dialog summary{font-weight:700;cursor:pointer;color:var(--leaf);margin-bottom:.8em}
 @media(prefers-reduced-motion:no-preference){.run-flow>div{animation:appear .38s ease-out}@keyframes appear{from{transform:translateY(5px);opacity:0}}}
 @media(prefers-reduced-motion:reduce){.food-run *::after{animation:none!important}}
+@media(min-width:781px) and (max-height:780px){
+  .run-shell>header,.run-shell>footer{min-height:58px;padding-block:8px}
+  .food-run[data-run-step=start] .run-side{padding-block:22px;gap:12px}
+  .food-run[data-run-step=start] .run-art{min-height:76svh}
+}
 @media(max-width:1100px){
   .run-body{grid-template-columns:53% 47%}.food-run{font-size:15px}.run-plan{gap:16px}.run-lines>div{font-size:1em}.run-trail>div{font-size:.82em}
 }
 @media(max-width:780px){
+  .run-playback{padding-bottom:max(10px,env(safe-area-inset-bottom))}
+  .run-side:has(.run-playback) .run-flow{min-height:min(29svh,244px)}
+  .food-run .run-controls button{font-size:.94em;padding-inline:.7em}
+  .run-playback .run-controls{gap:6px}
   .food-run{display:block;background:var(--paper)}.run-body{display:block}.run-art{min-height:0}.run-art:has(.run-cover){min-height:295px}
   .run-shell>header,.run-shell>footer{min-height:56px;padding:8px 4.6%;gap:12px}
   .food-run .run-brand{font-size:1.16em}.run-tag{font-size:.74em}

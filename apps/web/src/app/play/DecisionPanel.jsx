@@ -84,8 +84,9 @@ function Context({scene,state}) {
       <p lang="ar" dir="rtl">{refusal}</p>Our fridge is full. We can’t accept food now.
     </div>;
     case 12: case 22: case 24: case 26: return <Ledger state={state} copy={copy}/>;
-    case 30: return <div lang="ar" dir="rtl" className="arabic-line" style={at(220)}>
-      سيغلق المطبخ بعد خمس وأربعين دقيقة<br/>تابع توزيع الطعام مع فريق الإنقاذ
+    case 19: case 30: return <div className="game-reply" style={at(228)}>
+      <strong>Charity A <time>10:57 PM</time></strong>
+      {id===30?<p lang="ar" dir="rtl">{refusal}</p>:<p>Our fridge is full. We can’t accept food now.</p>}
     </div>;
     case 35: return null;
     case 38: {
@@ -110,13 +111,6 @@ export function DecisionPanel({scene, state, choose, heading}) {
     {id===15 && <div className="source-photos" style={at(343)}><img alt="Scale reading" src="/rescue/scale.webp"/><img alt="Thermometer reading" src="/rescue/temp.webp"/></div>}
     {scene.note && <Evidence note={scene.note}/>}
     {id===11 && <p className="game-intro" style={at(625)}>{scene.copy[0]}</p>}
-    {(id===19 || id===30) && <div className="script-preview" style={at(368)}>
-      <div aria-hidden="true">{Array.from({length:52},(_,i)=>
-        <i key={i} style={{height:Math.round(6+48*Math.abs(Math.sin(i*.83)*Math.sin(i*.13)))+"%"}}/>)}</div>
-      <a href={id===30 ? "/live?lang=ar" : "/live?lang=en"}>
-        {id===30 ? "استمع إلى تجربة الإنقاذ بالعربية" : "Hear the narrated Live Rescue tour"} <ArrowRight/>
-      </a>
-    </div>}
     {id===35 && <div className="game-label" style={at(451)}>{scene.copy[0]}</div>}
     {scene.actions.filter(a=>a.kind!=="shortcut").map(a=><Choice key={a.to} action={a} choose={choose}/>)}
     {id===8 && <p className="game-intro" style={at(724)}>{scene.copy.slice(2).join(" ")}</p>}

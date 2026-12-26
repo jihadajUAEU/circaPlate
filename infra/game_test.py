@@ -41,6 +41,12 @@ def test(browser, width, height):
             expect(view.locator("h1")).to_have_text(scene["title"])
             if n not in seen:
                 seen.add(n)
+                expect(page.locator('a[href*="/live"], audio')).to_have_count(0)
+                if n in (19, 30):
+                    expect(view.locator(".game-reply")).to_contain_text("الثلاجة" if n==30 else "fridge")
+                    expect(view.locator(".agent-message")).to_contain_text("22 kg")
+                    if n==30:
+                        expect(view.locator(".game-reply p")).to_have_attribute("dir","rtl")
                 assert view.locator(".game-choice").count() == len(scene["actions"])
                 for a in scene["actions"]:
                     button = view.locator(f'button[data-to="{a["to"]}"]')

@@ -70,7 +70,7 @@ export function Exercise({ctx:{w,act,load,setError,t}}) {
       {action("processor","Approve processing only","اعتماد المعالجة فقط")}</>;
     if(dairy?.status==="awaiting_recipient")return action("recover","Confirm processor receipt","تأكيد إيصال المعالج");
     if(m.received===m.total)return <Receipt b={b} t={t} setError={setError}/>;
-    return <a href="/live">{t("Restart simulation","إعادة المحاكاة")}</a>
+    return <a href="/play">{t("Open the AI rescue","افتح تجربة الإنقاذ بالذكاء الاصطناعي")}</a>
   }
   return <section className="exercise">
     <small>{t("Hands-on simulation · approvals and QR scans simulated · no external messages","تدريب تفاعلي · محاكاة الموافقات والرموز دون رسائل خارجية")}</small>

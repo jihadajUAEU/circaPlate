@@ -142,11 +142,6 @@
 .game-ledger span {font-size:.85em;color:var(--quiet)}
 .game-ledger>div>svg {color:var(--green)}
 .game-ledger .game-label {margin-top:3.8em}
-.arabic-line {font-size:1.35em}
-.script-preview {text-align:center}
-.script-preview div {height:5em;display:flex;gap:1.1%;align-items:center;margin-bottom:1.8em}
-.script-preview i {width:.84%;background:var(--green);border-radius:10px}
-.script-preview a {display:inline-flex;align-items:center;gap:.4em}
 .game-score {padding-bottom:1.5em;font-size:1.1875em;font-weight:600;border-bottom:1px solid var(--rule)}
 .game-score strong {font-size:3em;display:block;color:var(--green);margin-bottom:.2em}
 .game-progress {border-top:1px solid var(--rule);justify-content:space-between;gap:1.6em}

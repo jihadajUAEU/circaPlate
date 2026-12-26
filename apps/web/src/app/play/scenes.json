@@ -41,7 +41,7 @@
       },
       {
         "to": 19,
-        "label": "Language and narration",
+        "label": "English and Arabic replies",
         "icon": "Languages",
         "y": 691,
         "height": 62
@@ -888,33 +888,30 @@
     ]
   },
   "19": {
-    "name": "Language and voice",
-    "mission": "Narration preview",
+    "name": "English charity reply",
+    "mission": "Charity replies",
     "progress": [
-      "Practice / Language and voice",
+      "Practice / English reply",
       "Simulated handoffs"
     ],
-    "eyebrow": "LANGUAGE AND NARRATION",
-    "title": "English narration",
+    "eyebrow": "CHARITY A / ENGLISH",
+    "title": "Charity A’s reply",
     "messages": [
       {
-        "sender": "Narrator",
-        "target": "Supervisor",
-        "text": "“The kitchen closes in 45 minutes. Follow the agents as they find a home for tonight’s surplus.”",
-        "icon": "AudioLines",
-        "color": "#D3E7B4",
-        "y": 235
+        "sender": "Negotiation Agent",
+        "target": "Matching Agent",
+        "text": "Charity A has no space. Find a new destination for 22 kg and keep both 8 kg reservations.",
+        "icon": "MessagesSquare",
+        "color": "#BCE1CF",
+        "y": 425
       }
     ],
-    "copy": [
-      "This preview shows the narration script.",
-      "Audio playback is reserved for the game."
-    ],
-    "caption": "Review only · No speech generation",
+    "copy": [],
+    "caption": "Sample reply · No messages sent",
     "actions": [
       {
         "to": 30,
-        "label": "Preview Arabic script",
+        "label": "Read the Arabic reply",
         "icon": "Globe",
         "y": 610,
         "height": 62
@@ -1408,24 +1405,30 @@
     ]
   },
   "30": {
-    "name": "Arabic sample",
-    "mission": "Narration preview",
+    "name": "Arabic charity reply",
+    "mission": "Charity replies",
     "progress": [
-      "Practice / Arabic sample",
+      "Practice / Arabic reply",
       "Simulated handoffs"
     ],
-    "eyebrow": "LANGUAGE AND NARRATION / ARABIC",
-    "title": "التعليق الصوتي العربي",
-    "messages": [],
-    "copy": [
-      "This preview shows the narration script.",
-      "Audio playback is reserved for the game."
+    "eyebrow": "CHARITY A / ARABIC",
+    "title": "رد الجمعية الخيرية",
+    "messages": [
+      {
+        "sender": "Negotiation Agent",
+        "target": "Matching Agent",
+        "text": "Charity A has no space. Find a new destination for 22 kg and keep both 8 kg reservations.",
+        "icon": "MessagesSquare",
+        "color": "#BCE1CF",
+        "y": 425
+      }
     ],
-    "caption": "Review only · No speech generation",
+    "copy": [],
+    "caption": "Sample reply · No messages sent",
     "actions": [
       {
         "to": 19,
-        "label": "Preview English script",
+        "label": "Read the English reply",
         "icon": "Globe",
         "y": 610,
         "height": 62

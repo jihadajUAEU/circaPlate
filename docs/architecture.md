@@ -4,10 +4,13 @@ The Next.js client accesses FastAPI through same-origin /api rewrites.
 
 ## Interactive rescue game
 
-The public website, demo dashboard and Live Rescue link to `/play`. The main
+The public website, demo dashboard and first-time app entry lead to `/play`. The main
 experience and the `autonomous` alias introduce seven roles in five stages.
 The browser presents sample kitchen images, chef verification and the
-supervisor decision. The player can pause automatic transitions.
+supervisor decision. Each new rescue starts in Step by step and waits at each
+message. Optional Autoplay advances only the identification and matching
+messages. Opening a dialog or
+hiding the page suspends the timer. Both modes require explicit decisions.
 
 ```mermaid
 flowchart TD
@@ -23,7 +26,7 @@ flowchart TD
     Plan -->|No feasible quote| Input
     Plan -->|Proposal| Confirm[Player approval and simulated receipts]
     Web --> Replay["Guided replay · 38 views and 73 choices"]
-    Web --> Live["/live · recorded narration"]
+    Legacy[Existing direct links] --> Live["/live · recorded narration"]
     Web --> Ops[Operations workspace]
     Live --> Service[Operations API]
     Ops --> Service
@@ -50,7 +53,7 @@ The number of receipts changes with the number of partners. Only the 30 kg
 donation contributes to 75 meal equivalents at 400 g per meal.
 
 The optional `guided`, `replay`, `hotel`, `farm` and `ar` modes use browser-only
-replays. The one-hour narrated tour is a separate demo with its own workspace.
+replays. The standalone `/live` route remains available for existing direct links.
 The game has a simulated 45-minute window.
 
 ## Hybrid LangGraph workflow
