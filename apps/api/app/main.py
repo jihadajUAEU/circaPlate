@@ -17,6 +17,7 @@ from app.agents.orchestration import transition, record
 from app.agents.inference import infer
 from app.agents.rescue_game import Challenge, evaluate
 from app.agents.llm_agents import advise_haccp_case, advise_dispatch_case, negotiate_partner_reply
+from app.knowledge import panel
 from app.ledger import ledger
 from app.maps import router as maps_router
 from app.config import get_settings
@@ -34,6 +35,13 @@ async def lifespan(app):
 
 app = FastAPI(lifespan=lifespan, title="CircaPlate operations", version="2.0")
 app.include_router(maps_router)
+
+
+@app.get("/api/safety/evidence")
+def safety_evidence(response: Response, topics: str = "", city: str = ""):
+    """Public references only. No lot details, identity, provider or ledger access."""
+    response.headers["Cache-Control"] = "public, max-age=300"
+    return panel(topics[:240].split(","), city[:40])
 
 
 @app.post("/api/game/plan")
@@ -489,6 +497,7 @@ async def api_haccp_advise(request: Request, data: dict):
         b = w["batches"].get(bid)
         check(b, "Select an existing rescue")
         b_copy = copy.deepcopy(b)
+        b_copy["evidence_city"] = w["settings"].get("city", "")
     return await advisory(key, bid, "haccp", lambda _: advise_haccp_case(b_copy, question))
 
 

@@ -2,6 +2,7 @@
 
 import {useState, useEffect, useRef} from "react";
 import {Leaf, ArrowRight, Play, Pause, StepForward, X, Clock3, RotateCcw, Check, ChevronRight, MapPin, FileCheck2, ShieldCheck, History, FastForward} from "lucide-react";
+import SafetyEvidence from "../../components/SafetyEvidence";
 import {agents, Badge} from "./agents";
 
 const stages = ["Identify","Check safety","Match","Adapt","Confirm"];
@@ -36,6 +37,7 @@ function Record({result, input, finished, approvals}) {
     {result.events.map(({agent,tool,result:text},i)=><div className="run-event" key={i}>
       <Badge id={agents.findIndex(a=>a[0]===agent)}/><div><b>{agent}</b><small>{tool}</small><p>{text}</p></div>
     </div>)}
+    <SafetyEvidence city="Dubai" topics={["missing_hours","feed","compost"]}/>
     {approvals && <p>You approved the route. The simulated farm and compost reviewers approved the items separately.</p>}
     {finished && <p>You confirmed the last 8 kg. All simulated receipts are reconciled.</p>}
     <small>Sample photos and kitchen readings · Local statistical model and routing rules on the server · Simulated partners and transport · No external messages</small>
@@ -248,7 +250,7 @@ export default function FoodRescue() {
         <p>Chef verified the sample weights. You approved 38 kg of rice. An existing canteen order reserved 8 kg before matching.</p>
         {[...runs].reverse().map((r,i)=><details key={r.result.run} open={i===0}><summary>Attempt {runs.length-i} · {r.result.status}</summary>
           <Record {...r} finished={done&&i===0} approvals={approved&&i===0}/></details>)}</>}
-      {panel==="Kitchen evidence"&&<><div className="run-pics"><img alt="Scale reading" src="/rescue/scale.webp"/><img alt="Thermometer reading" src="/rescue/temp.webp"/></div><p>Chef Ahmed confirmed 38 kg of rice at 65°C, covered for one hour. The dairy holding time is unknown. No reading is shared between items.</p></>}
+      {panel==="Kitchen evidence"&&<><div className="run-pics"><img alt="Scale reading" src="/rescue/scale.webp"/><img alt="Thermometer reading" src="/rescue/temp.webp"/></div><p>Chef Ahmed confirmed 38 kg of rice at 65°C, covered for one hour. The dairy holding time is unknown. No reading is shared between items.</p><SafetyEvidence city="Dubai" expanded topics={["missing_hours","hot","packaging"]}/></>}
       {panel==="Restart the rescue?"&&<><p>This will discard your current simulation.</p><a className="run-primary" href="/play">Restart</a></>}
       <button className="run-text" onClick={()=>open("")}>Return to the rescue</button>
     </dialog>

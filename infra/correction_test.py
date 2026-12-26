@@ -47,6 +47,11 @@ with sync_playwright() as pw:
     button("Submit rescue").click()
     button("View rescue").click()
     expect(button("Request correction")).to_be_visible()
+    evidence_panel = page.locator("details").filter(has=page.get_by_text("Safety evidence", exact=True))
+    page.get_by_text("Safety evidence", exact=True).click()
+    expect(evidence_panel.first).to_contain_text("Reference only")
+    expect(evidence_panel.first.locator("a").first).to_be_visible()
+    page.get_by_text("Safety evidence", exact=True).click()
     role("supervisor")
     if os.getenv("TEST_AI_ADVISOR") == "1":
         button("Advise on lots").click()

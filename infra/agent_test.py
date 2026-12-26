@@ -80,6 +80,8 @@ def check(browser, width, height):
     def request(r):
         if r.url.endswith("/api/game/plan") and r.method == "POST":
             plans.append(r.post_data_json)
+        elif r.method == "GET" and r.url.startswith(base + "/api/safety/evidence?"):
+            assert "missing_hours" in r.url
         elif r.method != "GET" or "/api/" in r.url or not r.url.startswith(base + "/"):
             errors.append(r.url)
     page.on("request", request)
@@ -107,6 +109,9 @@ def check(browser, width, height):
     view("safety")
     click("Review kitchen evidence")
     expect(page.locator("dialog img")).to_have_count(2)
+    expect(page.locator("dialog")).to_contain_text("DM-3.3")
+    expect(page.locator("dialog")).to_contain_text("CP-RECORD")
+    assert page.locator("dialog").evaluate("el => el.scrollWidth<=el.clientWidth")
     click("Return to the rescue")
     click("Approve 38 kg of rice")
     view("match")

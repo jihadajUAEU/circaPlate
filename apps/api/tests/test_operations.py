@@ -669,9 +669,9 @@ class TestOperations(unittest.TestCase):
         b = self.state()["batches"][0]
         self.assertEqual(b["eligible"], [False, False])
         self.assertEqual([i["code"] for i in b["lot_issues"][0]], ["packaging"])
-        self.assertEqual(b["lot_issues"][0][0]["rule"], "DM-FC-4.3.4")
+        self.assertEqual(b["lot_issues"][0][0]["rule"], "CP-REVIEW")
         self.assertEqual([i["code"] for i in b["lot_issues"][1]], ["danger_zone"])
-        self.assertEqual(b["lot_issues"][1][0]["rule"], "DM-FC-4.2.1")
+        self.assertEqual(b["lot_issues"][1][0]["rule"], "CP-REVIEW")
 
     def test_safety_agent_auto_release_and_hitl_guards(self):
         # 1. Eligible batch <= 100 kg with auto_release advances straight to partner matching

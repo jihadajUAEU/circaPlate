@@ -1,0 +1,197 @@
+{
+  "version": "2026-12-26.1",
+  "checked": "2026-12-26",
+  "review": "reference-only",
+  "records": [
+    {
+      "jurisdiction": "Dubai",
+      "edition": "Dubai Food Code v1 · 2013",
+      "url": "https://dmpmedia.dm.gov.ae/uploads/2024/10/Food-Code-2013-English.pdf#page=40",
+      "rule_code": "DM-3.3",
+      "topics": [
+        "missing_hours"
+      ],
+      "title": "Holding time",
+      "content": "Routine holding before service needs temperature control. Time alone is an exceptional control.",
+      "ar": "مدة الحفظ",
+      "arabic": "يتطلب الحفظ المعتاد قبل التقديم ضبط الحرارة. الاعتماد على الوقت وحده إجراء استثنائي.",
+      "keywords": "hours duration time ساعات الوقت مدة"
+    },
+    {
+      "jurisdiction": "Dubai",
+      "edition": "Dubai Food Code v1 · 2013",
+      "url": "https://dmpmedia.dm.gov.ae/uploads/2024/10/Food-Code-2013-English.pdf#page=37",
+      "rule_code": "DM-3.2.10",
+      "topics": [
+        "hot"
+      ],
+      "title": "Hot holding",
+      "content": "Cooked food served hot must be held at 60 °C or above.",
+      "ar": "الحفظ الساخن",
+      "arabic": "تُحفظ الأطعمة المطهية المقدمة ساخنة عند ٦٠ درجة مئوية أو أعلى.",
+      "keywords": "hot rice أرز ساخن"
+    },
+    {
+      "jurisdiction": "Dubai",
+      "edition": "Dubai Food Code v1 · 2013",
+      "url": "https://dmpmedia.dm.gov.ae/uploads/2024/10/Food-Code-2013-English.pdf#page=46",
+      "rule_code": "DM-3.6.2",
+      "topics": [
+        "missing_temp",
+        "danger_zone",
+        "temperature"
+      ],
+      "title": "Storage and transport",
+      "content": "Maintain the required temperature controls throughout storage and transport.",
+      "ar": "التخزين والنقل",
+      "arabic": "حافظ على درجات الحرارة المطلوبة أثناء التخزين والنقل.",
+      "keywords": "cold temperature transport حرارة التبريد بارد"
+    },
+    {
+      "jurisdiction": "Dubai",
+      "edition": "Dubai Food Code v1 · 2013",
+      "url": "https://dmpmedia.dm.gov.ae/uploads/2024/10/Food-Code-2013-English.pdf#page=44",
+      "rule_code": "DM-3.5.2",
+      "topics": [
+        "packaging"
+      ],
+      "title": "Protective packaging",
+      "content": "Packaging must protect food against damage and contamination.",
+      "ar": "سلامة التغليف",
+      "arabic": "يجب أن يحمي التغليف الطعام من التلف والتلوث.",
+      "keywords": "packaging open sealed covered غطاء مكشوف عبوة تغليف"
+    },
+    {
+      "jurisdiction": "Dubai",
+      "edition": "Dubai Food Code v1 · 2013",
+      "url": "https://dmpmedia.dm.gov.ae/uploads/2024/10/Food-Code-2013-English.pdf#page=42",
+      "rule_code": "DM-3.4.3",
+      "topics": [
+        "allergens"
+      ],
+      "title": "Allergen declaration",
+      "content": "Food service establishments must declare common allergenic ingredients.",
+      "ar": "مسببات الحساسية",
+      "arabic": "على المنشآت الغذائية الإفصاح عن المكونات الشائعة المسببة للحساسية.",
+      "keywords": "allergy milk nuts allergen حساسية حليب مكسرات"
+    },
+    {
+      "jurisdiction": "CircaPlate",
+      "edition": "CircaPlate · v1",
+      "url": null,
+      "rule_code": "CP-DATE",
+      "topics": [
+        "expired",
+        "expiry_unknown"
+      ],
+      "title": "Use-by check",
+      "content": "CircaPlate blocks expired items and holds unknown dates for verification.",
+      "ar": "تاريخ الصلاحية",
+      "arabic": "يمنع التطبيق توزيع المنتهي ويطلب التحقق عند غياب التاريخ.",
+      "keywords": "expiry expired use-by صلاحية منتهي"
+    },
+    {
+      "jurisdiction": "CircaPlate",
+      "edition": "CircaPlate · v1",
+      "url": null,
+      "rule_code": "CP-RECORD",
+      "topics": [
+        "missing_temp",
+        "missing_hours",
+        "unchecked"
+      ],
+      "title": "Kitchen records",
+      "content": "Hold missing evidence for supervisor review. A photo cannot verify time or temperature history.",
+      "ar": "سجلات المطبخ",
+      "arabic": "علّق القرار عند نقص السجلات. الصورة وحدها لا تثبت مدة الحفظ أو سجل الحرارة.",
+      "keywords": "record readings missing سجل قياس"
+    },
+    {
+      "jurisdiction": "CircaPlate",
+      "edition": "CircaPlate · v1",
+      "url": null,
+      "rule_code": "CP-REVIEW",
+      "topics": [
+        "danger_zone",
+        "packaging",
+        "allergens"
+      ],
+      "title": "CircaPlate checks",
+      "content": "A failed check blocks distribution. Refer the item to the supervisor for review.",
+      "ar": "فحوص التطبيق",
+      "arabic": "الفحص غير المجتاز يمنع التوزيع. أحل الصنف إلى المشرف.",
+      "keywords": ""
+    },
+    {
+      "jurisdiction": "International",
+      "edition": "Codex CXC 1-1969 · Verification",
+      "url": "https://codex.fao.org/docs/codexlibraries/standardsdocument/cxc_001e-pdf-23.pdf#page=48",
+      "rule_code": "CODEX-VERIFY",
+      "topics": [
+        "unchecked",
+        "verification"
+      ],
+      "title": "HACCP verification",
+      "content": "Review monitoring and corrective action records to verify the HACCP plan.",
+      "ar": "التحقق من الخطة",
+      "arabic": "راجع سجلات المراقبة والإجراءات التصحيحية للتحقق من الخطة.",
+      "keywords": "HACCP monitoring تصحيح التحقق"
+    },
+    {
+      "jurisdiction": "Abu Dhabi",
+      "edition": "ADAFSA · EFST",
+      "url": "https://www.adafsa.gov.ae/en/work/food-safety/Pages/training-program.aspx",
+      "rule_code": "AD-EFST",
+      "topics": [
+        "verification"
+      ],
+      "title": "Abu Dhabi guidance",
+      "content": "ADAFSA directs product safety and process questions to the responsible inspector or training team.",
+      "ar": "إرشادات أبوظبي",
+      "arabic": "وجّه أسئلة سلامة المنتجات والعمليات إلى المفتش المسؤول أو فريق التدريب.",
+      "keywords": "Abu Dhabi أبوظبي"
+    },
+    {
+      "jurisdiction": "UAE",
+      "edition": "UAE Food Bank · 29 Oct 2026",
+      "url": "https://www.dm.gov.ae/uae-food-bank-and-adnh-catering-join-forces/",
+      "rule_code": "BANK-DONATION",
+      "topics": [
+        "donation"
+      ],
+      "title": "Surplus donations",
+      "content": "The Food Bank cooperation announcement describes distribution subject to food safety checks. Confirm partner acceptance separately.",
+      "ar": "التبرع بالفائض",
+      "arabic": "يشير الإعلان إلى مراعاة سلامة الغذاء عند التوزيع. تحقّق من قبول الجهة بشكل منفصل.",
+      "keywords": "charity donation surplus تبرع فائض"
+    },
+    {
+      "jurisdiction": "UAE",
+      "edition": "Cabinet Resolution 26/2017 · p. 2",
+      "url": "https://www.uaelegislation.gov.ae/en/legislations/1160/download#page=2",
+      "rule_code": "FEED-SCOPE",
+      "topics": [
+        "feed"
+      ],
+      "title": "Animal feed review",
+      "content": "Fodder safety covers intended use and harm to animals and people. This definition does not authorize kitchen surplus as feed.",
+      "ar": "مراجعة الأعلاف",
+      "arabic": "تشمل سلامة الأعلاف الاستخدام المقصود وحماية الإنسان والحيوان. التعريف لا يجيز استخدام الفائض كعلف.",
+      "keywords": "farm animal feed fodder علف أعلاف مزرعة"
+    },
+    {
+      "jurisdiction": "UAE",
+      "edition": "Federal Law 12/2018 · Art. 16",
+      "url": "https://uaelegislation.gov.ae/en/legislations/1164/download#page=8",
+      "rule_code": "WASTE-SCOPE",
+      "topics": [
+        "compost"
+      ],
+      "title": "Agricultural waste",
+      "content": "Article 16 covers agricultural waste segregation for uses including fertilizer. Kitchen waste requires a separate assessment.",
+      "ar": "المخلفات الزراعية",
+      "arabic": "تتناول المادة ١٦ فرز المخلفات الزراعية لإنتاج الأسمدة وغيرها. يلزم تقييم منفصل لمخلفات المطبخ.",
+      "keywords": "compost waste organic سماد نفايات"
+    }
+  ]
+}

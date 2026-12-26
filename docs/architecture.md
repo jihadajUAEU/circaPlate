@@ -56,6 +56,34 @@ The optional `guided`, `replay`, `hotel`, `farm` and `ar` modes use browser-only
 replays. The standalone `/live` route remains available for existing direct links.
 The game has a simulated 45-minute window.
 
+## Safety evidence
+
+The game kitchen record and decision history, rescue detail, queue preview and
+guided dashboard request public topic codes and an optional regional scope from
+`GET /api/safety/evidence`. No operator text or photo is sent. These panels
+show stored English or Arabic summaries. They require no model, database, or
+cloud search. The separate, optional operational HACCP advisor uses the same
+snapshot to ground its existing Azure model request. It ranks exact issue
+matches first, then local TF-IDF cosine similarity. This is sparse retrieval,
+not a neural embedding model. The advisor filters returned citation IDs by
+jurisdiction and retrieved code. The deterministic gate still takes precedence.
+
+`apps/api/app/knowledge/sources.json` is a versioned reference library. CP
+identifiers describe application policies. DM references point into Dubai
+Municipality's English Food Code v1. Regional sources are scoped by workspace
+city. Unknown cities receive general references only. The Abu Dhabi training
+page, food bank announcement and federal definitions provide limited context.
+None certifies a hotel procedure, donation, feed use or compost acceptance.
+The waste article covers agricultural waste only. A supervisor needs to check
+local requirements and site records before operational use.
+
+For updates, check the edition and applicability with the site reviewer, edit
+both summaries, update the version and checked date and run
+`python apps/api/app/knowledge/build.py` from the repository root.
+Run the same command with `--check` to verify reproducibility. Commit both
+JSON files with the reviewed changes. The API suite checks the snapshot.
+The historical database table is left untouched and is no longer queried.
+
 ## Hybrid LangGraph workflow
 
 The transient inference graph runs voice transcription before extraction when

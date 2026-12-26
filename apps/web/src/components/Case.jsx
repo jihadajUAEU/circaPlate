@@ -366,7 +366,7 @@ export default function Case({ctx}) {
         </div>
       </div>}
       <Stepper b={b} t={t}/>
-      <DecisionList rows={[b]} t={t}/>
+      <DecisionList rows={[b]} t={t} city={w.settings?.city}/>
       <AgentTimeline batch={b} t={t} tz={tz} running={
         haccpBusy ? t("Checking safety…","مراجعة السلامة…") :
         dispatchBusy ? t("Simulating routes…","محاكاة المسارات…") :

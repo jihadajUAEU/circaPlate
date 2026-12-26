@@ -1,14 +1,13 @@
 """
-Azure PostgreSQL Flexible Server Persistence + PostGIS + pgvector RAG.
+Azure PostgreSQL persistence + PostGIS. Safety retrieval uses the packaged index.
 
-Implements all 8 tables from architecture.md Section 3:
+Legacy storage tables:
 - donor_sites (GEOGRAPHY Point)
 - recipient_partners (GEOGRAPHY Point + live fridge capacity)
 - rescue_batches (master state + JSONB snapshot)
 - batch_items (per-tray HACCP audit)
 - allocations_dispatches (3-tier routes + Dual-QR tokens)
 - esg_certificates (SHA-256 signature + Azure Blob PDF URL)
-- haccp_rag_chunks (VECTOR(1536) embeddings via text-embedding-3-small)
 - agent_telemetry_events (per-step latency & USD cost)
 """
 
@@ -19,10 +18,8 @@ import ssl
 from typing import Any, Optional
 
 import asyncpg
-from openai import AsyncAzureOpenAI
 
 from app.config import get_settings
-from app.rules.haccp import HACCP_KNOWLEDGE_BASE
 from app.schemas import RescueBatchState
 from app.seed.dubai_network import DEFAULT_DUBAI_RECIPIENTS
 
@@ -30,7 +27,6 @@ from app.seed.dubai_network import DEFAULT_DUBAI_RECIPIENTS
 class PostgresStore:
     def __init__(self) -> None:
         self.pool: Optional[asyncpg.Pool] = None
-        self.pgvector_ready: bool = False
         self.postgis_ready: bool = False
 
     async def init(self) -> None:
@@ -59,22 +55,14 @@ class PostgresStore:
             return
 
         async with self.pool.acquire() as conn:
-            # 1. Enable PostGIS & pgvector extensions
+            # Enable PostGIS if available.
             try:
                 await conn.execute("CREATE EXTENSION IF NOT EXISTS postgis;")
                 self.postgis_ready = True
             except Exception as exc:
                 print(f"[PostgresStore] PostGIS extension notice: {exc}")
 
-            try:
-                await conn.execute("CREATE EXTENSION IF NOT EXISTS vector;")
-                self.pgvector_ready = True
-            except Exception as exc:
-                print(f"[PostgresStore] pgvector extension notice: {exc}")
-
-            # 2. Create all 8 tables from architecture.md
             geo_col = "GEOGRAPHY(Point, 4326)" if self.postgis_ready else "TEXT"
-            vec_col = "VECTOR(1536)" if self.pgvector_ready else "TEXT"
 
             await conn.execute(f"""
                 CREATE TABLE IF NOT EXISTS donor_sites (
@@ -167,15 +155,6 @@ class PostgresStore:
                     issued_at TIMESTAMPTZ DEFAULT NOW()
                 );
 
-                CREATE TABLE IF NOT EXISTS haccp_rag_chunks (
-                    id TEXT PRIMARY KEY,
-                    jurisdiction TEXT NOT NULL,
-                    rule_code TEXT NOT NULL,
-                    title TEXT NOT NULL,
-                    content TEXT NOT NULL,
-                    embedding {vec_col}
-                );
-
                 CREATE TABLE IF NOT EXISTS agent_telemetry_events (
                     id TEXT PRIMARY KEY,
                     batch_id TEXT REFERENCES rescue_batches(id) ON DELETE CASCADE,
@@ -215,74 +194,6 @@ class PostgresStore:
                         node.vegetarian_only, node.max_fridge_kg, node.available_fridge_kg,
                         node.reliability_score, node.lat, node.lng,
                     )
-
-            # 4. Seed HACCP Regulatory RAG chunks + pgvector embeddings via Azure OpenAI
-            await self._seed_haccp_embeddings(conn)
-
-    async def _embed_text(self, text: str) -> Optional[list[float]]:
-        settings = get_settings()
-        if not settings.has_azure_openai:
-            return None
-        try:
-            client = AsyncAzureOpenAI(
-                azure_endpoint=settings.azure_openai_endpoint,
-                api_key=settings.azure_openai_api_key,
-                api_version=settings.azure_openai_api_version,
-            )
-            resp = await client.embeddings.create(
-                model=settings.azure_openai_deployment_embed,
-                input=text,
-            )
-            return resp.data[0].embedding
-        except Exception as exc:
-            print(f"[pgvector embedding notice] {exc}")
-            return None
-
-    async def _seed_haccp_embeddings(self, conn: asyncpg.Connection) -> None:
-        existing = await conn.fetchval("SELECT COUNT(*) FROM haccp_rag_chunks;")
-        if existing and existing >= len(HACCP_KNOWLEDGE_BASE):
-            return
-        for idx, chunk in enumerate(HACCP_KNOWLEDGE_BASE):
-            emb = await self._embed_text(f"{chunk['title']}: {chunk['content']}") if self.pgvector_ready else None
-            emb_str = "[" + ",".join(f"{x:.6f}" for x in emb) + "]" if emb else None
-            await conn.execute(
-                """
-                INSERT INTO haccp_rag_chunks (id, jurisdiction, rule_code, title, content, embedding)
-                VALUES ($1, $2, $3, $4, $5, $6)
-                ON CONFLICT (id) DO UPDATE SET content = EXCLUDED.content, embedding = COALESCE(EXCLUDED.embedding, haccp_rag_chunks.embedding);
-                """,
-                f"rule-{idx+1}",
-                chunk["jurisdiction"],
-                chunk["rule_code"],
-                chunk["title"],
-                chunk["content"],
-                emb_str,
-            )
-
-    async def query_haccp_rag(self, query_text: str) -> Optional[dict[str, str]]:
-        """Semantic pgvector cosine similarity search over Dubai Municipality & FDA Food Codes."""
-        if not self.pool or not self.pgvector_ready:
-            return None
-        emb = await self._embed_text(query_text)
-        if not emb:
-            return None
-        emb_str = "[" + ",".join(f"{x:.6f}" for x in emb) + "]"
-        try:
-            async with self.pool.acquire() as conn:
-                row = await conn.fetchrow(
-                    """
-                    SELECT rule_code, title, jurisdiction, content
-                    FROM haccp_rag_chunks
-                    WHERE embedding IS NOT NULL
-                    ORDER BY embedding <=> $1::vector
-                    LIMIT 1;
-                    """,
-                    emb_str,
-                )
-                return dict(row) if row else None
-        except Exception as exc:
-            print(f"[pgvector query notice] {exc}")
-            return None
 
     async def query_postgis_distances(self, donor_lat: float, donor_lng: float) -> dict[str, float]:
         """Compute real WGS84 geodesic distances in km using PostGIS ST_Distance."""

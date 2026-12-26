@@ -194,33 +194,33 @@ def new_batch(w, offer, now, actor):
 def safety_issues(lot):
     issues = []
     if lot["temp"] is None:
-        issues.append(dict(code="missing_temp", rule="DM-FC-4.2.1",
+        issues.append(dict(code="missing_temp", rule="CP-RECORD",
                            message="Missing measured temperature (°C)."))
     if lot["hours"] is None:
-        issues.append(dict(code="missing_hours", rule="FDA-3-501.19",
+        issues.append(dict(code="missing_hours", rule="CP-RECORD",
                            message="Missing holding time (hours)."))
     if (lot["category"] in ("prepared_meals", "protein_meat", "seafood", "dairy")
             and lot["temp"] is not None and 5 < lot["temp"] < 60):
         cat = lot["category"].replace("_", " ")
-        issues.append(dict(code="danger_zone", rule="DM-FC-4.2.1",
+        issues.append(dict(code="danger_zone", rule="CP-REVIEW",
                            message=f"Temperature {lot['temp']:g} °C is in the 5–60 °C danger zone for {cat}."))
     if lot["packaging"] not in ("sealed", "covered"):
-        issues.append(dict(code="packaging", rule="DM-FC-4.3.4",
+        issues.append(dict(code="packaging", rule="CP-REVIEW",
                            message=f"Packaging is {lot['packaging']} — must be covered or sealed for donation."))
     if lot["expired"] is True:
-        issues.append(dict(code="expired", rule="DM-FC-4.2.1",
-                           message="Marked expired — exclude or route to processing only."))
+        issues.append(dict(code="expired", rule="CP-DATE",
+                           message="Marked expired — exclude from distribution and request supervisor review."))
     elif lot["expired"] is None:
-        issues.append(dict(code="expiry_unknown", rule="DM-FC-4.2.1",
+        issues.append(dict(code="expiry_unknown", rule="CP-DATE",
                            message="Use-by check is unknown — confirm item is in date."))
     # Older records only have the kitchen verification flag. New submissions
     # distinguish an explicit negative declaration from an unanswered question.
     declaration = lot.get("allergen_status")
     if declaration == "unknown" or (declaration and (declaration == "listed") != bool(lot["allergens"])):
-        issues.append(dict(code="allergens", rule="Kitchen verification",
+        issues.append(dict(code="allergens", rule="CP-REVIEW",
                            message="Confirm the allergen declaration before release."))
     if not lot["checked"]:
-        issues.append(dict(code="unchecked", rule="EU-1169-2011",
+        issues.append(dict(code="unchecked", rule="CP-RECORD",
                            message="Kitchen temperature, packaging & allergen check not confirmed."))
     return issues
 
@@ -252,7 +252,7 @@ def run_safety_agent(w, b, now, *, plan_routes=None):
     for lot in b["lots"]:
         lot["decision"] = "release"
     log(b, now, "decisions_recorded",
-        "Auto-released using recorded checks (DM-FC-4.2.1 · DM-FC-4.3.4 · EU-1169-2011)",
+        "Auto-released using CircaPlate recorded checks",
         actor="Food Safety Agent")
     (plan_routes or allocate)(w, b, now)
 

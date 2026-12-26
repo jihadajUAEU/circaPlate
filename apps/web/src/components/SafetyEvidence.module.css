@@ -1,0 +1,20 @@
+.panel {
+  background:var(--paper,#fff);
+  color:var(--ink,#19201d);
+  border:1px solid var(--line,#d9ded5);
+  border-radius:14px;
+  font-size:15px;
+  line-height:1.5;
+  text-align:start;
+  margin:12px 0;
+  padding:0 16px;
+  overflow-wrap:anywhere;
+}
+.panel[open]{padding-bottom:14px}
+.panel summary{cursor:pointer;font-weight:650;color:var(--accent,#334931);padding:13px 0}
+.panel svg{vertical-align:-2px}
+.panel small,.row a{font-size:13px;line-height:1.5}
+.panel small{color:var(--muted,#505b54)}
+.row{margin-top:12px;padding-top:11px;border-top:1px solid var(--line,#d9ded5)}
+.row a{color:var(--accent,#334931);display:inline-block;padding:5px 0;text-decoration:underline;text-underline-offset:3px}
+.row strong{display:block;margin-bottom:3px}

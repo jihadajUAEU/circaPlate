@@ -80,7 +80,7 @@ function RecentRescues({rows,t,tz}) {
   </div>;
 }
 
-function Queue({section,rows,t,tz}) {
+function Queue({section,rows,t,tz,city}) {
   const [choice,choose]=useState("");
   const item=rows.find(b=>b.id===choice)||rows[0];
   const List=section==="approvals"?ApprovalQueue:Ledger;
@@ -90,7 +90,7 @@ function Queue({section,rows,t,tz}) {
       <label>{t("Preview","معاينة")}<select value={item.id} onChange={e=>choose(e.target.value)}>
         {rows.map(b=><option value={b.id} key={b.id}>{b.site} · {b.id}</option>)}</select></label>
       <h3>{item.site}</h3><Badge s={item.status} t={t}/> · {time(item.deadline,tz,t)}
-      <DecisionList rows={[item]} t={t}/>
+      <DecisionList rows={[item]} t={t} city={city}/>
       <Link prefetch={false} className="button" href={"/rescues/"+item.id}>{t("Open food rescue","فتح الطلب")}</Link>
     </div></div>
 }
@@ -184,7 +184,7 @@ function Dashboard({ctx}) {
           </select>
         </div>
       </search>
-      <Queue section={section} t={t} tz={tz} rows={list.filter(b => (!filter || filter === b.status) && [b.site, b.id, ...b.lots.map(l => l.name)].join(" ").toLowerCase().includes(search.toLowerCase()))}/>
+      <Queue city={w.settings?.city} section={section} t={t} tz={tz} rows={list.filter(b => (!filter || filter === b.status) && [b.site, b.id, ...b.lots.map(l => l.name)].join(" ").toLowerCase().includes(search.toLowerCase()))}/>
     </section>;
   }
 

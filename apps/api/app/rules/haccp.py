@@ -3,8 +3,7 @@ Deterministic Neuro-Symbolic HACCP Safety Gate & WRAP / GHG Protocol Scope 3 Cal
 
 CRITICAL SAFETY INVARIANT:
 An LLM NEVER makes the final pass/block food-safety decision or carbon math calculation.
-All thresholds below are enforced in deterministic Python backed by Dubai Municipality Food Code
-and WRAP / GHG Protocol Scope 3 emission factors.
+Application thresholds are local checks and do not certify compliance.
 """
 
 from __future__ import annotations
@@ -47,60 +46,6 @@ WHOLESALE_VALUE_USD_PER_KG: dict[FoodCategory, float] = {
     "beverages": 2.8,
 }
 
-# Regulatory RAG chunks (seeded into pgvector on Azure PostgreSQL and searchable locally)
-HACCP_KNOWLEDGE_BASE = [
-    {
-        "jurisdiction": "Dubai_Municipality",
-        "rule_code": "DM-FC-4.2.1",
-        "title": "Temperature Danger Zone (5°C to 60°C)",
-        "content": (
-            "Dubai Municipality Food Code Section 4.2.1: Potentially hazardous TCS foods "
-            "(dairy, meat, poultry, seafood, cooked rice/meals) must be held at <= 5°C (cold) "
-            "or >= 60°C (hot). Exposure between 5°C and 60°C for more than 2 hours renders "
-            "high-risk dairy/seafood unsafe for human donation; >4 hours mandates disposal or bio-energy diversion."
-        ),
-    },
-    {
-        "jurisdiction": "Dubai_Municipality",
-        "rule_code": "DM-FC-4.3.4",
-        "title": "Cold-Chain Donation & Sealed Packaging",
-        "content": (
-            "Dubai Municipality Food Code Section 4.3.4: Surplus buffet meals intended for "
-            "charitable redistribution must be untouched, covered or sealed in food-grade containers, "
-            "and transported in refrigerated vehicles maintaining <= 5°C (or hot-held >= 60°C)."
-        ),
-    },
-    {
-        "jurisdiction": "FDA_Food_Code",
-        "rule_code": "FDA-3-501.19",
-        "title": "Time as a Public Health Control (TPHC)",
-        "content": (
-            "FDA Food Code 3-501.19: Ready-to-eat TCS food held without temperature control "
-            "cannot exceed 4 hours total before consumption; dairy and raw/chilled proteins "
-            "held above 5°C for >2 hours must be rejected from human consumption."
-        ),
-    },
-    {
-        "jurisdiction": "EU_Hygiene_Allergens",
-        "rule_code": "EU-1169-2011",
-        "title": "Mandatory Top-14 Allergen Disclosure & Confidence Gate",
-        "content": (
-            "Regulation (EU) No 1169/2011 & UAE GSO 9: All redistributed meals must declare "
-            "top-14 allergens (gluten, dairy, nuts, soy, eggs, sesame, fish, crustaceans). "
-            "Any automated classification below 95% certainty requires Human-in-the-Loop supervisor sign-off."
-        ),
-    },
-    {
-        "jurisdiction": "WRAP_GHG_Protocol",
-        "rule_code": "GHG-SCOPE3-CAT5",
-        "title": "Scope 3 Food Waste Avoidance & Bio-Energy Carbon Accounting",
-        "content": (
-            "GHG Protocol Scope 3 Category 5 & WRAP Food Waste Factors: Diverting edible prepared meals "
-            "avoids ~2.5 kg CO2e/kg (up to 4.2 kg CO2e/kg for meats, 3.2 kg for dairy). Diverting "
-            "inedible/unsafe food from landfill to certified anaerobic digestion avoids ~0.85 kg CO2e/kg methane."
-        ),
-    },
-]
 
 
 @dataclass
@@ -113,12 +58,12 @@ class HACCPDecision:
 def retrieve_haccp_citation(tray: ExtractedFoodTray) -> str:
     """Deterministic citation lookup matching the tray's risk profile."""
     if tray.category in {"dairy", "seafood", "protein_meat"} and 5.0 < tray.temp_c < 60.0:
-        return "DM-FC-4.2.1 (Dubai Municipality Temp Danger Zone 5°C–60°C)"
+        return "CircaPlate temperature check"
     if tray.confidence < 0.95:
-        return "EU-1169-2011 (Allergen & Certainty <95% HITL Gate)"
+        return "CircaPlate confidence review"
     if tray.hours_held > 4.0:
-        return "FDA-3-501.19 (4-Hour Maximum Holding Window)"
-    return "DM-FC-4.3.4 (Dubai Municipality Safe Cold/Hot-Chain Compliance)"
+        return "CircaPlate holding-time review"
+    return "CircaPlate recorded checks"
 
 
 def evaluate_batch_haccp(trays: list[ExtractedFoodTray]) -> HACCPDecision:
@@ -149,7 +94,7 @@ def evaluate_batch_haccp(trays: list[ExtractedFoodTray]) -> HACCPDecision:
                     id=f"tray-{uuid.uuid4().hex[:6]}",
                     haccp_status="UNSAFE",
                     haccp_reason="Expired past use-by timestamp — hard-blocked from human consumption.",
-                    haccp_rule_cited="DM-FC-4.2.1 (Expired Item Prohibition)",
+                    haccp_rule_cited="CircaPlate use-by check",
                     assigned_tier=3,
                 )
             )

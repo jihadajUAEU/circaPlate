@@ -8,9 +8,16 @@ import {foodLabel} from "./foodLabels";
 
 const grams=l=>Object.values(l.split).reduce((n,v)=>n+v,0);
 
+import SafetyEvidence from "./SafetyEvidence";
 import {RouteChange} from "./RouteChange";
-export function DecisionList({rows,t}) {
-  return <div className="decisions">{rows.flatMap(b=>b.lots.map((lot,i)=>{
+export function DecisionList({rows,t,city}) {
+  const topics=rows.flatMap(b=>b.lots.flatMap((lot,i)=>[
+    ...(b.lot_issues?.[i]||[]).map(issue=>issue.code),
+    ...(lot.temp>=60?["hot"]:[]),
+    ...(lot.decision==="recycle"?["compost"]:[]),
+    ...(lot.decision==="feed"?["feed"]:[])
+  ]));
+  return <><div className="decisions">{rows.flatMap(b=>b.lots.map((lot,i)=>{
     const routes=b.legs.filter(l=>l.status!=="cancelled" && l.split[i]>0);
     const issues=b.lot_issues?.[i]||[];
     const verdict=lot.decision==="pending" && issues.length?"paused":lot.decision||"pending";
@@ -22,6 +29,7 @@ export function DecisionList({rows,t}) {
       <div>{routes.length?routes.map(l=><small key={l.id}>{kg(l.split[i])} {t("kg","كغ")} → {localName(l.name,t)} · {status(l.status,t)}</small>):t("No route yet","لم يحدد مسار بعد")}</div>
     </div>
   }))}</div>
+  <SafetyEvidence t={t} city={city} topics={[...topics,"verification","donation"]}/></>
 }
 
 export function Exercise({ctx:{w,act,load,setError,t}}) {
@@ -79,6 +87,6 @@ export function Exercise({ctx:{w,act,load,setError,t}}) {
     {e.response && <><h3>{t("Rice allocation · before and after","توزيع الأرز قبل وبعد")}</h3>
       <RouteChange b={b} t={t}/>
       {e.response==="reroute" && <p>{t("Shelter C can take 14 kg. Authorized resale covers the last 8 kg.","يستوعب الملجأ ج ١٤ كغ ويسمح ببيع الـ٨ كغ المتبقية.")}</p>}</>}
-    <DecisionList rows={rows} t={t}/>
+    <DecisionList rows={rows} t={t} city={w.settings?.city}/>
   </section>
 }
