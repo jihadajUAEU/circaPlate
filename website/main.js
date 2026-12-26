@@ -94,7 +94,19 @@ const fields = [
   ["days", t("Days per month", "أيام العمل شهرياً"), 30, 1, 31],
   ["cost", t("Disposal cost (AED/kg)", "تكلفة التخلص (درهم/كغ)"), 0, 0, 10000],
 ];
-$("main").insertAdjacentHTML("beforeend", `<section id="solutions"><h2>${t("Four destinations for surplus.", "أربع وجهات للفائض.")}</h2>
+$("main").insertAdjacentHTML("beforeend", `<section id="agents">
+<small>${t("Inside the prototype","داخل النموذج التفاعلي")}</small>
+<h2>${t("Seven agents, one food rescue.","سبعة وكلاء لإنقاذ الطعام.")}</h2>
+<div class="agent-list">${[
+ ["Lead Agent","الوكيل الرئيسي","Coordinates the team and asks for approval.","ينسق الفريق ويطلب الموافقة."],
+ ["Food Recognition Agent","وكيل التعرّف على الطعام","Organizes the chef’s sample photos and readings.","يرتب صور الطعام والقراءات التجريبية."],
+ ["Food Safety Agent","وكيل سلامة الغذاء","Holds items with missing evidence.","يعلّق الأصناف التي تنقصها معلومات."],
+ ["Matching Agent","وكيل المطابقة","Finds available space at local charities.","يبحث عن سعة متاحة لدى الجمعيات."],
+ ["Negotiation Agent","وكيل التفاوض","Interprets your reply in Arabic or English.","يفسر ردك بالعربية أو الإنجليزية."],
+ ["Delivery Agent","وكيل التوصيل","Checks sample quotes against your budget.","يقارن عروض النقل التجريبية بالميزانية."],
+ ["Recovery Agent","وكيل الاسترداد","Separates animal feed and compost reviews.","يفصل بين مراجعة الأعلاف والتسميد."]
+].map(([en,ar,desc,arabic])=>`<div><strong>${t(en,ar)}</strong><p>${t(desc,arabic)}</p></div>`).join("")}</div></section>
+<section id="solutions"><h2>${t("Four destinations for surplus.", "أربع وجهات للفائض.")}</h2>
 <div class="cards">${cards.map(([img, title, desc], i) => `<a href="#journey" data-path="${i}"><img src="/${img}.webp" loading="lazy" alt=""><h3>${title}${icon("arrow-right")}</h3><p>${desc}</p></a>`).join("")}</div></section>
 <section id="journey"><div class="split"><div class="panel">
 <h2>${t("See where your surplus goes.", "تتبّع رحلة الفائض.")}</h2>

@@ -4,9 +4,9 @@ import {Button} from "./ui/button";
 import lines from "./narration.json";
 
 const speakers={
-  host:["Narrator","الراوي"], safety:["Safety Agent","وكيل السلامة"],
-  matching:["Matching Agent","وكيل المطابقة"], dispatch:["Dispatch Agent","وكيل النقل"],
-  impact:["Impact Agent","وكيل الأثر"]
+  host:["Narrator","الراوي"], safety:["Food Safety Agent","وكيل سلامة الغذاء"],
+  matching:["Matching Agent","وكيل المطابقة"], dispatch:["Delivery Agent","وكيل التوصيل"],
+  impact:["Lead Agent","الوكيل الرئيسي"]
 };
 
 export function clipFor(history,scenario) {

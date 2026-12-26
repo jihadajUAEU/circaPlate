@@ -4,42 +4,54 @@ The Next.js client accesses FastAPI through same-origin /api rewrites.
 
 ## Interactive rescue game
 
-The website, Live Rescue and demo dashboard link to `/play`. The Next.js
-page renders the chooser by default. The optional `mode` query can start
-the autonomous mission, hotel drill, farm drill or Arabic script preview
-(`autonomous`, `hotel`, `farm`, `ar`). The game is a separate client bundle.
+The public website, demo dashboard and Live Rescue link to `/play`. The main
+experience and the `autonomous` alias introduce seven roles in five stages.
+The browser presents sample kitchen images, chef verification and the
+supervisor decision. The player can pause automatic transitions.
 
 ```mermaid
 flowchart TD
     Site[Cloudflare website] --> Web[Next.js on Azure Container Apps]
-    Web --> Game["/play · browser simulation"]
-    Game --> Flow["38 views · 73 choices"]
-    Flow --> Check["Confirm evidence · keep uncertain items on hold"]
-    Check --> Plan["Model shelter replies and review a new route"]
-    Plan --> Outcome["Separate farm decision and simulated handoffs"]
-    Web --> Live["/live · narrated practice"]
+    Web --> Game["/play · five-stage simulation"]
+    Game --> Gate[Sample recognition and supervisor review]
+    Gate --> Input[Fictional partner reply, budget and driver]
+    Input --> API["POST /api/game/plan · isolated LangGraph run"]
+    API --> Check[Dairy exclusion and separate recovery checks]
+    Check --> NLP[Local bilingual classifier and quantity validation]
+    NLP -->|Unclear| Input
+    NLP -->|Confirmed quantity| Plan[Capacity planner and transport quotes]
+    Plan -->|No feasible quote| Input
+    Plan -->|Proposal| Confirm[Player approval and simulated receipts]
+    Web --> Replay["Guided replay · 38 views and 73 choices"]
+    Web --> Live["/live · recorded narration"]
     Web --> Ops[Operations workspace]
-    Live --> API[FastAPI and LangGraph]
-    Ops --> API
-    API --> Model[Optional Azure inference]
-    API --> Rules[Checks, approvals and allocation]
+    Live --> Service[Operations API]
+    Ops --> Service
+    Service --> Model[Optional Azure inference]
+    Service --> Rules[Checks, approvals and allocation]
     Rules --> Ledger[(PostgreSQL receipts)]
     Ledger --> Impact[Impact PDF]
 ```
 
-The game uses local artwork, scripted agent handoffs and a per-tab choice
-history. `scenes.json` holds control labels, messages and allowed transitions.
-`mission.js` preserves accepted capacity, records the recovery choice and
-reconciles simulated receipts. No game action contacts an AI model, modifies
-a workspace or sends a message. The inspector shows an example trace.
-The one-hour narrated tour and the 45-minute game have separate clocks.
+The seven roles describe a mix of sample handoffs, human decisions and executed
+tools. The photo readings are examples. A small multinomial Naive Bayes model
+trained on synthetic English and Arabic replies proposes an intent. Explicit
+quantity and ambiguity checks constrain it to this exercise. Use one whole-kg
+quantity between 1 and 22 or an unambiguous refusal. This classifier has no
+field accuracy claim. The graph shares the operational capacity solver, uses
+illustrative transport quotes, and writes no workspace data. The history lists
+each attempt, decision, timing and run ID. Game partners, transfers and receipts
+are simulated. No Azure inference, map or speech calls are made by the game.
 
-The 50 kg game releases only 38 kg of rice for human food. If A accepts
-10 kg, C takes 20 kg. If A declines, B takes 16 kg and C takes 14 kg.
-The canteen keeps 8 kg in both cases. A declined farm transfer needs a
-separate compost review. Only the 30 kg donated counts toward 75 meal
-equivalents at 400 g each. The browser suite exercises every edge at
-1440 and 390 px, including the hold, fallback and replay paths.
+The rice has a pre-existing 8 kg canteen order and 8 kg confirmed at charity C.
+Only A’s unaccepted balance is available for matching. For 7 kg at A, B gets
+15 kg and C keeps 8 kg. A refusal sends 16 kg to B and another 6 kg to C.
+The number of receipts changes with the number of partners. Only the 30 kg
+donation contributes to 75 meal equivalents at 400 g per meal.
+
+The optional `guided`, `replay`, `hotel`, `farm` and `ar` modes use browser-only
+replays. The one-hour narrated tour is a separate demo with its own workspace.
+The game has a simulated 45-minute window.
 
 ## Hybrid LangGraph workflow
 

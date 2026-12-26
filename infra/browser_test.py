@@ -102,7 +102,7 @@ with sync_playwright() as p:
         timeline = page.locator(".agent-history")
         timeline.locator("summary").click()
         expect(timeline).to_contain_text("Supervisor review")
-        expect(timeline).to_contain_text("Route recalculation")
+        expect(timeline).to_contain_text("Matching Agent · revised route")
         expect(timeline).to_contain_text("8 kg unplaced")
         check_width()
         capture("timeline")

@@ -1,6 +1,8 @@
 import "@fontsource/instrument-serif/latin-400.css";
 import { RescueGame } from "./RescueGame";
+import FoodRescue from "./FoodRescue";
 import "./game.css";
+import "./run.css";
 
 export const metadata = {
   title: "CircaPlate · Agentic Rescue",
@@ -9,7 +11,8 @@ export const metadata = {
 
 export default async function Page({searchParams}) {
   const {mode} = await searchParams;
-  const start = mode === "autonomous" ? 31 : mode === "hotel" ? 23 :
+  if (!mode || mode === "autonomous") return <FoodRescue/>;
+  const start = mode === "replay" ? 31 : mode === "hotel" ? 23 :
     mode === "farm" ? 25 : mode === "ar" ? 30 : 1;
   return <RescueGame start={start}/>;
 }

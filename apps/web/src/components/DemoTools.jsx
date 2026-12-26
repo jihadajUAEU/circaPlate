@@ -38,14 +38,14 @@ export function DemoTools({ctx:{w,t,section,setError}}){
   }
   return <>
     <section className="tour-launch bar">
-      <div><b>{practice?t("Practice workspace","مساحة التدريب"):t("Explore a rescue","استكشف عملية إنقاذ")}</b>
-      <small>{t("Simulated deliveries · separate workspace.","محاكاة التوصيل في مساحة منفصلة.")}</small></div>
+      <div><b>{practice?t("Practice workspace","مساحة التدريب"):t("Explore a food rescue","استكشف عملية إنقاذ")}</b>
+      <small>{t("Seven agent roles · Simulated deliveries in a separate workspace.","سبعة أدوار للوكلاء · محاكاة التوصيل في مساحة منفصلة.")}</small></div>
       <div className="bar">
         <Button type="button" disabled={loading} onClick={()=>practice?visit(null,w.role,w.partner):seed()}>{practice?t("Exit practice","إنهاء التدريب"):t("Explore by role","جرّب المهام")}</Button>
         {w.role==="demo" && (samples.length ? <Link prefetch={false} href="/reports">{samples.length} {t("simulated rescues","عملية إنقاذ تجريبية")} · {kg(samples.reduce((n,b)=>n+b.metrics.received,0))} {t("kg","كغ")}</Link> :
           <Button type="button" disabled={loading} onClick={()=>seed(true)}>{t("Explore 24 simulated rescues","استكشف ٢٤ عملية إنقاذ تجريبية")}</Button>)}
-        <Practice t={t}/><Link prefetch={false} className="button" href="/live"><Play size={15}/>{t("Watch a rescue","شاهد الإنقاذ")}</Link>
-        <Link prefetch={false} className="button" href="/play">{t("Play the agent game","لعبة الوكلاء بالإنجليزية")}</Link>
+        <Practice t={t}/><Link prefetch={false} className="button" href="/live"><Play size={15}/>{t("Narrated food rescue","شاهد الإنقاذ")}</Link>
+        <Link prefetch={false} className="button" href="/play">{t("Start the AI rescue","جرّب الإنقاذ بالإنجليزية")}</Link>
       </div>
     </section>
 

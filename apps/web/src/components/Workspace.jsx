@@ -29,11 +29,11 @@ import {ConfirmDialog, PromptDialog} from "./Modal";
 
 const NAV_ITEMS = [
   {url: "", en: "Overview", ar: "نظرة عامة", icon: LayoutDashboard, roles: ["demo","admin","chef","supervisor","operations","recipient","courier","analyst"]},
-  {url: "intake", en: "New rescue", ar: "طلب جديد", icon: Plus, roles: ["chef","demo","admin"]},
-  {url: "rescues", en: "Rescues", ar: "الطلبات", icon: ClipboardList, roles: ["demo","admin","chef","supervisor","operations","recipient","courier","analyst"]},
+  {url: "intake", en: "Report surplus food", ar: "الإبلاغ عن فائض", icon: Plus, roles: ["chef","demo","admin"]},
+  {url: "rescues", en: "Food rescues", ar: "الطلبات", icon: ClipboardList, roles: ["demo","admin","chef","supervisor","operations","recipient","courier","analyst"]},
   {url: "approvals", en: "Approvals", ar: "الموافقات", icon: ClipboardCheck, roles: ["demo","admin","supervisor"]},
-  {url: "dispatch", en: "Dispatch", ar: "النقل", icon: Truck, roles: ["demo","admin","operations","courier"]},
-  {url: "network", en: "Recipients", ar: "المستلمون", icon: Users, roles: ["demo","admin","operations"]},
+  {url: "dispatch", en: "Deliveries", ar: "التوصيل", icon: Truck, roles: ["demo","admin","operations","courier"]},
+  {url: "network", en: "Receiving partners", ar: "الجهات المستلمة", icon: Users, roles: ["demo","admin","operations"]},
   {url: "messages", en: "Inbox", ar: "الرسائل", icon: Inbox, roles: ["demo","admin","operations","recipient"]},
   {url: "esg", en: "Impact", ar: "الأثر", icon: ChartNoAxesCombined, roles: ["demo","admin","analyst","supervisor"]},
   {url: "reports", en: "Reports", ar: "التقارير", icon: FileText, roles: ["demo","admin","analyst","supervisor","operations"]},
@@ -91,7 +91,7 @@ function Queue({section,rows,t,tz}) {
         {rows.map(b=><option value={b.id} key={b.id}>{b.site} · {b.id}</option>)}</select></label>
       <h3>{item.site}</h3><Badge s={item.status} t={t}/> · {time(item.deadline,tz,t)}
       <DecisionList rows={[item]} t={t}/>
-      <Link prefetch={false} className="button" href={"/rescues/"+item.id}>{t("Open rescue","فتح الطلب")}</Link>
+      <Link prefetch={false} className="button" href={"/rescues/"+item.id}>{t("Open food rescue","فتح الطلب")}</Link>
     </div></div>
 }
 
@@ -107,7 +107,7 @@ function Dashboard({ctx}) {
   const completed = rows.filter(b=>b.status==="completed").sort((a,b)=>lastReceipt(b)-lastReceipt(a));
   const site = w.partners.find(p=>p.id===w.partner)?.name || w.partner;
   const prompts = {
-    chef: t("Start a rescue with a dish and its weight.","ابدأ باسم الصنف والوزن"),
+    chef: t("Report surplus food with a dish and its weight.","ابدأ باسم الصنف والوزن"),
     supervisor: t("Submissions that need review will appear here.","ستظهر هنا الطلبات للمراجعة"),
     operations: t("Record a booking once a partner accepts.","سجّل الحجز بعد قبول الشريك"),
     recipient: t("No incoming offers or deliveries","لا توجد عروض أو توصيلات"),
@@ -229,7 +229,7 @@ function Dashboard({ctx}) {
 
     {w.role==="admin" && !section && <section className="bar">
       <Link prefetch={false} href="/settings">{t("Kitchens","المطابخ")} · {w.kitchens?.length||0}</Link>
-      <Link prefetch={false} href="/network">{t("Recipients","المستلمون")} · {w.partners.length}</Link>
+      <Link prefetch={false} href="/network">{t("Recipients","الجهات المستلمة")} · {w.partners.length}</Link>
       <Link prefetch={false} href="/settings?panel=team">{t("Team access","صلاحيات الفريق")}</Link>
     </section>}
     {section==="esg" && <Impact ctx={ctx}/>}
@@ -302,12 +302,12 @@ function Dashboard({ctx}) {
           </section>
         )}
         {overview && <section className="recent-pane">
-          <div className="bar"><h2>{t("Recent rescues","أحدث الطلبات")}</h2><Link prefetch={false} href="/rescues">{t("View all","عرض الكل")} ↗</Link></div>
+          <div className="bar"><h2>{t("Recent food rescues","أحدث الطلبات")}</h2><Link prefetch={false} href="/rescues">{t("View all","عرض الكل")} ↗</Link></div>
           <RecentRescues rows={recent.slice(0,5)} t={t} tz={tz}/>
         </section>}
       </div>
     )}
-    {!overview && recent.length>0 && <section><div className="bar"><h2>{t("Recent rescues","أحدث الطلبات")}</h2><Link prefetch={false} href="/rescues">{t("View all","عرض الكل")}</Link></div><Ledger t={t} tz={tz} rows={recent.slice(0,6)}/></section>}
+    {!overview && recent.length>0 && <section><div className="bar"><h2>{t("Recent food rescues","أحدث الطلبات")}</h2><Link prefetch={false} href="/rescues">{t("View all","عرض الكل")}</Link></div><Ledger t={t} tz={tz} rows={recent.slice(0,6)}/></section>}
   </>;
 }
 
@@ -642,7 +642,7 @@ export default function Workspace() {
   const navMatch = NAV_ITEMS.find(n => n.url === (section || ""));
   const blocked=w && navMatch && (section==="intake"?!can("submit"):!navMatch.roles.includes(w.role));
   const currentBatch = id && w?.batches?.find(b=>b.id===id);
-  const title = blocked ? t("Access restricted","الوصول مقيد") : !section ? t("Rescue overview","نظرة عامة على الإنقاذ") : section === "handoff" ? t("Handoff","التسليم") : id || (navMatch ? t(navMatch.en, navMatch.ar) : t("New rescue","طلب جديد"));
+  const title = blocked ? t("Access restricted","الوصول مقيد") : !section ? t("Food rescue overview","نظرة عامة على الإنقاذ") : section === "handoff" ? t("Handoff","التسليم") : id || (navMatch ? t(navMatch.en, navMatch.ar) : t("Report surplus food","الإبلاغ عن فائض"));
   const original=dupPrompt && w?.batches.find(b=>dupPrompt.message.includes(b.id));
   const tz = w?.settings?.timezone || "Asia/Dubai";
   const cityLabel = w?.settings?.city || "Global Hub";
@@ -712,7 +712,7 @@ export default function Workspace() {
               <small>{currentBatch.site} · {title}</small></div></div> : <h1>{title}</h1>}
             {w && !currentBatch && <small>{w && time(w.now, tz, t)} · {w?.settings?.timezone || "UTC"}</small>}
           </div>
-          {w && can("submit") && !id && ["","rescues"].includes(section||"") && <Link prefetch={false} className="button" href="/intake"><Plus size={17}/>{t("New rescue","طلب جديد")}</Link>}
+          {w && can("submit") && !id && ["","rescues"].includes(section||"") && <Link prefetch={false} className="button" href="/intake"><Plus size={17}/>{t("Report surplus food","الإبلاغ عن فائض")}</Link>}
         </div>
         {roleChanged&&w&&section!=="intake"&&<div className="bar role-changed" role="status">
           <span>{t("Viewing as","العرض بدور")} {t(ROLE_META[w.role]?.en,ROLE_META[w.role]?.ar)} · {t("Navigation and totals reflect this role.","التنقل والإجماليات حسب هذا الدور.")}</span>
@@ -742,7 +742,7 @@ export default function Workspace() {
           analyst:["","esg","reports","rescues"], recipient:["","rescues","messages"], admin:["","approvals","dispatch","settings"],
           chef:["","intake","rescues"]
         }[w.role] || ["","rescues","dispatch","reports"]).includes(n.url)).map(n=>
-          <Link prefetch={false} key={n.url} href={"/"+n.url} aria-current={n.url===(section||"")?"page":undefined}><n.icon size={19}/>{t(n.en,n.ar)}{n.url==="approvals" && reviewCount>0 ? " "+reviewCount : ""}</Link>)}
+          <Link prefetch={false} key={n.url} href={"/"+n.url} aria-current={n.url===(section||"")?"page":undefined}><n.icon size={19}/>{t(n.url==="intake"?"Report food":n.url==="rescues"?"Rescues":n.url==="network"?"Partners":n.en,n.url==="intake"?"إبلاغ":n.ar)}{n.url==="approvals" && reviewCount>0 ? " "+reviewCount : ""}</Link>)}
       </div>}
     </main>
     <ConfirmDialog

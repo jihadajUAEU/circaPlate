@@ -7,14 +7,20 @@ messages in either mode. Use fictional inputs for demonstrations.
 
 ## Play the rescue game
 
-Open [the mission chooser](https://ca-circaplate-web.wonderfulbush-b74cbed4.uaenorth.azurecontainerapps.io/play)
-or [start with the autonomous plan](https://ca-circaplate-web.wonderfulbush-b74cbed4.uaenorth.azurecontainerapps.io/play?mode=autonomous).
-Try **Challenge the agents** and **Three disruptions at once**, then inspect the
-proposed route before deciding. The 38 views and 73 choices use scripted agent
-messages and simulated receipts. For English or Arabic audio, choose Live Rescue.
-Run `python infra/game_test.py` against a production build at localhost port
-3000, or set `BROWSER_TEST_URL` to its origin. Set `GAME_EVIDENCE_DIR` to save
-each desktop and mobile screen.
+Open [the five-stage AI food rescue](https://ca-circaplate-web.wonderfulbush-b74cbed4.uaenorth.azurecontainerapps.io/play).
+Watch sample recognition and chef verification, then approve the 38 kg rice.
+Type a fictional English or Arabic reply such as “We can take only 7 kg”.
+Set a budget of AED 30 with the driver cancelled, then change it to AED 40.
+Inspect the decisions before approving simulated delivery and confirming the last receipt.
+
+Seven roles explain the workflow. The server runs a local text classifier and the
+capacity planner on fictional inputs. The game never sends partner messages,
+accesses the operational ledger or calls metered AI, speech or map providers.
+The [38-view replay](https://ca-circaplate-web.wonderfulbush-b74cbed4.uaenorth.azurecontainerapps.io/play?mode=guided)
+keeps all 73 scripted choices. Live Rescue provides separate recorded narration.
+Run `python infra/agent_test.py` and `python infra/game_test.py` against a production
+build at localhost port 3000, or set `BROWSER_TEST_URL` to its origin. Set
+`GAME_EVIDENCE_DIR` to save the desktop and mobile captures.
 
 ## Rescue workflow
 

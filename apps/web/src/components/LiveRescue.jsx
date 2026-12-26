@@ -14,7 +14,7 @@ const hotelSteps=[
   ["intake","Kitchen submitted 42 kg","أرسل المطبخ ٤٢ كغ"],
   ["safety","4 kg dairy held for missing checks","تعليق ٤ كغ من الألبان لنقص الفحوص"],
   ["match","Supervisor cleared rice · offers sent","تم اعتماد الأرز وإرسال العروض"],
-  ["reroute","Shelter A full · planner reassigned its share","امتلأ الملجأ الأول وأعيد توزيع حصته"],
+  ["reroute","Shelter A full · Matching Agent found space","امتلأ الملجأ الأول وأعيد توزيع حصته"],
   ["accept","Partners accepted the offers","وافق الشركاء على العروض"],
   ["book","Transport booked","تم حجز النقل"],
   ["pickup","Pickup QR handoffs confirmed","تم تأكيد الاستلام بالرمز"],
@@ -190,10 +190,19 @@ function Tour({t,scenario,select,voice}){
   const routes=batch?{...batch,legs:[...batch.legs,...last.children.flatMap(c=>c.legs)]}:null;
   const response=history[3]?.step;
   const decision=row=>row.step==="take_all"?t("Shelter A accepted all 22 kg","قبل الملجأ أ ٢٢ كغ"):row.step==="take_ten"?t("Shelter A accepted 10 kg · 12 kg reassigned","قبل الملجأ أ ١٠ كغ وأعيد توزيع ١٢ كغ"):t(...stages[row.index].slice(1));
-  const agent=i=>["feed_approve","feed_decline","feed_alternative","processor","farm_start"].includes(history[i]?.step)?t("Supervisor review","مراجعة المشرف"):farm&&i>=2?t("Impact Agent","وكيل الأثر"):i<3?t("Safety Agent","وكيل السلامة"):i<7?t("Matching & Dispatch Agent","وكيل التوزيع"):t("Impact Agent","وكيل الأثر");
+  const agent=i=>{
+    const step=history[i]?.step;
+    if(["feed_approve","feed_decline","feed_alternative","processor"].includes(step))return t("Supervisor review","مراجعة المشرف");
+    if(farm || ["recover","farm_start"].includes(step))return t("Recovery Agent","وكيل الاسترداد");
+    if(["intake","circular"].includes(step))return t("Lead Agent","الوكيل الرئيسي");
+    if(step==="safety")return t("Food Safety Agent","وكيل سلامة الغذاء");
+    if(["match","reroute"].includes(step))return t("Matching Agent","وكيل المطابقة");
+    if(["take_ten","take_all","accept"].includes(step))return t("Negotiation Agent","وكيل التفاوض");
+    return t("Delivery Agent","وكيل التوصيل");
+  };
   const why=row=>({
-    farm_start:t("One segregated produce lot needs its own authorization.","تحتاج دفعة الخضار المنفصلة لموافقة خاصة."),
-    circular:t("Three lots · review rice, produce and dairy separately.","ثلاث دفعات · راجع الأرز والخضار والألبان بشكل منفصل."),
+    farm_start:t("One batch of separated produce needs its own authorization.","تحتاج دفعة الخضار المنفصلة لموافقة خاصة."),
+    circular:t("Three food items · review rice, produce and dairy separately.","ثلاث دفعات · راجع الأرز والخضار والألبان بشكل منفصل."),
     feed_decline:t("No farm offer. Keep on hold or authorize compost separately.","لا عرض للمزرعة. أبقها معلقة أو اعتمد التسميد بشكل منفصل."),
     feed_alternative:t("A separate simulated reviewer authorized compost only.","أجاز المراجع التسميد فقط في مراجعة منفصلة."),
     feed_approve:t("DEMO-FEED-001 · Only this lot and this farm. No receipt yet.","DEMO-FEED-001 · لهذه الدفعة والمزرعة فقط، بانتظار الاستلام."),
@@ -219,10 +228,10 @@ function Tour({t,scenario,select,voice}){
     {!index && !panel && !playing && <div className="stage">
       <div><small>{t("DUBAI  /  SIMULATION","دبي  /  محاكاة")}</small>
       <h2 className="opening">{farm?t("Can the farm take 8 kg?","هل تستقبل المزرعة ٨ كغ؟"):t("One kitchen. One hour. "+total+" kg.","مطبخ واحد. ساعة واحدة. "+total+" كغ.")}</h2>
-      <p>{farm?t("Verify the farm and produce separately.","تحقق من المزرعة والخضار بشكل منفصل."):t("The shelter is full. Where does the food go next?","امتلأ الملجأ. أين سيذهب الطعام؟")}</p></div>
+      <p>{farm?t("The Recovery Agent checks the farm and produce separately.","تحقق من المزرعة والخضار بشكل منفصل."):t("A charity shelter is full. Where can the food go next?","امتلأ مخزن الجمعية الخيرية. أين سيذهب الطعام؟")}</p></div>
       <div><Button className="stage-play" disabled={busy} onClick={()=>{voice.toggle(true);pace(true);pause(false);play(true)}}><Play size={18}/>{t("Play rescue","شغّل الإنقاذ")} · ~{duration}{t("s","ث")}</Button>
       <small>{t("With English narration","مع تعليق صوتي عربي")}</small>
-      <Link prefetch={false} className="agent-game-link" href="/play">{t("Play the agent game","لعبة الوكلاء بالإنجليزية")} <ArrowRight size={17}/></Link>
+      <Link prefetch={false} className="agent-game-link" href="/play">{t("Start the AI rescue","جرّب الإنقاذ بالإنجليزية")} <ArrowRight size={17}/></Link>
       <Practice scenario={scenario} t={t}/></div></div>}
     <div className="narration-bar">{narration.controls}<small>{t("Real routing rules · simulated approvals, capacity changes and QR scans. No external messages.","قواعد توزيع حقيقية مع محاكاة الاعتماد والسعة والرموز دون رسائل خارجية.")}</small></div>
     {!index && !panel && <div className="scenario-picker" role="group" aria-label={t("Rescue scenario","سيناريو الإنقاذ")}>
@@ -238,7 +247,7 @@ function Tour({t,scenario,select,voice}){
           <option value="stage">{t("Presentation","عرض")} · ~{duration}{t("s","ث")}</option>
         </select>
         <Button className={index?"button":""} disabled={busy&&!playing} onClick={()=>{open(false);pause(playing);play(!playing)}}>{playing?t("Pause","إيقاف مؤقت"):t("Play automatically","تشغيل تلقائي")}</Button>
-        {!reviewing && <Button disabled={busy||playing} onClick={()=>{open(false);advance()}}>{!farm && index===3?t("Simulate Shelter A full","محاكاة امتلاء الملجأ"):t("Next step","الخطوة التالية")} <ArrowRight size={14}/></Button>}
+        {!reviewing && <Button disabled={busy||playing} onClick={()=>{open(false);advance()}}>{!farm && index===3?t("Simulate charity shelter A filling up","محاكاة امتلاء الملجأ"):t("Next step","الخطوة التالية")} <ArrowRight size={14}/></Button>}
       </>}
       {holding && !error && <Button disabled={busy} onClick={()=>advance()}>{t("Approve separate compost review","اعتماد التسميد بشكل منفصل")}</Button>}
       {total===50 && index>=8 && !finished && <Button onClick={download}>{t("Download checkpoint","تنزيل التقرير المرحلي")}</Button>}
@@ -300,7 +309,7 @@ function Tour({t,scenario,select,voice}){
       {playing && <small>{t("Playback will simulate approval. Pause to decide.","سيحاكي العرض الموافقة. أوقفه مؤقتاً لاتخاذ القرار.")}</small>}
     </div>}
     {holding && <Button onClick={()=>launch(false)}>{t("Leave on hold · view dashboard","ترك معلّقاً وعرض اللوحة")}</Button>}
-    {!farm && index===3 && <div className="sample-chat"><b>{t("You are Shelter A · 22 kg offered","أنت الملجأ أ · عرض ٢٢ كغ")}</b><p>{t("Choose how much you can store. The planner reassigns the balance.","حدد السعة المتاحة لإعادة توزيع الباقي.")}</p><div className="bar">{[["take_all",22],["take_ten",10],["reroute",0]].map(([k,n])=><Button key={k} disabled={busy} onClick={()=>{play(false);advance(k)}}>{n?t("Accept "+n+" kg","قبول "+n+" كغ"):t("No capacity","ممتلئ")}</Button>)}</div></div>}
+    {!farm && index===3 && <div className="sample-chat"><b>{t("You are Charity Shelter A · 22 kg offered","أنت الملجأ أ · عرض ٢٢ كغ")}</b><p>{t("Choose how much you can store. The planner reassigns the balance.","حدد السعة المتاحة لإعادة توزيع الباقي.")}</p><div className="bar">{[["take_all",22],["take_ten",10],["reroute",0]].map(([k,n])=><Button key={k} disabled={busy} onClick={()=>{play(false);advance(k)}}>{n?t("Accept "+n+" kg","قبول "+n+" كغ"):t("No capacity","ممتلئ")}</Button>)}</div></div>}
     {response==="reroute" && index===4 && <div className="sample-chat"><small>{t("Simulated WhatsApp · Shelter C","محاكاة واتساب · ملجأ ج")}</small>
       <p>{t("Can you receive 14 kg of vegetable rice? Please confirm free space.","هل يمكنكم استلام ١٤ كغ من الأرز؟ يرجى تأكيد السعة.")}</p></div>}
     {response==="reroute" && index===5 && <div className="sample-chat"><small>{t("Simulated reply · Shelter C","رد محاكاة · ملجأ ج")}</small>

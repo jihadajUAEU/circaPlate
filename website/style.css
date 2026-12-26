@@ -552,3 +552,11 @@ header a:hover,.demo-links a:hover{color:#526c4a}
  .actions{gap:14px;font-size:14px}
  .copy>span{font-size:13px}
 }
+
+#agents{padding:clamp(42px,6vw,90px) 6%;background:#192720;color:#faf9f6}
+#agents small{color:#d3e7b4;font-weight:600}
+#agents h2{color:inherit;margin-top:.35em}
+.agent-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:1.6rem;margin-top:2rem}
+.agent-list>div{border-top:1px solid #ffffff40;padding-block-start:1rem}
+.agent-list strong{color:#d3e7b4;font-size:1.1rem}
+.agent-list p{color:#e0e8db;margin:.45em 0 0;line-height:1.5;font-size:1rem}

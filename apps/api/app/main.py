@@ -15,6 +15,7 @@ from app.agents.workflow import (RECEIPT_LABELS, without_receipt, Offer, Partner
                                  can_agent_release, CLOSED)
 from app.agents.orchestration import transition, record
 from app.agents.inference import infer
+from app.agents.rescue_game import Challenge, evaluate
 from app.agents.llm_agents import advise_haccp_case, advise_dispatch_case, negotiate_partner_reply
 from app.ledger import ledger
 from app.maps import router as maps_router
@@ -33,6 +34,15 @@ async def lifespan(app):
 
 app = FastAPI(lifespan=lifespan, title="CircaPlate operations", version="2.0")
 app.include_router(maps_router)
+
+
+@app.post("/api/game/plan")
+def game_plan(data: Challenge, response: Response):
+    """Stateless simulation. No identity, ledger, partner or Azure model access."""
+    response.headers["Cache-Control"] = "no-store"
+    return evaluate(data)
+
+
 ACCESS = {
     "chef": {"answer_checks", "submit", "correct"},
     "supervisor": {"farm_review", "split_review", "request_checks", "review", "agent_review", "reject", "return", "resume", "recall", "resolve", "pause", "close_balance"},

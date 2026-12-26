@@ -72,10 +72,10 @@ export function RescueGame({start}) {
   return <main className="rescue-game" dir="ltr" lang="en">
     <div className="game-canvas">
       <header className="game-mast">
-        <a href="/play" onClick={home ? e => {e.preventDefault(); choose(1);} : undefined}
+        <a href="/play?mode=guided" onClick={home ? e => {e.preventDefault(); choose(1);} : undefined}
           aria-label="CircaPlate missions"><Leaf/>CircaPlate</a>
-        <a href="/live">Live Rescue</a>
-        <span>Simulation</span><b>{scene.mission}</b>
+        <a href="/play">AI rescue</a>
+        <span>Replay</span><b>{scene.mission}</b>
       </header>
       <div className="game-layout" key={id} data-scene={id}>
         <Stage id={id} shortcut={scene.actions.find(a=>a.kind==="shortcut")} choose={choose}/>

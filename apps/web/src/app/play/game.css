@@ -221,3 +221,9 @@
   .game-mast a:first-child {font-size:1.25em}
   .game-ledger b,.game-ledger strong {font-size:13px}
 }
+
+.rescue-game .source-photos{display:flex;gap:1em}
+.source-photos img{width:47%;border-radius:12px;aspect-ratio:1;object-fit:cover}
+.rescue-game [data-scene="17"] .game-reply{background:#fbedd6}
+.rescue-game .agent-message strong{font-size:.88em;flex-wrap:wrap;gap:.4em}
+.rescue-game .agent-message i.role-disc{align-self:flex-start}

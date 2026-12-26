@@ -1,21 +1,21 @@
 import {time} from "./workspaceApi";
 
 const labels = {
-  safety: ["Safety rules", "قواعد السلامة"],
+  safety: ["Food Safety Agent · checks", "قواعد السلامة"],
   supervision: ["Supervisor review", "مراجعة المشرف"],
-  allocation: ["Route allocation", "توزيع المسارات"],
-  replan: ["Route recalculation", "إعادة التخطيط"],
+  allocation: ["Matching Agent · allocation", "وكيل المطابقة · التوزيع"],
+  replan: ["Matching Agent · revised route", "وكيل المطابقة · إعادة التوزيع"],
   recipient: ["Partner response", "رد المستلم"],
-  receipt: ["Reconciliation", "المطابقة"],
+  receipt: ["Delivery verification", "المطابقة"],
   dispatch: ["Dispatch", "النقل"],
-  haccp: ["Safety advisor", "مستشار السلامة"],
-  negotiation: ["Partner negotiation", "التفاوض"],
-  dispatchAdvice: ["Dispatch advisor", "مستشار النقل"],
+  haccp: ["Food Safety Agent · advice", "وكيل سلامة الغذاء"],
+  negotiation: ["Negotiation Agent", "وكيل التفاوض"],
+  dispatchAdvice: ["Delivery Agent · advice", "وكيل التوصيل"],
 };
 
 const actions = {
   advisory: ["Advice provided", "تم تقديم المشورة"],
-  review: ["Lot decisions recorded", "تم تسجيل القرارات"],
+  review: ["Food decisions recorded", "تم تسجيل القرارات"],
   return: ["Correction requested", "طلب التصحيح"],
   correct: ["Corrections submitted", "تم إرسال التصحيحات"],
   full: ["No capacity", "لا توجد سعة"],

@@ -13,7 +13,7 @@ export function RouteBoard({batch,index,t,response,total=42,explanation}){
     ["Follow a 42 kg kitchen surplus through safety checks, assignment and handoff.","تتبّع ٤٢ كغ من المطبخ إلى المستلم."],
     ["Two items enter review. The safety rules check each item independently.","يفحص النظام كل صنف على حدة."],
     ["Dairy lacks a verified reading. It needs kitchen confirmation and cannot be released.","الألبان تحتاج إلى قياس مؤكد قبل الإفراج."],
-    ["The planner reserved 22 kg at A and 16 kg at B, covering all eligible rice with charities.","حجز المخطط ٢٢ كغ في أ و١٦ كغ في ب لتوزيع الأرز على الجمعيات."],
+    ["The Matching Agent reserved 22 kg at A and 16 kg at B, covering all eligible rice with charities.","حجز المخطط ٢٢ كغ في أ و١٦ كغ في ب لتوزيع الأرز على الجمعيات."],
     ["A lost capacity. C takes 14 kg. The remaining 8 kg goes to a buyer because resale is permitted. B keeps its 16 kg.","امتلأ أ. يستلم ج ١٤ كغ ويشتري المقصف ٨ كغ لسماح إعادة البيع. تبقى حصة ب ١٦ كغ."],
     ["Partners confirmed their allocations. No receipt has been counted yet.","أكد المستلمون الحصص ولم يسجل الاستلام بعد."],
     ["Each accepted allocation now has a transport booking and separate handoff codes.","لكل حصة حجز نقل ورموز تسليم مستقلة."],
@@ -26,7 +26,7 @@ export function RouteBoard({batch,index,t,response,total=42,explanation}){
   if(response==="take_ten")explanations[4]=["A can store only 10 kg. C takes the remaining 12 kg. B keeps its 16 kg.","يستوعب أ ١٠ كغ فقط. انتقلت ١٢ كغ إلى ج وبقيت حصة ب ١٦ كغ."];
   if(response && response!=="reroute")explanations[8]=["Shelters received all 38 kg of rice. The 4 kg of dairy still needs a decision.","استلمت الملاجئ ٣٨ كغ من الأرز وتبقى ٤ كغ من الألبان للمراجعة."];
   return <section className="route-board">
-    <div className="bar"><b>{t("Dubai · Route simulation","دبي · محاكاة المسارات")}</b><small>{t("Illustrative routes","مسارات توضيحية")}</small></div>
+    <div className="bar"><b>{t("Dubai · Route simulation","دبي · محاكاة المسارات")}</b><small>{t("Shelters are charity kitchens","الملاجئ مطابخ خيرية")}</small></div>
     <svg viewBox="0 0 580 380" aria-hidden="true" direction="ltr">
       <defs><pattern id="city" width="78" height="62" patternTransform="rotate(-24)" patternUnits="userSpaceOnUse">
         <rect width="74" height="58" rx="6" fill="#e5ebdd" opacity=".09"/>

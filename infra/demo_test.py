@@ -32,8 +32,8 @@ with sync_playwright() as pw:
             expect(button("Exit presentation")).to_be_visible()
             for i in range(3):
                 button("Next step").click()
-            button("Simulate Shelter A full").click()
-            expect(dialog).to_contain_text("planner reassigned")
+            button("Simulate charity shelter A filling up").click()
+            expect(dialog).to_contain_text("Matching Agent found space")
             shot("replan")
             for selector in [".sample-chat",".route-board p"]:
                 bounds = page.locator(selector).bounding_box()
@@ -162,7 +162,7 @@ with sync_playwright() as pw:
     width = 1366
     page.goto(base+"/live")
     for i in range(12):
-        button({3:"Simulate Shelter A full",8:"Approve simulated transfer"}.get(i,"Next step")).click()
+        button({3:"Simulate charity shelter A filling up",8:"Approve simulated transfer"}.get(i,"Next step")).click()
         expect(page.locator(".tour-log>div")).to_have_count(i+1)
         if i >= 7:
             confirmed = [38,38,46,46,50][i-7]

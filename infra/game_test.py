@@ -30,9 +30,9 @@ def test(browser, width, height):
     page.on("console", lambda m: errors.append(m.text[:260]) if m.type in ("error", "warning") else None)
     page.on("response", lambda r: errors.append((r.status, r.url)) if r.status >= 400 else None)
     page.on("request", lambda r: errors.append(r.url) if "/api/" in r.url or r.method != "GET" else None)
-    page.goto(base + "/play", wait_until="networkidle")
+    page.goto(base + "/play?mode=guided", wait_until="networkidle")
     page.set_default_timeout(8000)
-    assert page.url.endswith("/play") and "CircaPlate" in page.title()
+    assert page.url.endswith("/play?mode=guided") and "CircaPlate" in page.title()
     assert not page.locator("nextjs-portal").count()
     for path in paths:
         for i, n in enumerate(path):
@@ -92,8 +92,8 @@ def test(browser, width, height):
         expect(page.get_by_role("dialog")).to_be_visible()
         page.keyboard.press("Escape")
         expect(page.get_by_role("dialog")).not_to_be_visible()
-    page.goto(base + "/play?mode=autonomous", wait_until="networkidle")
-    page.get_by_role("button", name="Start autonomous run").focus()
+    page.goto(base + "/play?mode=replay", wait_until="networkidle")
+    page.get_by_role("button", name="Start scripted replay").focus()
     page.keyboard.press("Enter")
     expect(page.locator('[data-scene="32"]')).to_be_visible()
     page.go_back()

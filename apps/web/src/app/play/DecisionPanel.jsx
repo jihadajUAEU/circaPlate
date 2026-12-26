@@ -1,4 +1,5 @@
 import { ArrowRight, CircleCheck, House, Recycle, Sprout, Store } from "lucide-react";
+import {agents, Badge} from "./agents";
 import { icons } from "./icons";
 import { receipts, totals } from "./mission";
 
@@ -20,8 +21,9 @@ export function Choice({action, choose}) {
 function AgentMessage({message, index, next}) {
   const {sender,target,text,color,icon,y} = message;
   const Icon = icons[icon];
+  const role = agents.findIndex(a=>a[0]===sender);
   return <div className="agent-message" style={{...at(y), "--delay":index, "--join":next ? next.y-y : 0}}>
-    <i style={{backgroundColor:color}}><Icon/></i>
+    {role<0?<i style={{backgroundColor:color}}><Icon/></i>:<Badge id={role}/>}
     <div><strong>{sender} <ArrowRight aria-label="to"/> <b>{target}</b></strong>{text}</div>
   </div>;
 }
@@ -52,12 +54,12 @@ function Ledger({state, copy}) {
   const {donated} = totals(rows);
   const sites = rows.filter(row => row[1]==="Donation").map(([name,,kg])=>name.slice(-1)+" · "+kg+" kg");
   const entries = full ? [
-    [House, "2 shelters", sites.join(" / "), donated+" kg"],
+    [House, "2 charities", sites.join(" / "), donated+" kg"],
     [Store, "Canteen", "Resale", "8 kg"],
     [Sprout, "Farm", "Feed approved", "8 kg"],
     [Recycle, "Processor", "Compost approved", "4 kg"]
   ] : copy.filter((_,i)=>i%2===0).map((name,i)=>[
-    name==="Shelters" ? House : name==="Canteen" ? Store : Recycle,name,"",copy[i*2+1]
+    name==="Charities" ? House : name==="Canteen" ? Store : Recycle,name,"",copy[i*2+1]
   ]);
   return <div className="game-ledger" style={at(full ? 190 : 210)}>
     {entries.map(([Icon,name,sub,kg]) => <div key={name}>
@@ -78,7 +80,7 @@ function Context({scene,state}) {
     </div>;
     case 8: return <p className="game-intro" style={at(207)}>{copy.slice(0,2).join(" ")}</p>;
     case 9: case 17: return <div className="game-reply" style={at(211)}>
-      <strong>Shelter A <time>10:57 PM</time></strong>
+      <strong>Charity A <time>10:57 PM</time></strong>
       <p lang="ar" dir="rtl">{refusal}</p>Our fridge is full. We can’t accept food now.
     </div>;
     case 12: case 22: case 24: case 26: return <Ledger state={state} copy={copy}/>;
@@ -102,8 +104,10 @@ export function DecisionPanel({scene, state, choose, heading}) {
     <div className="game-label" style={at(117)}>{scene.eyebrow}</div>
     <h1 id="decision" ref={heading} tabIndex={-1} style={at(143)}
         dir={id===30?"rtl":"ltr"} lang={id===30?"ar":"en"}>{scene.title}</h1>
-    <Context state={state} scene={scene}/>
-    {scene.messages.map((m,i) => <AgentMessage message={m} key={i} index={i} next={scene.messages[i+1]}/>)}
+    {id!==5 && <Context state={state} scene={scene}/>}
+    {scene.messages.map((m,i) => <AgentMessage message={id===22 && state.plan ? {...m,text:"Farm declined. 12 kg composted after review. Donations · "+Object.entries(state.plan).filter(([,kg])=>kg).map(([k,n])=>k+" "+n+" kg").join(" / ")} : id===38 && i===0 && state.plan ? {...m,text:(state.plan.A===22?"Original route kept.":(22-state.plan.A)+" kg reassigned.")+(state.backup?" Backup van · AED 36.":" Both reservations kept.")} : m} key={i} index={i} next={scene.messages[i+1]}/>)}
+    {id===5 && <><Context state={state} scene={scene}/><div className="game-note" style={at(435)}>Unknown · Hold for review</div></>}
+    {id===15 && <div className="source-photos" style={at(343)}><img alt="Scale reading" src="/rescue/scale.webp"/><img alt="Thermometer reading" src="/rescue/temp.webp"/></div>}
     {scene.note && <Evidence note={scene.note}/>}
     {id===11 && <p className="game-intro" style={at(625)}>{scene.copy[0]}</p>}
     {(id===19 || id===30) && <div className="script-preview" style={at(368)}>
