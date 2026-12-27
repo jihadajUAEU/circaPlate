@@ -3,6 +3,7 @@ import secrets
 from typing import Literal
 from pydantic import BaseModel, Field, ConfigDict, field_validator
 from app.agents.planner import plan
+from app.seed.facilities import add_facilities
 from app.seed.hotels import HOTELS, add_directory
 from app.seed.dubai_network import DEFAULT_DUBAI_RECIPIENTS, haversine_km
 
@@ -152,6 +153,7 @@ def ensure_defaults(w, now=None):
         w["settings"].setdefault("auto_approve_eligible", True)
     if now is not None:
         add_directory(w, now)
+        add_facilities(w, now)
         refresh_demo_directory(w, now)
     return w
 
@@ -168,6 +170,7 @@ def fresh(demo, now):
     w = dict(demo=demo, partners=partners, kitchens=default_kitchens(demo),
                 settings=default_settings(demo), batches={}, requests={}, messages=[], version=0)
     add_directory(w, now)
+    add_facilities(w, now)
     return w
 
 
@@ -338,7 +341,8 @@ def cancel(w, b, leg, now, full=False):
 def planning_nodes(w, b, now):
     nodes = [dict(n, state="unconfirmed") if now >= n["until"] else n
              for n in w["partners"].values()
-             if n.get("kind") not in ("hotel", "farm") or n["origin"].casefold()==b["site"].casefold()]
+             if n.get("kind") not in ("hotel", "farm", "compost") or n["origin"].casefold()==b["site"].casefold()]
+    nodes = [n for n in nodes if n.get("kind") not in ("farm", "compost") or n.get("approval")]
     if not w["demo"]:
         nodes = [dict(n, state="different_origin") if n["origin"].casefold() != b["site"].casefold() else n
                  for n in nodes]

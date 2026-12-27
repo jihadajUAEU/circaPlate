@@ -7,6 +7,9 @@ def eligible(lot, node):
     if node.get("kind") == "farm":
         return (lot["decision"] == "feed" and node["id"] == lot.get("feed_farm")
                 and bool(node.get("approval")) and node["approval"]["id"] == lot.get("feed_approval"))
+    if node.get("kind") == "compost":
+        return (lot["decision"] == "recycle" and bool(node.get("approval"))
+                and lot.get("category") in node.get("materials", []))
     if node["tier"] == 3:
         return lot["decision"] == "recycle"
     return (

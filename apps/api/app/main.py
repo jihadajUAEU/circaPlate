@@ -19,6 +19,7 @@ from app.agents.rescue_game import Challenge, evaluate
 from app.agents.llm_agents import advise_haccp_case, advise_dispatch_case, negotiate_partner_reply
 from app.knowledge import panel
 from app.ledger import ledger
+from app import facilities
 from app.maps import router as maps_router
 from app.config import get_settings
 from app.adapters.ai_client import transcribe_voice_note, analyze_surplus_multimodal, strip_exif_and_encode
@@ -54,7 +55,7 @@ def game_plan(data: Challenge, response: Response):
 ACCESS = {
     "chef": {"answer_checks", "submit", "correct"},
     "supervisor": {"farm_review", "split_review", "request_checks", "review", "agent_review", "reject", "return", "resume", "recall", "resolve", "pause", "close_balance"},
-    "operations": {"assign_driver", "hold_balance", "partner", "kitchen", "replan", "cancel", "pause", "delay", "driver_cancel", "book", "notify"},
+    "operations": {"facility", "assign_driver", "hold_balance", "partner", "kitchen", "replan", "cancel", "pause", "delay", "driver_cancel", "book", "notify"},
     "courier": {"pickup", "driver_cancel", "delay", "pause"},
     "recipient": {"capacity", "accept", "decline", "full", "receive", "pause"},
     "analyst": set(),
@@ -72,9 +73,15 @@ DEMO_NAMES = {
 }
 
 
+PROTOTYPE = "demo:shared-prototype"
+
+
 async def identity(req):
+    shared = os.getenv("SHARED_PROTOTYPE") == "1"
     key = req.headers.get("authorization", "").removeprefix("Bearer ").strip()
     if key:
+        if shared:
+            raise HTTPException(403, "Use the shared prototype")
         profile = json.loads(os.getenv("OPERATIONS_KEYS", "{}")).get(key)
         if not profile:
             profile = await ledger.lookup_key(key)
@@ -87,12 +94,18 @@ async def identity(req):
     if not re.fullmatch(r"[a-f0-9-]{32,40}", demo):
         raise HTTPException(401, "Choose a workspace")
     demo_role = req.headers.get("x-demo-role", "").strip().lower()
+    workspace_id = "demo:"+demo
+    if shared:
+        # Live Rescue playback has an explicit demo role and must never reset the dashboard.
+        workspace_id = "demo:play:"+demo if demo_role == "demo" else PROTOTYPE
+        if demo_role == "admin":
+            raise HTTPException(403, "Role unavailable")
     if demo_role and demo_role in VALID_ROLES:
         partner = req.headers.get("x-demo-partner", "").strip() or None
         if demo_role == "recipient" and not partner:
             partner = "shelter-a"
-        return "demo:"+demo, demo_role, partner if demo_role in ("recipient", "courier") else None, DEMO_NAMES[demo_role]
-    return "demo:"+demo, "demo", None, "demo"
+        return workspace_id, demo_role, partner if demo_role in ("recipient", "courier") else None, DEMO_NAMES[demo_role]
+    return workspace_id, "demo", None, "demo"
 
 
 def permit(role, action):
@@ -202,11 +215,14 @@ def snapshot(w, role, partner, actor, now, members=None):
              for n in w["partners"].values() if not limited or n["id"] == partner]
     for n in nodes:
         n.pop("manual_capacity", None)
+        if role not in ("admin","demo","operations","supervisor"):
+            for field in ("contact","registration","review_note","reviewer","applicant","has_document"):
+                n.pop(field, None)
         if n["state"]=="available" and not n["free"]:
             n["state"]="full"
         if role not in ("demo","admin","supervisor","operations") and n.get("approval"):
             n["approval"] = True
-        if role not in ("admin", "operations"):
+        if role not in ("admin", "operations") and not (role in ("supervisor","demo") and n.get("registration")):
             n.pop("phone", None)
     all_perms = sorted({a for perms in ACCESS.values() for a in perms} | {"settings", "member", "kitchen"})
     perms = all_perms if role in ("demo", "admin") else sorted(ACCESS.get(role, set()))
@@ -224,7 +240,7 @@ def snapshot(w, role, partner, actor, now, members=None):
         payload["exercise"] = dict(id=w["exercise"], response=w.get("response"), feed=w.get("feed_choice"),
                                    produce=w.get("produce_case"), scenario=w.get("tour_type","intake"))
     if w["demo"]:
-        payload["demo_partners"] = [dict(id=p["id"], name=p["name"], tier=p["tier"]) for p in w["partners"].values()]
+        payload["demo_partners"] = [dict(id=p["id"], name=p["name"], tier=p["tier"]) for p in w["partners"].values() if p.get("kind") not in ("farm","compost") or p.get("approval")]
     if role in ("demo","admin","operations"):
         payload["drivers"] = [dict(id=m["partner"], name=m["name"]) for m in members or []
                               if m["active"] and m["role"] == "courier" and (m["partner"] or "").startswith("driver-")]
@@ -254,6 +270,8 @@ def edit_partner(w, data, now):
     pid = data.get("id") or uid()
     old = w["partners"].get(pid)
     check(old or len(w["partners"]) < 100, "Maximum 100 directory entries")
+    check((old and old["tier"] == 3) or node["tier"] != 3 or node["kind"] == "farm", "Use facility registration for compost plants")
+    check(not old or not old.get("registration"), "Use facility registration to edit this site")
     kind = node["kind"]
     check(not old or old.get("kind","standard")==kind, "Register a separate site to change its purpose")
     if kind in ("farm","hotel"):
@@ -270,7 +288,7 @@ def edit_partner(w, data, now):
     peers=[n for n in w["partners"].values() if n["id"]!=pid and n.get("kind")!="farm"]
     if kind!="farm":
         def scope(n):
-            return "" if w["demo"] and n.get("kind")!="hotel" else n["origin"].casefold()
+            return "" if w["demo"] and n.get("kind") not in ("hotel","compost") else n["origin"].casefold()
         scopes=[scope(n) for n in peers+[node]]
         check(scopes.count("")+max((scopes.count(k) for k in set(scopes) if k),default=0)<=10,
               "Limit each kitchen to ten delivery partners")
@@ -295,16 +313,32 @@ def edit_kitchen(w, data):
     check(kid in w["kitchens"] or len(w["kitchens"]) < 100, "Maximum 100 saved kitchens")
     w["kitchens"][kid] = dict(k, id=kid)
 
+@app.get("/api/facilities/{pid}/document")
+async def facility_document(pid: str, request: Request):
+    import base64
+    key, role, _, _ = await identity(request)
+    if role not in ("demo","admin","operations","supervisor"):
+        raise HTTPException(403)
+    async with ledger.lock(key, int(time.time())) as w:
+        raw = w.get("facility_docs",{}).get(pid)
+        if not raw:
+            raise HTTPException(404)
+        return Response(base64.b64decode(raw), media_type="image/jpeg",
+                        headers={"Cache-Control":"private, no-store"})
+
+
 
 @app.post("/api/actions")
 async def actions(request: Request, data: dict):
     key, role, partner, actor = await identity(request)
     action, rid = data.get("action"), data.get("request")
     check(isinstance(action, str) and isinstance(rid, str) and 8 <= len(rid) <= 100, "Missing request ID")
-    if action == "walkthrough" and (role != "demo" or not key.startswith("demo:")):
+    if action == "walkthrough" and (key == PROTOTYPE or role != "demo" or not key.startswith("demo:")):
         raise HTTPException(403, "Demo only")
     if action == "reset" and (role != "admin" or not request.headers.get("authorization", "").removeprefix("Bearer ").strip()):
         raise HTTPException(403, "Signed-in demo administrator required")
+    if os.getenv("SHARED_PROTOTYPE") == "1" and action in {"member", "settings"}:
+        raise HTTPException(403, "Unavailable in prototype")
     if action == "member":
         check(role in ("admin", "demo"), "Admin access required")
         org_id = key.removeprefix("org:")
@@ -358,14 +392,10 @@ async def actions(request: Request, data: dict):
             node.update(free=free, state="available" if free else "full")
             if w["demo"]:
                 node["manual_capacity"] = True
+        elif action == "facility":
+            facilities.register(w, data, now, actor)
         elif action == "farm_review":
-            farm = w["partners"].get(str(data.get("id")))
-            ref = data.get("reference")
-            check(w["demo"] and farm and farm.get("kind")=="farm" and not farm.get("approval"),
-                  "Select a pending farm")
-            check(isinstance(ref,str) and 4<=len(ref.strip())<=100, "Farm evidence reference required")
-            farm.update(approval=dict(id=uid(), actor=actor, at=now, reference=ref.strip()),
-                        state="available" if farm["free"] else "full", until=now+3600)
+            facilities.review(w, data, actor, now)
         elif action == "partner":
             edit_partner(w, data, now)
         elif action == "kitchen":

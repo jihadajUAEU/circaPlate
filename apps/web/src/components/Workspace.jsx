@@ -3,7 +3,7 @@ import {useEffect, useState, useRef} from "react";
 import {usePathname, useRouter} from "next/navigation";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import {Leaf, Plus, Eye, EyeOff, KeyRound, Copy, Trash2, Pencil} from "lucide-react";
+import {Leaf, Plus, Trash2, Pencil} from "lucide-react";
 import {PartnerDesk, MyRuns, localName} from "./FieldWork";
 import {Submitted, ResumeDraft, draftKey} from "./IntakeStatus";
 import {Requests} from "./Requests";
@@ -13,6 +13,7 @@ import {ConfirmDialog} from "./Modal";
 import {api, post, kg, time, money, terminal} from "./workspaceApi";
 
 function Pending() { return <div className="skeleton" aria-busy="true" role="status"/>; }
+const Facilities = dynamic(() => import("./Facilities"), {loading: Pending});
 const Impact = dynamic(() => import("./Impact"), {loading: Pending});
 const Intake = dynamic(() => import("./Intake"), {loading: Pending});
 const Network = dynamic(() => import("./Network").then(m => m.Network), {loading: Pending});
@@ -29,12 +30,14 @@ function getRoleNav(role) {
   if (role === "supervisor") {
     return [
       {url: "", match: ["", "rescues", "approvals"], en: "Safety Queue", ar: "مراجعة السلامة", showCount: true},
+      {url: "settings", match: ["settings"], en: "Settings", ar: "الإعدادات"},
       {url: "esg", match: ["esg", "reports"], en: "Impact", ar: "الأثر"},
     ];
   }
   if (role === "operations") {
     return [
       {url: "", match: ["", "rescues", "dispatch", "messages"], en: "Dispatch", ar: "النقل والتوزيع", showCount: true},
+      {url: "settings", match: ["settings"], en: "Settings", ar: "الإعدادات"},
       {url: "network", match: ["network"], en: "Partners", ar: "الشركاء"},
     ];
   }
@@ -59,18 +62,18 @@ const ROUTE_ROLES = {
   messages: ["demo", "admin", "operations", "recipient"],
   esg: ["demo", "admin", "analyst", "supervisor"],
   reports: ["demo", "admin", "analyst", "supervisor"],
-  settings: ["demo", "admin", "chef", "supervisor", "operations", "recipient", "courier", "analyst"],
+  settings: ["demo", "admin", "supervisor", "operations"],
 };
 
 export const ROLE_META = {
-  demo: {en: "Operations (All)", ar: "كل العمليات"},
+  demo: {en: "Operations", ar: "كل العمليات"},
   admin: {en: "Admin", ar: "مدير النظام"},
   chef: {en: "Kitchen", ar: "المطبخ"},
   supervisor: {en: "Food Safety", ar: "سلامة الغذاء"},
   operations: {en: "Dispatch", ar: "النقل"},
   recipient: {en: "Partner Desk", ar: "جهة الاستلام"},
   courier: {en: "Courier", ar: "السائق"},
-  analyst: {en: "ESG Analyst", ar: "محلل الأثر"},
+  analyst: {en: "Impact Analyst", ar: "محلل الأثر"},
 };
 
 /* Role-specific queue filters so each role ONLY sees batches they can act on */
@@ -145,6 +148,14 @@ function OperationsWorkbench({ctx}) {
       ? t("Active", "نشط")
       : t("In Transit", "في الطريق");
 
+  if (!rows.length && ["demo","admin"].includes(role)) return <section className="prototype-start">
+    <small>{t("Shared prototype · Use fictional data only","نموذج مشترك · استخدم بيانات تجريبية فقط")}</small>
+    <h1>{t("Start a rescue","ابدأ عملية إنقاذ")}</h1>
+    <p>{t("Log surplus from a kitchen or try a guided simulation.","سجّل فائض المطبخ أو جرّب المحاكاة الموجهة.")}</p>
+    <div className="actions"><Link className="button" href="/intake">{t("New Surplus","فائض جديد")}</Link>
+      <Link href="/play">{t("Play AI Rescue","جرّب لعبة الإنقاذ")}</Link></div>
+    <p>{w.kitchens.length} {t("kitchens","مطابخ")} · {w.partners.filter(n=>n.state==="available").length} {t("available partners","شركاء متاحون")}</p>
+  </section>;
   return (
     <div>
       {ctx.can("answer_checks") && <Requests ctx={ctx}/>}
@@ -301,30 +312,18 @@ function ImpactHub({ctx}) {
   );
 }
 
-function SettingsView({ctx, health, changeKey}) {
+function SettingsView({ctx}) {
   const {w, t, act} = ctx;
   const isAdmin = ["admin", "demo"].includes(w.role);
   const canKitchen = isAdmin || w.role === "operations";
   const [fieldIssue, showIssue] = useState("");
   const [panel, setPanel] = useState(() => {
-    const params = new URLSearchParams(location.search);
-    const tab = params.get("tab") || params.get("panel");
-    if (tab === "access" || !canKitchen) return "access";
-    return isAdmin && ["team", "region"].includes(tab) ? tab : "kitchens";
+    const tab = new URLSearchParams(location.search).get("tab");
+    return ["farms","compost"].includes(tab) ? tab : canKitchen ? "kitchens" : "farms";
   });
-  const [showKey, setShowKey] = useState(false);
-  const [newKeyResult, setNewKeyResult] = useState(null);
-  const [memberRole, setMemberRole] = useState("chef");
-  const [memberPartner, setMemberPartner] = useState("");
-  const [memberName, setMemberName] = useState("");
-  const [copied, setCopied] = useState(false);
   const [editingKitchenId, setEditingKitchenId] = useState(null);
   const emptyKitchen = {name: "", address: "", lat: w.settings?.lat ?? 25.2425, lng: w.settings?.lng ?? 55.3412, budget: 65, minutes: 45, halal_default: true, resale_default: false};
   const [kForm, setKForm] = useState(emptyKitchen);
-  const [sForm, setSForm] = useState(w.settings || {city: "Dubai", currency: "AED", timezone: "Asia/Dubai", lat: 25.2425, lng: 55.3412});
-
-  useEffect(() => { if (w.settings) setSForm(w.settings); }, [w.settings]);
-
   function startEditKitchen(k) {
     setEditingKitchenId(k.id);
     setKForm({
@@ -348,34 +347,15 @@ function SettingsView({ctx, health, changeKey}) {
     });
     if (res) { setEditingKitchenId(null); setKForm(emptyKitchen); }
   }
-
-  async function saveSettings(e) {
-    e.preventDefault();
-    await act("settings", {
-      settings: {
-        city: sForm.city, currency: sForm.currency.toUpperCase(), timezone: sForm.timezone,
-        lat: Number(sForm.lat), lng: Number(sForm.lng),
-        auto_approve_eligible: sForm.auto_approve_eligible !== false,
-      },
-    });
-  }
-
-  async function createMember(e) {
-    e.preventDefault();
-    const res = await act("member", {name: memberName, role: memberRole, partner: memberRole === "recipient" ? memberPartner : ""});
-    if (res?.api_key) { setNewKeyResult(res); setMemberName(""); setCopied(false); }
-  }
-
   return (
     <div style={{maxWidth: 820, margin: "0 auto"}}>
       <div className="page-head">
         <h1>{t("Settings", "الإعدادات")}</h1>
-        {canKitchen && (
           <div className="segmented" role="group" aria-label={t("Settings sections", "أقسام الإعدادات")}>
             {[
-              ["kitchens", t("Kitchens", "المطابخ")],
-              ["access", t("Access", "الدخول")],
-              ...(isAdmin ? [["team", t("Team", "الفريق")], ["region", t("Region", "المنطقة")]] : []),
+              ...(canKitchen ? [["kitchens", t("Kitchens", "المطابخ")]] : []),
+              ["farms", t("Farms","المزارع")],
+              ["compost", t("Compost Plants","مصانع السماد")],
             ].map(([tabId, label]) => (
               <button
                 key={tabId}
@@ -387,30 +367,7 @@ function SettingsView({ctx, health, changeKey}) {
               </button>
             ))}
           </div>
-        )}
       </div>
-
-      <section hidden={canKitchen && panel !== "access"}>
-        <h2>{t("Workspace Access", "الدخول")}</h2>
-        <form onSubmit={e => { e.preventDefault(); changeKey(e.currentTarget.elements.key.value); }}>
-          <label htmlFor="op-key">{t("Operator sign-in key", "مفتاح دخول المشغل")}</label>
-          <div className="password-wrap">
-            <input id="op-key" required name="key" type={showKey ? "text" : "password"} autoComplete="current-password" placeholder={t("Paste key…", "ألصق المفتاح…")}/>
-            <Button type="button" aria-pressed={showKey} aria-label={showKey ? "Hide key" : "Show key"} onClick={() => setShowKey(s => !s)}>
-              {showKey ? <EyeOff size={15}/> : <Eye size={15}/>}
-            </Button>
-          </div>
-          <div className="actions">
-            <Button type="submit" className="button">{t("Sign in", "دخول")}</Button>
-            {!w.demo && <Button type="button" onClick={() => changeKey("")}>{t("Sign out", "خروج")}</Button>}
-          </div>
-        </form>
-        <details className="quiet-disclosure" style={{marginTop: 24}}>
-          <summary>{t("System diagnostics", "التشخيص")}</summary>
-          <p dir="ltr">Web · <code>{process.env.NEXT_PUBLIC_RELEASE_SHA || "local"}</code> · API · <code>{health?.release || "—"}</code></p>
-          <p>{health ? `${health.database} · ${health.extraction ? t("AI Vision enabled", "تحليل الصور مفعل") : t("Manual intake", "إدخال يدوي")}` : t("Status unknown", "غير معروف")}</p>
-        </details>
-      </section>
 
       {canKitchen && (
         <section hidden={panel !== "kitchens"}>
@@ -452,79 +409,7 @@ function SettingsView({ctx, health, changeKey}) {
           </form>
         </section>
       )}
-
-      {isAdmin && (
-        <section hidden={panel !== "region"}>
-          <h2>{t("Region & Rules", "المنطقة والقواعد")}</h2>
-          <form onSubmit={saveSettings}>
-            <div className="fields">
-              <label>{t("City / Hub", "المدينة / المركز")}<input required value={sForm.city} onChange={e => setSForm({...sForm, city: e.target.value})}/></label>
-              <label>{t("Currency", "العملة")}<select value={sForm.currency} onChange={e => setSForm({...sForm, currency: e.target.value})}>{["USD", "EUR", "GBP", "AED", "SAR", "SGD", "AUD", "CAD", "INR"].map(c => <option key={c} value={c}>{c}</option>)}</select></label>
-              <label>{t("Timezone", "المنطقة الزمنية")}<select value={sForm.timezone} onChange={e => setSForm({...sForm, timezone: e.target.value})}>{["UTC", "Asia/Dubai", "Europe/London", "America/New_York", "America/Los_Angeles", "Europe/Berlin", "Asia/Singapore", "Asia/Riyadh"].map(z => <option key={z} value={z}>{z}</option>)}</select></label>
-            </div>
-            <label className="tick" style={{marginTop: 16}}>
-              <input type="checkbox" checked={sForm.auto_approve_eligible !== false} onChange={e => setSForm({...sForm, auto_approve_eligible: e.target.checked})}/>
-              {t("Allow automatic release for eligible batches (≤100 kg)", "السماح بالإفراج التلقائي للدفعات المؤهلة (≤١٠٠ كغ)")}
-            </label>
-            <div className="actions">
-              <Button type="submit" className="button">{t("Save settings", "حفظ الإعدادات")}</Button>
-            </div>
-          </form>
-        </section>
-      )}
-
-      {isAdmin && (
-        <section hidden={panel !== "team"}>
-          <h2><KeyRound size={16} style={{verticalAlign: "-2px", marginInlineEnd: 6}}/>{t("Team Access Keys", "مفاتيح الفريق")}</h2>
-          {newKeyResult && (
-            <div className="key-reveal" role="status">
-              <strong>{newKeyResult.member.name} ({newKeyResult.member.role})</strong>
-              <small>{t("Copy now — shown once.", "انسخه الآن — يظهر مرة واحدة فقط.")}</small>
-              <div className="bar" style={{marginTop: 8}}>
-                <code>{newKeyResult.api_key}</code>
-                <Button type="button" className="button" onClick={() => { navigator.clipboard?.writeText(newKeyResult.api_key); setCopied(true); }}>
-                  <Copy size={14}/> {copied ? t("Copied", "تم النسخ") : t("Copy", "نسخ")}
-                </Button>
-              </div>
-            </div>
-          )}
-          <form onSubmit={createMember} className="subform">
-            <div className="fields">
-              <label>{t("Member name", "الاسم")}<input required value={memberName} onChange={e => setMemberName(e.target.value)} placeholder="Chef Tariq"/></label>
-              <label>{t("Role", "الدور")}<select value={memberRole} onChange={e => setMemberRole(e.target.value)}>
-                {["chef", "supervisor", "operations", "recipient", "courier", "analyst", "admin"].map(r => <option key={r} value={r}>{t(ROLE_META[r].en, ROLE_META[r].ar)}</option>)}
-              </select></label>
-              {memberRole === "recipient" && (
-                <label>{t("Assigned partner", "الشريك")}<select required value={memberPartner} onChange={e => setMemberPartner(e.target.value)}>
-                  <option value="">{t("Choose partner…", "اختر شريكاً…")}</option>
-                  {w.partners.map(p => <option key={p.id} value={p.id}>{localName(p.name, t)}</option>)}
-                </select></label>
-              )}
-            </div>
-            <div className="actions">
-              <Button type="submit" className="button">{t("Issue role key", "إنشاء مفتاح")}</Button>
-            </div>
-          </form>
-          {(w.members || []).length > 0 && (
-            <div className="subform">
-              <h3>{t("Issued keys", "المفاتيح الصادرة")}</h3>
-              {w.members.map(m => (
-                <article key={m.id}>
-                  <div>
-                    <strong>{m.name}</strong>
-                    <small>{m.role}{m.partner ? " · " + (m.role === "courier" ? t("Driver", "سائق") : w.partners.find(p => p.id === m.partner)?.name || "—") : ""} · <code>{m.prefix}</code></small>
-                  </div>
-                  {m.active ? (
-                    <Button type="button" className="btn-ghost" style={{color: "var(--danger)"}} onClick={() => act("member", {revoke: m.id})}>{t("Revoke", "إلغاء")}</Button>
-                  ) : (
-                    <span className="badge cancelled">{t("Revoked", "ملغى")}</span>
-                  )}
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
+      {panel !== "kitchens" && <Facilities key={panel} ctx={ctx} kind={panel==="farms"?"farm":"compost"}/>}
     </div>
   );
 }
@@ -560,6 +445,9 @@ export default function Workspace() {
     const lang = new URLSearchParams(location.search).get("lang");
     if (lang === "en" || lang === "ar") localStorage.lang = lang;
     setAr(localStorage.lang === "ar");
+    if(sessionStorage.demoRole==="admin") sessionStorage.removeItem("demoRole");
+    sessionStorage.removeItem("practice");
+    sessionStorage.removeItem("operator");
     setDemoRole(sessionStorage.getItem("demoRole") || "demo");
     setDemoPartner(sessionStorage.getItem("demoPartner") || "shelter-a");
   }, []);
@@ -613,7 +501,7 @@ export default function Workspace() {
       }
       return result;
     } catch (e) {
-      if (e.message.startsWith("Updates available") && ["split_review", "capacity", "accept", "assign_driver", "request_checks", "answer_checks", "review", "replan", "hold_balance"].includes(action)) {
+      if (e.message.startsWith("Updates available") && ["facility","farm_review","split_review", "capacity", "accept", "assign_driver", "request_checks", "answer_checks", "review", "replan", "hold_balance"].includes(action)) {
         await load();
         setError(t("The rescue changed. Check latest details before confirming.", "تم تعديل الطلب. راجع التفاصيل قبل التأكيد."));
         return null;
@@ -649,13 +537,6 @@ export default function Workspace() {
     else if (section && ROUTE_ROLES[section] && !ROUTE_ROLES[section].includes(nextRole)) router.push("/");
   }
 
-  function changeKey(key) {
-    Object.keys(sessionStorage).filter(k => k.startsWith("draft")).forEach(k => sessionStorage.removeItem(k));
-    if (key) sessionStorage.setItem("operator", key);
-    else sessionStorage.removeItem("operator");
-    location.assign("/");
-  }
-
   const can = a => ["demo", "admin"].includes(w?.role) || w?.permissions?.includes(a);
   const ctx = {w, t, ar, can, busy, ai: health?.extraction, section, id, act, router, setError, load};
 
@@ -666,7 +547,7 @@ export default function Workspace() {
   const currentBatch = id && w?.batches?.find(b => b.id === id);
   const original = dupPrompt && w?.batches.find(b => dupPrompt.message.includes(b.id));
   const tz = w?.settings?.timezone || "Asia/Dubai";
-  const showHeaderCta = w && can("submit") && w.role !== "chef" && section !== "intake";
+  const showHeaderCta = w && (section || w.batches.length > 0) && can("submit") && w.role !== "chef" && section !== "intake";
 
   function renderMainView() {
     if (blocked) {
@@ -678,7 +559,7 @@ export default function Workspace() {
       );
     }
     if (currentBatch && submitted === id) return <Submitted b={currentBatch} t={t} w={w} view={() => setSubmitted(null)}/>;
-    if (section === "settings") return <SettingsView key={w.role} ctx={ctx} health={health} changeKey={changeKey}/>;
+    if (section === "settings") return <SettingsView key={w.role} ctx={ctx}/>;
     if (section === "network") return <Network ctx={ctx}/>;
     if (section === "intake") return <Intake ctx={ctx}/>;
     if (section === "esg" || section === "reports") return <ImpactHub ctx={ctx}/>;
@@ -747,7 +628,7 @@ export default function Workspace() {
                 value={demoRole}
                 onChange={e => switchRole(e.target.value)}
               >
-                {Object.entries(ROLE_META).map(([k, v]) => (
+                {Object.entries(ROLE_META).filter(([k]) => k !== "admin").map(([k, v]) => (
                   <option key={k} value={k}>{t(v.en, v.ar)}</option>
                 ))}
               </select>
@@ -765,11 +646,7 @@ export default function Workspace() {
               </select>
             )}
 
-            {w?.demo && (
-              <Link prefetch={false} className="btn-ghost" style={{padding: "6px 10px", fontSize: 13}} href="/settings?tab=access">
-                {t("Sign in", "دخول")}
-              </Link>
-            )}
+            <small className="prototype-label">{t("Shared prototype","نموذج مشترك")}</small>
           </div>
         </div>
       </header>

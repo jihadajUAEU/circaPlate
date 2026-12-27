@@ -153,6 +153,7 @@ export function Network({ctx: {w, t, act, can}}) {
   const farm = edit?.kind === "farm";
 
   const matches = w.partners.filter(n =>
+    (!["farm","compost"].includes(n.kind)||n.approval) &&
     (filter === "all" || filter === n.kind || (filter === String(n.tier) && n.kind !== "farm")) &&
     [n.name, n.address, n.species, n.origin].join(" ").toLowerCase().includes(query.trim().toLowerCase())
   );
@@ -204,6 +205,7 @@ export function Network({ctx: {w, t, act, can}}) {
           <select style={{width: 170, margin: 0}} aria-label={t("Partner type", "نوع الشريك")} value={filter} onChange={e => filterBy(e.target.value)}>
             <option value="all">{t("All types", "كل الأنواع")}</option>
             {tiers.map((v, i) => <option key={i} value={i + 1}>{v}</option>)}
+            <option value="compost">{t("Compost Plants","مصانع السماد")}</option>
             <option value="farm">{t("Animal feed farms", "مزارع الأعلاف")}</option>
           </select>
         </div>
@@ -227,19 +229,13 @@ export function Network({ctx: {w, t, act, can}}) {
               <div>
                 <strong>{n.name}</strong>
                 <small>{n.kind === "farm" ? `${t("Feed farm", "مزرعة")} · ${n.species}` : tiers[n.tier - 1]} · {n.eta} {t("min", "د")} · {money(n.price, cur)}</small>
-                {n.kind === "farm" && !n.approval && can("farm_review") && (
-                  <form className="bar" style={{marginTop: 8}} onSubmit={e => { e.preventDefault(); act("farm_review", {id: n.id, reference: e.currentTarget.reference.value}); }}>
-                    <input name="reference" style={{width: 180, margin: 0}} minLength={4} required placeholder={t("Review ref…", "مرجع المراجعة…")}/>
-                    <Button type="submit">{t("Approve farm", "اعتماد المزرعة")}</Button>
-                  </form>
-                )}
               </div>
               <div className="bar">
                 <span className="lot-status-inline">
                   <i className={`dot ${n.state === "available" ? "ok" : "warn"}`}/>
                   {n.state === "available" ? `${kg(n.free)} ${t("kg", "كغ")}` : status(n.state, t)}
                 </span>
-                {can("partner") && <Button type="button" className="btn-ghost" onClick={() => startEdit(n)}>{t("Edit", "تعديل")}</Button>}
+                {["farm","compost"].includes(n.kind) ? <a href={"/settings?tab="+(n.kind==="farm"?"farms":"compost")}>{t("Manage","إدارة")}</a> : can("partner") && <Button type="button" className="btn-ghost" onClick={() => startEdit(n)}>{t("Edit", "تعديل")}</Button>}
               </div>
             </article>
           ))}
@@ -258,8 +254,7 @@ export function Network({ctx: {w, t, act, can}}) {
                 <select name="tier" defaultValue={farm ? "farm" : (edit.tier || 1)} onChange={e => set({...edit, kind: e.target.value === "farm" ? "farm" : "standard", tier: e.target.value === "farm" ? 3 : +e.target.value})}>
                   <option value="1">{t("Charity (Donation)", "جمعية (تبرع)")}</option>
                   <option value="2">{t("Commercial Buyer", "مشترٍ تجاري")}</option>
-                  <option value="3">{t("Compost / Processor", "تسميد / معالجة")}</option>
-                  <option value="farm">{t("Animal Feed Farm", "مزرعة أعلاف")}</option>
+                  {edit.id && edit.tier===3 && <option value="3">{t("Compost / Processor", "تسميد / معالجة")}</option>}
                 </select>
               </label>
               <label>{t("Address", "العنوان")}<input name="address" defaultValue={edit.address || ""} required={farm}/></label>

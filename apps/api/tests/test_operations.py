@@ -51,6 +51,44 @@ class TestOperations(unittest.TestCase):
         self.send("review", batch=self.bid, decisions=["release"], note="H-101")
         return self.state()["batches"][0]
 
+    @patch.dict(os.environ, SHARED_PROTOTYPE="1")
+    def test_shared_prototype(self):
+        self.send("submit", offer=OFFER)
+        self.c.headers["X-Demo"] = "a"*32
+        self.assertEqual(len(self.state()["batches"]), 1)
+        self.send("walkthrough", code=403, step="practice")
+        self.c.headers["X-Demo-Role"] = "demo"
+        self.assertFalse(self.state()["batches"])
+        self.c.headers["X-Demo-Role"] = "admin"
+        self.assertEqual(self.c.get("/api/workspace").status_code, 403)
+
+    def test_facilities(self):
+        for i, kind in enumerate(["farm","compost"]):
+            sites = [s for s in self.state()["partners"] if s.get("kind")==kind and s.get("simulation")]
+            self.assertEqual(len(sites), 10)
+            self.assertTrue(all(s["state"]=="available" and s["approval"] for s in sites))
+            site = dict(name="Test "+kind, address="Dubai", emirate="Dubai", phone="+97150000000"+str(i),
+                        registration="TX-"+kind, contact="Test", species="goats" if not i else "",
+                        kind=kind, tier=3, materials=["produce"], free=20000, price=1000, eta=20,
+                        origin=self.state()["kitchens"][0]["name"], lat=25, lng=55, state="available")
+            self.c.headers["X-Demo-Role"]="operations"
+            self.send("facility", partner=site)
+            def current():
+                return next(s for s in self.state()["partners"] if s["name"]==site["name"])
+            pid=current()["id"]
+            self.assertEqual(current()["state"],"unconfirmed")
+            self.send("farm_review",code=403,id=pid,reference="TEST")
+            for decision in ["changes","rejected","approved"]:
+                self.c.headers["X-Demo-Role"]="supervisor"
+                self.send("farm_review",id=pid,decision=decision,reference="TEST")
+                self.assertEqual(current()["review_status"],decision)
+                self.c.headers["X-Demo-Role"]="operations"
+                if decision!="approved":
+                    self.send("facility",partner=site,id=pid)
+            self.assertEqual(current()["state"],"available")
+            self.send("facility",partner=site,id=pid)
+            self.assertFalse(current().get("approval"))
+
     def test_split_review_and_impact(self):
         self.submit(lots=[LOT,dict(LOT, name="Milk", temp=None, grams=4000)])
         self.c.headers["x-demo-role"]="chef"
@@ -131,7 +169,7 @@ class TestOperations(unittest.TestCase):
     def test_animal_feed(self):
         self.send("partner",partner=dict(name="Demo farm",kind="farm",address="Dubai",species="Test herd",
             origin="Kitchen",tier=3,state="available",free=20000,price=500,eta=15,lat=25,lng=55))
-        farm=next(p for p in self.state()["partners"] if p.get("kind")=="farm")
+        farm=next(p for p in self.state()["partners"] if p["name"]=="Demo farm")
         self.assertEqual(farm["state"],"unconfirmed")
         self.submit(lots=[dict(LOT,name="Sample carrots",category="produce",grams=5000)])
         fields=dict(batch=self.bid,decisions=["feed"],farm=farm["id"],note="Supervisor",
@@ -257,7 +295,7 @@ class TestOperations(unittest.TestCase):
         w = fresh(True, 100)
         add_history(w, 100)
         sites = w["partners"]
-        self.assertEqual(len(sites), 33)
+        self.assertEqual(len(sites), 53)
         self.assertTrue(all(n["until"] > 100 and n["state"] == "available" and n["free"] > 0
                             for n in sites.values()))
         sites["shelter-a"].update(state="full", free=0)

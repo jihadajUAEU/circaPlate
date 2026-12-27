@@ -25,7 +25,7 @@ const logo =
   "CircaPlate</a>";
 const appUrl =
   "https://ca-circaplate-web.wonderfulbush-b74cbed4.uaenorth.azurecontainerapps.io/";
-const signIn = `<a href="${appUrl}settings?tab=access">${t("Sign in","تسجيل الدخول")}${icon("arrow-up-right")}</a>`;
+const signIn = `<a href="${appUrl}">${t("Open prototype","فتح النموذج")}${icon("arrow-up-right")}</a>`;
 const menu =
   ["solutions", "journey", "impact", "about"]
     .map(
@@ -126,7 +126,7 @@ $("main").insertAdjacentHTML("beforeend", `<section id="agents">
     <article><strong>${t("Next up · Field pilot","الخطوة التالية · تجربة ميدانية")}</strong><p>${t("We’re inviting UAE kitchens and receiving partners to measure handoff time, missed pickups and confirmed weight in a 30-day pilot.","ندعو المطابخ والشركاء في الإمارات لقياس زمن التسليم وعمليات الجمع الفائتة والوزن المؤكد في تجربة لمدة ٣٠ يوماً.")}</p>${button}</article>
   </div>
 </section>
-<section id="farms"><div><h2>${t("Run a farm?","هل تدير مزرعة؟")}</h2><p>${t("Apply for an animal feed eligibility review. Each farm and each lot need separate approval. Applying does not start deliveries.","قدّم طلب مراجعة الأهلية للأعلاف. تحتاج المزرعة وكل دفعة إلى موافقة منفصلة. لا يبدأ التسليم بمجرد التقديم.")}</p><a href="${appUrl}play?mode=farm">${t("Try the 8 kg farm review","جرّب مراجعة ٨ كغ للمزرعة بالإنجليزية")} ↗</a></div><button class="pill pilot" data-farm>${t("Register a farm","تسجيل مزرعة")}</button></section>
+<section id="farms"><div><h2>${t("Run a farm?","هل تدير مزرعة؟")}</h2><p>${t("Apply for an animal feed eligibility review. Each farm and each lot need separate approval. Applying does not start deliveries.","قدّم طلب مراجعة الأهلية للأعلاف. تحتاج المزرعة وكل دفعة إلى موافقة منفصلة. لا يبدأ التسليم بمجرد التقديم.")}</p><a href="${appUrl}play?mode=farm">${t("Try the 8 kg farm review","جرّب مراجعة ٨ كغ للمزرعة بالإنجليزية")} ↗</a></div><div><p>${t("Shared prototype · Fictional data only","نموذج مشترك · بيانات تجريبية فقط")}</p><a href="${appUrl}settings?tab=farms&register=1&lang=${t('en','ar')}">${t("Register a farm","تسجيل مزرعة")} ↗</a> <a href="${appUrl}settings?tab=compost&register=1&lang=${t('en','ar')}">${t("Register a compost plant","تسجيل مصنع سماد")} ↗</a><button class="pill pilot" data-farm>${t("Contact our team","تواصل مع فريقنا")}</button></div></section>
 <section id="about"><div><h2>${t("Born in the UAE.<br><em>Built for the world.</em>", "انطلقنا من الإمارات.<br><em>لخدمة العالم.</em>")}</h2><p>${t("CircaPlate AI helps hotels, caterers and retailers coordinate collections and track what partners receive. Your team decides what to release.", "نساعد الفنادق وشركات التموين والمتاجر على تنسيق عمليات الجمع وتتبّع ما يستلمه الشركاء. فريقكم يقرر ما يمكن تسليمه.")}</p><p><strong>${t("Jihad Aravassery · Founder · Dubai","جهاد أرافاسيري · المؤسس · دبي")}</strong></p></div>${button}</section>
 <footer>${logo}<nav>${menu}</nav>${lang}</footer>
 <dialog aria-labelledby="title"><button id="close" aria-label="${t("Close", "إغلاق")}">${icon("x")}</button><h3 id="title">${t("Let’s work together", "لنعمل معاً")}</h3>
