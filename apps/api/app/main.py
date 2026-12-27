@@ -11,7 +11,7 @@ from fastapi import FastAPI, Request, HTTPException, Response, UploadFile, Form
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from app.agents.workflow import (RECEIPT_LABELS, without_receipt, Offer, Partner, Kitchen, WorkspaceSettings, fresh, ensure_defaults,
-                                 dispatch_options, check, uid, new_batch, metrics, releaseable, safety_issues,
+                                 dispatch_options, check, uid, new_batch, intake_groups, metrics, releaseable, safety_issues,
                                  can_agent_release, CLOSED)
 from app.agents.orchestration import transition, record
 from app.agents.inference import infer
@@ -208,6 +208,7 @@ def snapshot(w, role, partner, actor, now, members=None, shared=False):
             for private in ("kitchen_request", "answered_checks", "parent", "separated"):
                 row.pop(private, None)
         if limited:
+            row.pop("intake_group", None)
             row.pop("activity", None)
             for field in ("photo_url", "photo_urls", "illustration", "analysis_summary", "agent_reason"):
                 row.pop(field, None)
@@ -470,16 +471,21 @@ async def actions(request: Request, data: dict):
             w["settings"] = WorkspaceSettings.model_validate(data.get("settings", {})).model_dump()
         elif action == "submit":
             offer = Offer.model_validate(data.get("offer", {}))
-            for old in w["batches"].values():
-                if (old["site"] == offer.site and old["status"] not in CLOSED and
-                        [(t["name"].casefold(), t["grams"]) for t in old["lots"]] ==
-                        [(t.name.casefold(), t.grams) for t in offer.lots] and not data.get("distinct")):
-                    raise HTTPException(409, "Possible duplicate · "+old["id"])
-            created = new_batch(w, offer, now, actor)
-            if key==PROTOTYPE:
-                created["kitchen_id"]=partner
-            bid = created["id"]
-            transition(w, created, action, data, now, actor)
+            parts = intake_groups(offer)
+            for part in parts:
+                for old in w["batches"].values():
+                    if (old["site"] == part.site and old["status"] not in CLOSED and
+                            [(t["name"].casefold(), t["grams"]) for t in old["lots"]] ==
+                            [(t.name.casefold(), t.grams) for t in part.lots] and not data.get("distinct")):
+                        raise HTTPException(409, "Possible duplicate · "+old["id"])
+            records = [new_batch(w, part, now, actor) for part in parts]
+            bid = records[0]["id"]
+            for created in records:
+                if key == PROTOTYPE:
+                    created["kitchen_id"] = partner
+                if len(records) > 1:
+                    created["intake_group"] = bid
+                transition(w, created, action, data, now, actor)
         else:
             b = w["batches"].get(bid)
             check(b, "Select an existing rescue")
@@ -515,6 +521,8 @@ async def actions(request: Request, data: dict):
             proto.audit(w,role,action,actor,now,target)
         w["version"] += 1
         result = dict(id=bid, version=w["version"])
+        if action == "submit" and len(records) > 1:
+            result["linked"] = [r["id"] for r in records]
         w["requests"][rid] = result
     if action == "notify":
         from app.adapters.whatsapp import dispatch_offer

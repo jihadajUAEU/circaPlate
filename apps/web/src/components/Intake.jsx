@@ -38,6 +38,8 @@ const makeLot = (kitchen) => ({
   resale: !!kitchen?.resale_default,
 });
 
+import {destination, labelFor, RouteChoice} from "./Destinations";
+
 function problems(l) {
   const issues = {};
   const number = (key, min, max) => {
@@ -48,6 +50,10 @@ function problems(l) {
   if (!l.name.trim()) issues.name = "missing";
   if (!CATEGORY_META[l.category]) issues.category = "missing";
   number("grams", 1, 10000000);
+  const route = destination(l);
+  if (route !== "donation" && !l.contamination) issues.contamination = "missing";
+  if (route === "compost") return issues;
+  if (route === "feed" && l.category && l.category !== "produce") issues.category = "produce";
   number("temp", -80, 150);
   number("hours", 0, 10000);
   if (!["open", "sealed", "covered"].includes(l.packaging)) issues.packaging = "missing";
@@ -113,7 +119,7 @@ function Bulk({ d, t, patch, close }) {
           "اختر الأصناف ذات البيانات المتطابقة فقط. ستحل المدخلات محل القيم الحالية.",
         )}
       </p>
-      {d.lots.map((l, i) => (
+      {d.lots.map((l, i) => destination(l)!=="compost" && (
         <label key={l.id} className="tick">
           <input
             type="checkbox"
@@ -321,8 +327,9 @@ export default function Intake({ ctx, correction }) {
   }
   function edit(i, v) {
     const l = d.lots[i];
+    if ("name" in v || "category" in v) v = {...v, routeHint:undefined};
     const typing = ["grams", "temp", "hours", "name"].some((k) => k in v);
-    if (typing) expand((prev) => ({ ...prev, [l.id]: true }));
+    if (typing || v.destination) expand((prev) => ({ ...prev, [l.id]: true }));
     else if (!Object.keys(problems({ ...l, ...v })).length) expand((prev) => ({ ...prev, [l.id]: false }));
     patch({
       lots: d.lots.map((x, j) => (j === i ? { ...x, ...v } : x)),
@@ -360,9 +367,11 @@ export default function Intake({ ctx, correction }) {
       const source = pending[(x.photo_number || 1) - 1]?.num;
       return {
         ...makeLot(kitchens.find((k) => k.id === kitchenId)),
+        destination: d.destination,
         name: x.name || "",
         category: CATEGORY_META[x.category] ? x.category : "",
         ai: true,
+        routeHint: x.suggested_route,
         source,
         weightHint: x.weight_kg || null,
         range: x.estimate_low_kg ? [x.estimate_low_kg, x.estimate_high_kg] : null,
@@ -427,6 +436,7 @@ export default function Intake({ ctx, correction }) {
           const hrsVal = x.hours_held ?? "";
           return {
             ...makeLot(activeKitchen),
+            destination: d.destination,
             name: x.dish.slice(0, 100),
             category: CATEGORY_META[x.category] ? x.category : "",
             grams: Math.round(1000 * x.weight_kg),
@@ -458,6 +468,11 @@ export default function Intake({ ctx, correction }) {
     if (duplicates.length) return jump(".duplicate-review button");
     if (missing) return jump(".dish-review [aria-invalid=true]");
     if (!d.lots.length) return;
+    if (correction && (new Set(d.lots.map(destination)).size>1 || (d.lots.length>1 && destination(d.lots[0])==="feed"))) {
+      setFormError(t("Keep one route per correction. Submit other destinations and farm lots separately.",
+        "اختر وجهة واحدة للتصحيح وقدّم الوجهات الأخرى ودفعات العلف بشكل منفصل."));
+      return;
+    }
     if (!globalVerified) {
       setFormError(t("Confirm the verification checkbox before submitting.", "يرجى تأكيد التحقق قبل الإرسال."));
       document.getElementById("global-verify-check")?.focus();
@@ -481,16 +496,16 @@ export default function Intake({ ctx, correction }) {
       photo_urls: d.photos?.map((p) => p.url || "") || d.photo_urls || [],
       analysis_summary: String(d.analysis_summary || "").slice(0, 950),
       lots: d.lots.map((l) => {
+        const route = destination(l);
+        const common = {destination:route, contamination:route==="donation"?null:l.contamination,
+          name:l.name.trim().slice(0,100), category:l.category, grams:Math.round(Number(l.grams))};
+        if (route==="compost") return common;
         const cleanAllergens = Array.isArray(l.allergens)
           ? l.allergens.map((a) => String(a).trim().toLowerCase()).filter(Boolean)
           : [];
         const statusVal = l.allergen_status === "unknown" ? "unknown" : cleanAllergens.length > 0 ? "listed" : "none";
         return {
-          name: String(l.name || "")
-            .trim()
-            .slice(0, 100),
-          category: CATEGORY_META[l.category] ? l.category : "prepared_meals",
-          grams: Math.max(1, Math.round(Number(l.grams))),
+          ...common,
           temp: l.temp === "" || l.temp == null ? null : Number(l.temp),
           hours: l.hours === "" || l.hours == null ? null : Number(l.hours),
           packaging: ["sealed", "covered", "open"].includes(l.packaging) ? l.packaging : "sealed",
@@ -500,7 +515,7 @@ export default function Intake({ ctx, correction }) {
           checked: Boolean(globalVerified && statusVal !== "unknown"),
           halal: Boolean(l.halal),
           vegetarian: Boolean(l.vegetarian),
-          resale: Boolean(l.resale),
+          resale: false,
         };
       }),
     };
@@ -540,7 +555,7 @@ export default function Intake({ ctx, correction }) {
                 <h1>{correction ? t("Fix Returned Surplus", "تصحيح الفائض") : t("New Surplus", "فائض جديد")}</h1>
                 <small>
                   {t(
-                    "Add photos or enter dishes manually. Use fictional data in this shared prototype.",
+                    "Add photos or enter dishes manually. Use fictional data only.",
                     "أضف صوراً أو أدخل الأصناف يدوياً. استخدم بيانات تجريبية فقط.",
                   )}
                 </small>
@@ -553,7 +568,7 @@ export default function Intake({ ctx, correction }) {
             </div>
 
             <div className="bar" style={{ marginTop: 16, paddingTop: 16, borderTop: "1px solid var(--line)" }}>
-              <label className="bar" style={{ margin: 0, gap: 10 }}>
+              {!w.shared && <label className="bar" style={{ margin: 0, gap: 10 }}>
                 <span>{t("Kitchen", "المطبخ")}</span>
                 <select
                   style={{ width: 250, margin: 0, minHeight: 36 }}
@@ -567,7 +582,7 @@ export default function Intake({ ctx, correction }) {
                   ))}
                   {!w.shared&&<option value="custom">{t("Other kitchen…", "مطبخ آخر…")}</option>}
                 </select>
-              </label>
+              </label>}
 
               <div className="bar" style={{ gap: 10 }}>
                 <span style={{ fontSize: 13, fontWeight: 500, color: "var(--secondary)" }}>
@@ -675,11 +690,27 @@ export default function Intake({ ctx, correction }) {
               ))}
           </section>
           {correction && <p className="attention">{returned?.note}</p>}
+          <section className="intake-routing">
+            <strong>{t("Where should this food go?", "ما وجهة هذا الطعام؟")}</strong>
+            <RouteChoice value={d.lots.length===1 ? d.lots[0].destination : d.destination} t={t}
+              onChange={value=>{
+                expand({}); filterBy("all");
+                patch({destination:value,lots:d.lots.map(l=>({...l,destination:value}))});
+              }}/>
+            <small>{t("Applies to all dishes. Change individual dishes below. Food Safety reviews every request.",
+              "يطبق على الجميع. يمكنك تعديل وجهة كل صنف أدناه. تراجع سلامة الغذاء كل طلب.")}</small>
+            <details>
+              <summary>{t("Agent activity","نشاط الوكلاء")}</summary>
+              {d.lots.some(l=>l.ai)&&<p>{t("Vision Agent · dishes identified","وكيل الرؤية · الأصناف المحددة")} · {d.lots.filter(l=>l.ai).length}</p>}
+              <p>{t("Local rules · dishes needing information","قواعد محلية · أصناف ناقصة البيانات")} · {incomplete}</p>
+              <p>{t("Food Safety Agent checks after submission. Matching waits for approval.","يفحص وكيل السلامة الطلب بعد الإرسال. تنتظر المطابقة الموافقة.")}</p>
+            </details>
+          </section>
           <div className="bar review-head">
             <h2>
               {t("Review food", "مراجعة الطعام")} · {d.lots.length}
             </h2>
-            {d.lots.length > 1 && (
+            {d.lots.filter(l=>destination(l)!=="compost").length > 1 && (
               <button type="button" onClick={() => showBulk(true)}>
                 {t("Bulk update", "تحديث جماعي")}
               </button>
@@ -733,6 +764,8 @@ export default function Intake({ ctx, correction }) {
             </div>
           )}
           {d.lots.map((l, i) => {
+            const route = destination(l);
+            const compost = route==="compost";
             const errs = issues[i],
               count = Object.keys(errs).length;
             if ((filter === "ready" && count) || (filter === "missing" && !count)) return null;
@@ -743,7 +776,7 @@ export default function Intake({ ctx, correction }) {
                 <label htmlFor={l.id + k}>
                   {label} *{" "}
                   {errs[k] ? (
-                    <small>{errs[k] === "invalid" ? t("Outside range", "خارج النطاق") : t("Required", "مطلوب")}</small>
+                    <small>{errs[k] === "produce" ? t("Produce only", "خضار وفواكه فقط") : errs[k] === "invalid" ? t("Outside range", "خارج النطاق") : t("Required", "مطلوب")}</small>
                   ) : (
                     "✓"
                   )}
@@ -809,7 +842,13 @@ export default function Intake({ ctx, correction }) {
                     <Trash2 size={16} />
                   </button>
                 </div>
-                {safety && (
+                <small>{route==="donation" && safety ? t("Hold for safety review","تعليق لمراجعة السلامة") :
+                  ((!l.destination || l.destination==="auto") ? t("Suggested · ","مقترح · ") : "")+labelFor(route,t)}
+                  {route!=="donation" && l.contamination && l.contamination!=="none" && t(" · Hold for review"," · تعليق للمراجعة")}
+                  {l.ai && l.routeHint==="unsure" && (!l.destination || l.destination==="auto") && t(" · Confirm destination"," · تأكد من الوجهة")}
+                  {route==="feed" && t(" · Separate approval required"," · يلزم اعتماد منفصل")}
+                </small>
+                {!compost && safety && (
                   <p className="safety-note">
                     {t("Safety review needed", "تجب مراجعة السلامة")} ·{" "}
                     {[
@@ -827,6 +866,7 @@ export default function Intake({ ctx, correction }) {
                 )}
                 {open && (
                   <>
+                    {d.lots.length>1 && <RouteChoice compact value={l.destination} t={t} onChange={destination=>change({destination})}/>}
                     {l.ai && (
                       <div className="ai-note">
                         {t("AI suggestions · verify against actual food", "اقتراحات ذكية · تحقق من الطعام فعلياً")}
@@ -854,6 +894,15 @@ export default function Intake({ ctx, correction }) {
                         </select>
                       ))}
                       {num("grams", t("Weight (kg)", "الوزن (كغ)"), 0.001, 10000)}
+                      {route!=="donation" && field("contamination",t("Material contamination","تلوث المواد"),props=>(
+                        <select {...props} value={l.contamination || ""} onChange={e=>change({contamination:e.target.value})}>
+                          <option value="">{t("Choose","اختر")}</option>
+                          <option value="none">{t("None observed","لا يوجد تلوث ظاهر")}</option>
+                          <option value="yes">{t("Present · hold","يوجد تلوث · تعليق")}</option>
+                          <option value="unknown">{t("Unsure · hold","غير متأكد · تعليق")}</option>
+                        </select>
+                      ))}
+                      {!compost && <>
                       {num("temp", t("Temperature (°C)", "الحرارة (°م)"), -80, 150)}
                       {num("hours", t("Hours since preparation", "الساعات منذ التحضير"), 0, 10000)}
                       {["packaging", "expired"].map((k) => (
@@ -897,8 +946,9 @@ export default function Intake({ ctx, correction }) {
                           <option value="unknown">{t("Unknown · hold", "غير معروفة · تعليق")}</option>
                         </select>
                       ))}
+                      </>}
                     </div>
-                    {l.allergen_status === "listed" && (
+                    {!compost && l.allergen_status === "listed" && (
                       <div className="actions">
                         {[...new Set([...COMMON_ALLERGENS, ...l.allergens])].map((a) => (
                           <label key={a} className="tick">
@@ -918,7 +968,7 @@ export default function Intake({ ctx, correction }) {
                         ))}
                       </div>
                     )}
-                    <div className="actions">
+                    {route==="donation" && <div className="actions">
                       {[
                         ["halal", "Verified halal", "حلال مؤكد"],
                         ["vegetarian", "Verified vegetarian", "نباتي مؤكد"],
@@ -928,7 +978,7 @@ export default function Intake({ ctx, correction }) {
                           {t(en, ar)}
                         </label>
                       ))}
-                    </div>
+                    </div>}
                   </>
                 )}
               </section>
@@ -938,7 +988,7 @@ export default function Intake({ ctx, correction }) {
             type="button"
             disabled={d.lots.length >= 30}
             onClick={() => {
-              patch({ lots: [...d.lots, makeLot(kitchens.find((k) => k.id === kitchenId))] });
+              patch({ lots: [...d.lots, {...makeLot(kitchens.find((k) => k.id === kitchenId)), destination:d.destination}] });
               filterBy("all");
             }}
           >
@@ -989,10 +1039,9 @@ export default function Intake({ ctx, correction }) {
                       setFormError("");
                     }}
                   />
-                  {t(
-                    "I confirm the weights, readings and food safety declarations.",
-                    "أؤكد الأوزان والقراءات وإقرارات سلامة الغذاء.",
-                  )}
+                  {d.lots.every(l=>destination(l)==="compost")
+                    ? t("I confirm the weights and contamination checks.", "أؤكد الأوزان وفحوص التلوث.")
+                    : t("I confirm the weights, readings and declarations for each dish.", "أؤكد الأوزان والقراءات والإقرارات لكل صنف.")}
                 </label>
                 {w.settings?.auto_approve_eligible !== false && (
                   <label className="tick">

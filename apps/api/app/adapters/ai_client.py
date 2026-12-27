@@ -109,7 +109,15 @@ ALLERGEN_ALIASES = {
 DIETARY_NON_ALLERGENS = {"halal", "vegetarian", "vegan", "kosher", "organic", "fresh"}
 
 
+Suggestion = Literal["donation", "feed", "compost", "unsure"]
+ROUTE_HINT = """ Suggest a review route in suggested_route, never eligibility.
+Use compost for identifiable plant trimmings or coffee grounds, feed only for produce
+specifically designated as animal feed by the kitchen, donation for other identifiable
+food, unsure for unclear material. Never assume contamination checks or approval."""
+
+
 class PhotoDish(BaseModel):
+    suggested_route: Suggestion = "unsure"
     name: str
     category: FoodCategory
     allergens: list[str]
@@ -137,6 +145,7 @@ Finish with a brief summary across all photos."""
 
 
 class DraftLot(BaseModel):
+    suggested_route: Suggestion = "unsure"
     photo_number: int | None = None
     name: str
     category: FoodCategory = "prepared_meals"
@@ -309,7 +318,7 @@ async def analyze_surplus_multimodal(
             completion = await client.beta.chat.completions.parse(
                 model=settings.azure_openai_deployment_vision,
                 messages=[
-                    {"role": "system", "content": MULTI_PROMPT if additional_images else VISION_SYSTEM_PROMPT},
+                    {"role": "system", "content": (MULTI_PROMPT if additional_images else VISION_SYSTEM_PROMPT) + ROUTE_HINT},
                     {"role": "user", "content": user_content},
                 ],
                 response_format=PHOTO_REVIEWS[len(photos)] if additional_images else Draft,

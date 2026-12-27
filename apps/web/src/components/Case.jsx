@@ -1,4 +1,5 @@
 "use client";
+import {LinkedReviews} from "./Destinations";
 import {useState, useEffect} from "react";
 import Link from "next/link";
 import {Copy, ExternalLink, QrCode, Camera, Sparkles, MessageSquare, BookOpen, Compass} from "lucide-react";
@@ -237,7 +238,8 @@ export default function Case({ctx}) {
   }
   if (b.status === "correction" && can("correct")) return <Intake ctx={ctx} correction={b}/>;
 
-  const farms = b.lots.length === 1 && b.lots[0].category === "produce" && b.eligible[0] && !b.lots[0].allergens.length
+  const route = b.lots[0]?.destination || "auto";
+  const farms = ["auto","feed"].includes(route) && b.lots.length === 1 && b.lots[0].category === "produce" && b.eligible[0] && !b.lots[0].allergens.length
     ? w.partners.filter(n => n.kind === "farm" && n.approval && n.state === "available" && n.free >= b.lots[0].grams && n.origin.toLowerCase() === b.site.toLowerCase())
     : [];
   const feed = choices[0] === "feed";
@@ -279,7 +281,7 @@ export default function Case({ctx}) {
     setDialog({title, label, submitLabel: t("Confirm", "تأكيد"), onSubmit: text => act(action, {batch: b.id, note: text})});
   }
 
-  const hasMixedSplit = review && can("split_review") && b.lots.length >= 2 && b.lots.filter((_, i) => !b.eligible[i]).length === 1;
+  const hasMixedSplit = route !== "compost" && review && can("split_review") && b.lots.length >= 2 && b.lots.filter((_, i) => !b.eligible[i]).length === 1;
   const isChef = w.role === "chef";
   const isRecipient = w.role === "recipient";
   const isSupervisor = w.role === "supervisor";
@@ -291,6 +293,7 @@ export default function Case({ctx}) {
     <div className="case-shell">
       {!inline && <Link prefetch={false} href={isChef ? "/rescues" : "/"} style={{fontSize: 13, color: "var(--muted)"}}>← {isChef ? t("My Submissions", "طلباتي") : t("Back", "رجوع")}</Link>}
 
+      <LinkedReviews b={b} w={w} t={t}/>
       {/* Clean Title Block with role-scoped overflow menu */}
       <div className="case-header">
         <div>
@@ -346,14 +349,17 @@ export default function Case({ctx}) {
                     <span style={{color: "var(--muted)", marginInlineStart: 6}}>{kg(l.grams)} {t("kg", "كغ")}</span>
                   </div>
                   <small>
-                    {l.temp ?? "—"} °C · {l.hours ?? "—"}h · {status(l.packaging, t)}
+                    {route!=="compost" && <>{l.temp ?? "—"} °C · {l.hours ?? "—"}h · {status(l.packaging, t)}</>}
+                    {l.contamination && (l.contamination==="none" ? t(" No contamination reported"," لم يبلّغ عن تلوث") : t(" Contamination unresolved · hold"," تلوث غير محسوم · تعليق"))}
                     {l.halal ? t(" · Halal", " · حلال") : ""}
-                    {!ok && issues[0] ? ` · ${foodLabel(issues[0].code, t, issues[0].message)}` : ""}
+                    {!ok && route!=="compost" && issues[0] ? ` · ${foodLabel(issues[0].code, t, issues[0].message)}` : ""}
                   </small>
                 </div>
                 <span className="lot-status-inline">
                   <i className={`dot ${ok ? "ok" : "warn"}`}/>
-                  {ok ? t("Donate", "تبرع") : t("Hold / Check", "معلق / فحص")}
+                  {l.contamination && l.contamination!=="none" ? t("Hold","تعليق") :
+                    route==="compost" ? t("Compost","سماد") : route==="feed" ? t("Feed review","مراجعة العلف") :
+                    ok ? t("Donation review", "مراجعة التبرع") : t("Hold / Check", "معلق / فحص")}
                 </span>
               </div>
             );
@@ -400,13 +406,14 @@ export default function Case({ctx}) {
                   <span><strong>{l.name}</strong> · {kg(l.grams)} {t("kg", "كغ")}</span>
                   <select style={{width: 240, margin: 0}} aria-label={l.name} value={choices[i] || ""} onChange={e => choose({...choices, [i]: e.target.value})}>
                     <option value="">{t("Choose decision…", "اختر قراراً…")}</option>
-                    {b.eligible[i] && <option value="release">{t("Release for distribution", "السماح بالتوزيع")}</option>}
+                    {route!=="feed" && b.eligible[i] && <option value="release">{t("Release for distribution", "السماح بالتوزيع")}</option>}
                     {!!farms.length && <option value="feed">{t("Animal feed review", "مراجعة علف حيواني")}</option>}
-                    <option value="recycle">{t("Compost / processing only", "تسميد / معالجة فقط")}</option>
+                    {(route==="auto" || (route==="compost" && l.contamination==="none")) && <option value="recycle">{t("Compost / processing only", "تسميد / معالجة فقط")}</option>}
                     <option value="reject">{t("Exclude", "استبعاد")}</option>
                   </select>
                 </div>
               ))}
+              {route==="feed" && !farms.length && <p className="attention">{t("No eligible farm for these checks, location and weight. Return or hold for review.","لا توجد مزرعة مؤهلة لهذه الفحوص والموقع والوزن. أعد الطلب أو علّقه.")}</p>}
               {feed && (
                 <div className="fields" style={{marginTop: 12}}>
                   <label>{t("Approved farm", "المزرعة المعتمدة")}
@@ -440,7 +447,7 @@ export default function Case({ctx}) {
               </div>
             </div>
           )}
-          {can("request_checks") && <SafetyReview ctx={ctx} b={b} key={b.id + ":" + b.lots.length}/>}
+          {route!=="compost" && can("request_checks") && <SafetyReview ctx={ctx} b={b} key={b.id + ":" + b.lots.length}/>}
         </details>
       )}
 

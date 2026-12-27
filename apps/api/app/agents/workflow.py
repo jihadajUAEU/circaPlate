@@ -22,6 +22,8 @@ class Input(BaseModel):
 
 
 class Lot(Input):
+    destination: Literal["auto", "donation", "feed", "compost"] = "auto"
+    contamination: Literal["none", "yes", "unknown"] | None = None
     name: str = Field(min_length=1, max_length=100)
     category: Literal["prepared_meals","protein_meat","seafood","dairy","produce","bakery","beverages"] = "prepared_meals"
     grams: int = Field(gt=0, le=10000000)
@@ -192,6 +194,24 @@ def log(b, now, action, note="", actor="system"):
     b["events"].append(dict(at=now, action=action, note=note, actor=actor))
 
 
+def intake_groups(offer):
+    """Keep one review per route and one independent authorization per farm lot."""
+    groups = {}
+    for index, lot in enumerate(offer.lots):
+        route = lot.destination
+        if route in ("feed", "compost"):
+            check(lot.contamination is not None, "Declare contamination for farm or compost review")
+        if route == "feed":
+            check(lot.category == "produce", "Farm review requires separate produce")
+            check(lot.allergen_status is not None, "Declare allergens for farm review")
+        if route == "compost":
+            # Never infer human-food checks from the short material form.
+            lot = Lot(name=lot.name, category=lot.category, grams=lot.grams,
+                      destination=route, contamination=lot.contamination)
+        groups.setdefault((route, index if route == "feed" else None), []).append(lot)
+    return [offer.model_copy(update={"lots": lots}) for lots in groups.values()]
+
+
 def new_batch(w, offer, now, actor):
     b = offer.model_dump()
     for lot in b["lots"]:
@@ -205,6 +225,10 @@ def new_batch(w, offer, now, actor):
 
 def safety_issues(lot):
     issues = []
+    if lot.get("contamination") in ("yes", "unknown"):
+        return [dict(code="contamination", rule="CP-REVIEW", message="Contamination unresolved. Hold for review.")]
+    if lot.get("destination") == "compost":
+        return [dict(code="compost_only", rule="CP-REVIEW", message="Compost only. Check material acceptance.")]
     if lot["temp"] is None:
         issues.append(dict(code="missing_temp", rule="CP-RECORD",
                            message="Missing measured temperature (°C)."))
@@ -245,6 +269,8 @@ def releaseable(lot):
 
 
 def can_agent_release(b):
+    if any(l.get("destination") in ("feed", "compost") for l in b["lots"]):
+        return False, "Separate destination review required."
     if b["status"] != "review":
         return False, "Batch is not awaiting review."
     total_grams = sum(l["grams"] for l in b["lots"])
@@ -358,12 +384,19 @@ def planning_nodes(w, b, now):
     return nodes
 
 
+def remaining_budget(w, b):
+    # Reservations and confirmed trips across a single submission consume one ceiling.
+    group = b.get("intake_group")
+    rows = (r for r in w["batches"].values() if r.get("intake_group") == group) if group else [b]
+    return max(0, b["budget"] - sum(metrics(r)["cost"] for r in rows))
+
+
 def dispatch_options(w, b, now):
     options = []
     if b["status"] not in ("partial", "unplaced") or now >= b["deadline"]:
         return options
     for n in planning_nodes(w, b, now):
-        choices, _ = plan(b["lots"], [n], b["budget"] - metrics(b)["cost"],
+        choices, _ = plan(b["lots"], [n], remaining_budget(w, b),
                           (b["deadline"]-now)//60, b["excluded"])
         if choices:
             options.append(dict(id=n["id"], grams=sum(choices[0][1].values())))
@@ -376,7 +409,7 @@ def allocate(w, b, now, target=None):
         nodes = [n for n in nodes if n["id"] == target]
     if b.get("balance_held"):
         nodes = []
-    choices, b["reasons"] = plan(b["lots"], nodes, b["budget"] - metrics(b)["cost"],
+    choices, b["reasons"] = plan(b["lots"], nodes, remaining_budget(w, b),
                                 (b["deadline"]-now)//60, b["excluded"])
     if target:
         check(choices, "Recipient no longer available")
@@ -526,7 +559,11 @@ def command(w, b, action, p, now, actor, *, plan_routes=None):
         check(not b.get("kitchen_request"), "Answer the pending kitchen checks first")
         check(status == "correction", "No correction requested")
         updated = Offer.model_validate(p["offer"])
-        tmp = new_batch(w, updated, now, actor)
+        parts = intake_groups(updated)
+        check(len(parts) == 1, "Submit different destinations separately when correcting")
+        if b.get("intake_group"):
+            parts[0].budget = b["budget"]
+        tmp = new_batch(w, parts[0], now, actor)
         del w["batches"][tmp["id"]]
         tmp.update(id=b["id"], events=b["events"])
         b.update(tmp)
@@ -542,6 +579,12 @@ def command(w, b, action, p, now, actor, *, plan_routes=None):
             check(isinstance(choices, list) and len(choices) == len(b["lots"]), "Review every lot")
             for lot, choice in zip(b["lots"], choices):
                 check(choice in ("release", "reject", "recycle", "feed"), "Select a decision")
+                route = lot.get("destination", "auto")
+                if choice != "reject":
+                    check(lot.get("contamination") not in ("yes", "unknown"), "Unresolved contamination")
+                    if route != "auto":
+                        check(choice == {"feed":"feed", "compost":"recycle", "donation":"release"}[route],
+                              "Return to kitchen to change destination")
                 if choice == "feed":
                     farm = next((n for n in planning_nodes(w,b,now) if n["id"] == p.get("farm")), None)
                     ref = p.get("feed_reference")

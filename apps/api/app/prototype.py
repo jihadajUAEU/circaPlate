@@ -88,10 +88,10 @@ def project(w, payload, role, scope):
         for field in ("site_choices","drivers","demo_partners","scope_counts"):
             payload.pop(field,None)
         payload["batches"] = [
-            dict(id=b["id"],site=b["site"],status=b["status"],metrics=b["metrics"],created=b["created"],
+            dict(id=b["id"],intake_group=b.get("intake_group"),site=b["site"],status=b["status"],metrics=b["metrics"],created=b["created"],
                  without_receipt=b.get("without_receipt",{}),
                  legs=[dict(name=l["name"],delivered=l.get("delivered")) for l in b["legs"]],
-                 lots=[dict(name=l["name"]) for l in b["lots"]])
+                 lots=[dict(name=l["name"], destination=l.get("destination","auto")) for l in b["lots"]])
             for b in payload["batches"]]
     return payload
 

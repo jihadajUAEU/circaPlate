@@ -12,7 +12,7 @@ with sync_playwright() as pw:
         page.goto(base + "/")
         expect(page.locator("header select").first).to_have_value("control")
         expect(page.locator(".command-panels")).to_be_visible()
-        expect(page.locator("body")).to_contain_text("Shared prototype")
+        expect(page.locator("body")).not_to_contain_text("Shared prototype")
         page.locator(".page-head button").first.click()
         expect(page.locator("header select").first).to_have_value("chef")
         page.get_by_role("button", name="POS", exact=True).click()

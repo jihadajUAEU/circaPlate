@@ -1,4 +1,6 @@
 "use client";
+import AgentTimeline from "./AgentTimeline";
+import {LinkedReviews} from "./Destinations";
 import Link from "next/link";
 import {useState} from "react";
 import {Button} from "./ui/button";
@@ -50,7 +52,9 @@ export function Submitted({b, w, t, view}) {
   return (
     <section className="intake-wrap" role="status">
       <h1>{t("Surplus submitted", "تم إرسال الطلب")} ✓</h1>
-      <p>{localName(b.site, t)} · {kg(b.metrics.total)} {t("kg", "كغ")} · {status(b.status, t)}</p>
+      <p>{localName(b.site, t)} · {kg(b.intake_group ? w.batches.filter(x=>x.intake_group===b.intake_group).reduce((sum,x)=>sum+x.metrics.total,0) : b.metrics.total)} {t("kg", "كغ")} · {status(b.status, t)}</p>
+      <LinkedReviews b={b} w={w} t={t}/>
+      <AgentTimeline batch={b} t={t} tz={tz}/>
       {offers.map(l => (
         <div className="bar" key={l.id} style={{padding: "10px 0", borderTop: "1px solid var(--line)"}}>
           <strong>{localName(l.name, t)}</strong>

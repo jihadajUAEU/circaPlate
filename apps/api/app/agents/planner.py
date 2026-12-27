@@ -10,6 +10,8 @@ def eligible(lot, node):
     if node.get("kind") == "compost":
         return (lot["decision"] == "recycle" and bool(node.get("approval"))
                 and lot.get("category") in node.get("materials", []))
+    if lot.get("destination") == "compost":
+        return False
     if node["tier"] == 3:
         return lot["decision"] == "recycle"
     return (

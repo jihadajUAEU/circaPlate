@@ -9,6 +9,7 @@ import {PartnerDesk, MyRuns, localName} from "./FieldWork";
 import {Submitted, ResumeDraft, draftKey} from "./IntakeStatus";
 import {Requests} from "./Requests";
 import {Exercise} from "./Exercise";
+import {LinkedReviews, labelFor} from "./Destinations";
 import {Collections, Receipt} from "./Outcomes";
 import {Button} from "./ui/button";
 import {ConfirmDialog} from "./Modal";
@@ -152,7 +153,7 @@ function OperationsWorkbench({ctx}) {
       : t("In Transit", "في الطريق");
 
   if (!rows.length && ["demo","admin"].includes(role)) return <section className="prototype-start">
-    <small>{t("Shared prototype · Use fictional data only","نموذج مشترك · استخدم بيانات تجريبية فقط")}</small>
+    <small>{t("Use fictional data only","استخدم بيانات تجريبية فقط")}</small>
     <h1>{t("Start a rescue","ابدأ عملية إنقاذ")}</h1>
     <p>{t("Log surplus from a kitchen or try a guided simulation.","سجّل فائض المطبخ أو جرّب المحاكاة الموجهة.")}</p>
     <div className="actions"><Link className="button" href="/intake">{t("New Surplus","فائض جديد")}</Link>
@@ -227,7 +228,7 @@ function OperationsWorkbench({ctx}) {
                     </span>
                   </div>
                   <div className="ops-row-meta">
-                    <span>{dishTitle}</span>
+                    <span>{dishTitle}{b.lots[0]?.destination && b.lots[0].destination!=="auto" && " · "+labelFor(b.lots[0].destination,t)}</span>
                     <span>{kg(b.metrics.total)} {t("kg", "كغ")}</span>
                   </div>
                 </button>
@@ -588,6 +589,7 @@ export default function Workspace() {
       if(section==="rescues"&&currentBatch?.status==="completed")return <section>
         <Link href="/esg">← {t("Impact","الأثر")}</Link>
         <h1>{currentBatch.site}</h1><p>{currentBatch.id}</p>
+        <LinkedReviews b={currentBatch} w={w} t={t}/>
         <Receipt b={currentBatch} t={t} setError={setError}/>
       </section>;
       return <ImpactHub ctx={ctx}/>;
@@ -697,7 +699,7 @@ export default function Workspace() {
               </select>
             )}
 
-            <small className="prototype-label">{t("Shared prototype","نموذج مشترك")}</small>
+
           </div>
         </div>
       </header>

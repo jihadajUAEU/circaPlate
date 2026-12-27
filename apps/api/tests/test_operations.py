@@ -86,6 +86,47 @@ class TestOperations(unittest.TestCase):
         self.assertEqual(self.c.get("/api/workspace").status_code,403)
 
     @patch.dict(os.environ, SHARED_PROTOTYPE="1")
+    def test_mixed_intake(self):
+        self.c.headers["X-Demo-Role"] = "chef"
+        compost = dict(name="Peels", category="produce", grams=2000, destination="compost", contamination="none")
+        feed = dict(LOT, name="Carrots", category="produce", grams=1000, destination="feed",
+                    allergen_status="none", contamination="none", temp=4)
+        offer = dict(OFFER, site=self.state()["kitchens"][0]["name"], budget=3000,
+                     lots=[compost, feed, dict(feed,name="Apples"), dict(LOT,grams=3000,destination="donation")])
+        result = self.send("submit", offer=offer)
+        ids = result["linked"]
+        self.assertEqual(len(set(ids)), 4)
+        self.assertEqual(ids[0], result["id"])
+        self.send("submit",409,offer=offer)
+        self.c.headers["X-Demo-Role"] = "supervisor"
+        rows = self.state()["batches"]
+        self.assertEqual(len(rows),4)
+        self.assertTrue(all(r["intake_group"]==ids[0] and r["status"]=="review" for r in rows))
+        self.assertEqual(sum(r["metrics"]["total"] for r in rows),7000)
+        for bid in ids[:3]:
+            self.send("agent_review",422,batch=bid)
+            self.send("review",422,batch=bid,decisions=["release"],note="No substitution")
+        self.send("review",422,batch=ids[1],decisions=["feed"],farm="sim-farm-01",note="No evidence")
+        self.send("review",batch=ids[0],decisions=["recycle"],note="Material verified")
+        self.send("review",batch=ids[3],decisions=["release"],note="Checked")
+        rows = {b["id"]:b for b in self.state()["batches"]}
+        self.assertEqual(rows[ids[0]]["legs"][0]["partner"],"sim-compost-01")
+        self.assertFalse(rows[ids[0]]["lots"][0]["checked"])
+        self.assertIsNone(rows[ids[0]]["lots"][0]["temp"])
+        self.assertLessEqual(sum(r["metrics"]["cost"] for r in rows.values()),3000)
+        self.assertEqual(sum(r["metrics"]["received"] for r in rows.values()),0)
+
+    def test_material_hold(self):
+        lot = dict(name="Scraps",category="produce",grams=2000,destination="compost")
+        self.send("submit",422,offer=dict(OFFER,lots=[LOT,lot]))
+        self.send("submit",422,offer=dict(OFFER,lots=[dict(LOT,destination="feed",contamination="none")]))
+        self.assertFalse(self.state()["batches"])
+        for contamination in ("unknown","yes"):
+            result = self.send("submit",offer=dict(OFFER,lots=[dict(lot,name=contamination,contamination=contamination)]))
+            self.send("review",422,batch=result["id"],decisions=["recycle"],note="Blocked")
+            self.send("review",batch=result["id"],decisions=["reject"],note="Excluded")
+
+    @patch.dict(os.environ, SHARED_PROTOTYPE="1")
     def test_prototype_relay(self):
         def switch(role,scope=""):
             self.c.headers["X-Demo-Role"]=role
@@ -213,7 +254,7 @@ class TestOperations(unittest.TestCase):
             self.assertEqual(fields, [f"photo_{i}" for i in range(1, count+1)]+["scene_summary"])
         async def parse(**kwargs):
             model = kwargs["response_format"]
-            groups = {f"photo_{i}": [dict(name="Rice",category="prepared_meals",packaging="open",allergens=[])]
+            groups = {f"photo_{i}": [dict(name="Rice",category="prepared_meals",packaging="open",allergens=[],suggested_route="donation")]
                       if i != 2 else [] for i in range(1, 6)}
             result = model(**groups,scene_summary="Mixed buffet")
             return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(parsed=result))])
@@ -223,6 +264,7 @@ class TestOperations(unittest.TestCase):
             client.return_value.beta.chat.completions.parse = AsyncMock(side_effect=parse)
             draft = asyncio.run(analyze_surplus_multimodal(clean_b64="one",additional_images=("2","3","4","5")))
             self.assertEqual([lot.photo_number for lot in draft.trays],[1,3,4,5])
+            self.assertTrue(all(l.suggested_route=="donation" for l in draft.trays))
             self.assertEqual(client.return_value.beta.chat.completions.parse.await_count,1)
 
     def test_photo_batch(self):

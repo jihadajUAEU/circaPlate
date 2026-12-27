@@ -1138,3 +1138,12 @@ dialog.modal-dialog::backdrop {
   .topbar-right .scope-select,.topbar-right #demo-site {max-width:145px}
   .topbar-right .role-select {min-width:0;max-width:138px}
 }
+
+.intake-routing,.linked-reviews {display:grid;gap:10px;margin:18px 0;padding:16px;border:1px solid var(--line);border-radius:12px}
+.route-choice {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.route-choice button {min-height:42px;white-space:normal;padding:6px}
+.route-choice button[aria-pressed=true] {background:#183450;color:white;border-color:#183450}
+.intake-routing summary {cursor:pointer;font-size:14px}
+.linked-reviews a {font-size:14px;overflow-wrap:anywhere}
+.linked-reviews a[aria-current] {font-weight:700}
+@media(max-width:640px){.route-choice {grid-template-columns:repeat(2,minmax(0,1fr))}}

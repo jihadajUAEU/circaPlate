@@ -8,7 +8,8 @@ with sync_playwright() as pw:
         page = browser.new_page(viewport={"width": width, "height": 900})
         page.goto(base + "/intake")
         name = submit_food(page, "produce" if feed else "prepared_meals")
-        page.get_by_text("Manual lot decisions", exact=False).click()
+        if not feed:
+            page.get_by_text("Manual lot decisions", exact=False).click()
         confirm = page.get_by_role("button", name="Confirm decisions")
         page.get_by_label("Supervisor note").fill("Test review")
         expect(confirm).to_be_disabled()

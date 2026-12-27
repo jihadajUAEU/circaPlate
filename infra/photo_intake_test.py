@@ -17,7 +17,7 @@ with sync_playwright() as pw:
         p.route("**/api/health",lambda r:r.fulfill(json={"extraction":True}))
         def extract(r):
             assert r.request.post_data_buffer.count(b'name="photo"')==5
-            r.fulfill(json={"photo_count":5,"trays":[dict(name="Rice" if i<=2 else "Veg "+str(i),category="prepared_meals",photo_number=i) for i in range(1,6)]})
+            r.fulfill(json={"photo_count":5,"trays":[dict(name="Rice" if i<=2 else "Veg "+str(i),category="prepared_meals",photo_number=i,suggested_route="compost" if i==5 else "donation") for i in range(1,6)]})
         p.route("**/api/extract",extract)
         p.goto(base+"/intake?lang="+lang)
         gallery=p.locator('input[multiple]')
@@ -60,6 +60,8 @@ with sync_playwright() as pw:
         expect(cards).to_have_count(4)
         p.locator('.intake-wrap [role="status"] button').click()
         expect(cards).to_have_count(5)
+        expect(cards.last.locator('[data-field="contamination"]')).to_be_visible()
+        expect(cards.last.locator('[data-field="temp"]')).to_have_count(0)
         p.locator(".duplicate-review button").first.click()
         p.locator(".review-head button").click()
         m=p.locator("dialog[open]")

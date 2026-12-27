@@ -34,6 +34,9 @@ def submit_food(p, category="prepared_meals"):
         return p.locator('[data-field="' + name + '"]').first
 
     expect(field("name")).to_be_focused()
+    if category == "produce":
+        p.get_by_role("button", name="Animal feed", exact=True).click()
+        field("contamination").select_option("none")
     field("name").fill(name)
     field("category").select_option(category)
     field("grams").fill("4")
@@ -41,7 +44,8 @@ def submit_food(p, category="prepared_meals"):
     field("hours").fill("1")
     field("packaging").select_option("covered")
     field("expired").select_option("no")
-    p.get_by_label("Verified halal").check()
+    if category != "produce":
+        p.get_by_label("Verified halal").check()
     field("allergens").select_option("none")
     expect(p.locator("#global-verify-check")).not_to_be_checked()
     submit.click()
