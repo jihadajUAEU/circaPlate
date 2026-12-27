@@ -129,7 +129,7 @@ export default function Photos({
           <div key={p.id}>
             <button type="button" onClick={() => show(p.data)}>
               <img src={p.data} alt={t("Photo ", "صورة ") + p.num} />
-              {p.num} {p.done ? "✓" : ""}
+              {p.num} {p.empty ? t("Check", "راجع") : p.done ? "✓" : ""}
             </button>
             <button
               type="button"

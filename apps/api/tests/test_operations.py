@@ -138,6 +138,27 @@ class TestOperations(unittest.TestCase):
         receipt=next(b for b in self.state()["batches"] if b["id"]==booked["id"])["legs"][0]
         self.assertEqual((receipt["pickup_temp"],receipt["signature"]),(64,"Received"))
 
+    def test_photo_schema_preserves_sources(self):
+        from app.adapters.ai_client import PHOTO_REVIEWS
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+        for count, schema in PHOTO_REVIEWS.items():
+            fields = schema.model_json_schema()["required"]
+            self.assertEqual(fields, [f"photo_{i}" for i in range(1, count+1)]+["scene_summary"])
+        async def parse(**kwargs):
+            model = kwargs["response_format"]
+            groups = {f"photo_{i}": [dict(name="Rice",category="prepared_meals",packaging="open",allergens=[])]
+                      if i != 2 else [] for i in range(1, 6)}
+            result = model(**groups,scene_summary="Mixed buffet")
+            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(parsed=result))])
+        import asyncio
+        from app.adapters.ai_client import analyze_surplus_multimodal
+        with patch("app.adapters.ai_client._get_azure_client") as client:
+            client.return_value.beta.chat.completions.parse = AsyncMock(side_effect=parse)
+            draft = asyncio.run(analyze_surplus_multimodal(clean_b64="one",additional_images=("2","3","4","5")))
+            self.assertEqual([lot.photo_number for lot in draft.trays],[1,3,4,5])
+            self.assertEqual(client.return_value.beta.chat.completions.parse.await_count,1)
+
     def test_photo_batch(self):
         from io import BytesIO
         from PIL import Image
