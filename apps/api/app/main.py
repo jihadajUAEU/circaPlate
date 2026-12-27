@@ -91,7 +91,7 @@ async def identity(req):
         partner = req.headers.get("x-demo-partner", "").strip() or None
         if demo_role == "recipient" and not partner:
             partner = "shelter-a"
-        return "demo:"+demo, demo_role, partner if demo_role == "recipient" else None, DEMO_NAMES[demo_role]
+        return "demo:"+demo, demo_role, partner if demo_role in ("recipient", "courier") else None, DEMO_NAMES[demo_role]
     return "demo:"+demo, "demo", None, "demo"
 
 

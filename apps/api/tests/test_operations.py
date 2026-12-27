@@ -86,6 +86,10 @@ class TestOperations(unittest.TestCase):
         leg=booked["legs"][0]
         fields=dict(batch=booked["id"],leg=leg["id"])
         self.send("assign_driver",driver=driver,**fields)
+        self.c.headers["x-demo-role"] = "courier"
+        fleet = [l for b in self.state()["batches"] for l in b["legs"]]
+        self.assertIn(leg["id"], [l["id"] for l in fleet])
+        self.assertTrue(all(l["status"] in ("booked","picked") for l in fleet))
         self.c.headers.update({"x-demo-role":"courier","x-demo-partner":leg["partner"]})
         self.send("pickup",422,**fields)
         self.c.headers["x-demo-partner"]=driver

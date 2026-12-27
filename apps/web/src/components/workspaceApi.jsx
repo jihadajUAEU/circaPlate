@@ -53,7 +53,8 @@ export async function api(path, options = {}) {
     const demoRole = sessionStorage.getItem("demoRole") || "";
     const demoPartner = sessionStorage.getItem("demoPartner") || "";
     if (demoRole && demoRole !== "demo") headers["X-Demo-Role"] = demoRole;
-    if (demoPartner) headers["X-Demo-Partner"] = demoPartner;
+    // The partner picker belongs to recipients. Fleet view has no selected driver.
+    if (demoPartner && demoRole === "recipient") headers["X-Demo-Partner"] = demoPartner;
   }
   const r = await fetch("/api/" + path, {
     cache: "no-store",
