@@ -66,12 +66,16 @@ export async function api(path, options = {}) {
   }
   const r = await fetch("/api/" + path, {
     cache: "no-store",
+    credentials: "same-origin",
     signal: AbortSignal.timeout(45000),
     ...options,
     headers: {...headers, ...options.headers},
   });
   if (!r.ok) {
     const err = await r.json().catch(() => null);
+    if (r.status === 401 && err?.code === "PIN_REQUIRED" && typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("circaplate:pin-required"));
+    }
     throw new Error(typeof err?.detail === "string" ? err.detail : "Request failed (" + r.status + ")");
   }
   return r.headers.get("Content-Type")?.includes("json") ? r.json() : r.blob();

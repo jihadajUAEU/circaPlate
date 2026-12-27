@@ -22,7 +22,7 @@ class TestOperations(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        env = patch.dict(os.environ, DATABASE_URL="sqlite://", AZURE_OPENAI_API_KEY="",
+        env = patch.dict(os.environ, RATE_LIMIT_DISABLED="1", DATABASE_URL="sqlite://", AZURE_OPENAI_API_KEY="",
                          REDIS_URL="", WHATSAPP_PROVIDER="simulator", OPERATIONS_KEYS=json.dumps({
                              "manager":dict(name="Sam", role="admin", org="test"),
                              "chef":dict(name="Pat", role="chef", org="test"),
@@ -392,6 +392,30 @@ class TestOperations(unittest.TestCase):
             self.assertEqual(post(files[:1],False).json()["photo_urls"],["https://example.org/rice.jpg"])
             self.assertEqual(vision.call_count,2)
             self.assertEqual(post(files[:1]).status_code,429)
+
+    def test_pin_session_and_quota(self):
+        with patch.dict(os.environ, ACCESS_PIN="123456", ACCESS_PIN_REQUIRED="1",
+                        DEMO_AI_DAILY_REQUESTS="0", PUBLIC_APP_URL="http://testserver"):
+            get_settings.cache_clear()
+            self.assertEqual(self.c.get("/api/health").status_code, 200)
+            self.assertEqual(self.c.get("/api/workspace").status_code, 401)
+            self.assertEqual(self.c.post("/api/auth/pin", json={"pin":"000000"}).status_code, 401)
+            login = self.c.post("/api/auth/pin", json={"pin":"123456"})
+            self.assertIn("HttpOnly", login.headers["set-cookie"])
+            self.assertEqual(self.c.get("/api/workspace").status_code, 200)
+            result = self.c.post("/api/extract", data={"note":"sample"})
+            self.assertEqual(result.status_code, 429)
+            self.assertIn("Daily demo", result.text)
+            self.c.post("/api/auth/logout")
+            self.assertFalse(self.c.get("/api/auth/status").json()["authenticated"])
+
+    def test_pin_throttle(self):
+        from app.security import TieredRateLimiter
+        with patch.dict(os.environ, ACCESS_PIN="123456", ACCESS_PIN_REQUIRED="1", RATE_LIMIT_DISABLED="0"), \
+                patch("app.security.rate_limiter", TieredRateLimiter()):
+            for _ in range(5):
+                self.assertEqual(self.c.post("/api/auth/pin", json={"pin":"000000"}).status_code, 401)
+            self.assertEqual(self.c.post("/api/auth/pin", json={"pin":"000000"}).status_code, 429)
 
     def test_demo_quota(self):
         with patch.dict(os.environ, DEMO_AI_DAILY_REQUESTS="0"):

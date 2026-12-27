@@ -8,8 +8,9 @@ from contextlib import asynccontextmanager
 from io import BytesIO
 
 from fastapi import FastAPI, Request, HTTPException, Response, UploadFile, Form
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from app.agents.workflow import (RECEIPT_LABELS, without_receipt, Offer, Partner, Kitchen, WorkspaceSettings, fresh, ensure_defaults,
                                  dispatch_options, check, uid, new_batch, intake_groups, metrics, releaseable, safety_issues,
                                  can_agent_release, CLOSED, planning_nodes, remaining_budget)
@@ -24,6 +25,16 @@ from app.ledger import ledger
 from app import facilities, prototype as proto
 from app.maps import router as maps_router
 from app.config import get_settings
+from app.security import (
+    SESSION_COOKIE,
+    SecurityMiddleware,
+    allowed_origins,
+    authenticate_request,
+    create_session_token,
+    is_pin_required,
+    match_pin,
+    session_ttl_seconds,
+)
 from app.adapters.ai_client import transcribe_voice_note, analyze_surplus_multimodal, strip_exif_and_encode
 from app.adapters.blob_storage import upload_rescue_photo
 
@@ -36,8 +47,79 @@ async def lifespan(app):
         await ledger.pool.close()
 
 
-app = FastAPI(lifespan=lifespan, title="CircaPlate operations", version="2.0")
+_pin_mode = is_pin_required()
+app = FastAPI(
+    lifespan=lifespan,
+    title="CircaPlate operations",
+    version="2.0",
+    docs_url=None if _pin_mode else "/docs",
+    redoc_url=None if _pin_mode else "/redoc",
+    openapi_url=None if _pin_mode else "/openapi.json",
+)
+# Middleware executes in reverse registration order:
+# CORSMiddleware runs outermost so even 401/429 responses carry proper CORS headers.
+app.add_middleware(SecurityMiddleware)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins(),
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=[
+        "Content-Type",
+        "Authorization",
+        "X-Demo",
+        "X-Demo-Role",
+        "X-Demo-Kitchen",
+        "X-Demo-Partner",
+        "X-Access-Pin",
+    ],
+)
 app.include_router(maps_router)
+
+
+class PinSubmission(BaseModel):
+    pin: str
+
+
+@app.get("/api/auth/status")
+async def auth_status(request: Request, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    required = is_pin_required()
+    label = authenticate_request(request) if required else None
+    return {"required": required, "authenticated": (not required) or bool(label), "label": label}
+
+
+@app.post("/api/auth/pin")
+async def auth_pin(body: PinSubmission, request: Request, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    if not is_pin_required():
+        return {"authenticated": True, "label": "open"}
+    label = match_pin(body.pin)
+    if not label:
+        raise HTTPException(401, "Invalid PIN")
+    token = create_session_token(label)
+    secure_cookie = (
+        request.url.scheme == "https"
+        or request.headers.get("x-forwarded-proto", "").lower() == "https"
+        or get_settings().public_app_url.startswith("https://")
+    )
+    response.set_cookie(
+        key=SESSION_COOKIE,
+        value=token,
+        max_age=session_ttl_seconds(),
+        httponly=True,
+        secure=secure_cookie,
+        samesite="lax",
+        path="/",
+    )
+    return {"authenticated": True, "label": label}
+
+
+@app.post("/api/auth/logout")
+async def auth_logout(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    response.delete_cookie(key=SESSION_COOKIE, path="/")
+    return {"authenticated": False}
 
 
 @app.get("/api/safety/evidence")
@@ -153,7 +235,8 @@ async def health():
                 extraction=s.has_azure_openai, messaging=s.whatsapp_provider)
 
 
-async def reserve_demo_ai(key, units=1):
+async def reserve_demo_ai(key, units=1, request: Request | None = None):
+    # Authentication and burst limits must not bypass the daily spending guard.
     if not key.startswith("demo:"):
         return
     now = int(time.time())
@@ -574,7 +657,7 @@ async def check_reading(request: Request, audio: UploadFile):
     permit(role, "submit")
     sound = await audio.read(2000001)
     check(0 < len(sound) <= 2000000, "Record a short measurement")
-    await reserve_demo_ai(key)
+    await reserve_demo_ai(key, request=request)
     transcript, _, _, _ = await transcribe_voice_note(sound, "measurement.webm")
     return {"transcript": transcript[:250]}
 
@@ -605,7 +688,7 @@ async def extract(request: Request, note: str = Form(""), photo: list[UploadFile
     clean_bytes, clean_b64 = images[0] if images else (None, None)
     # One low-detail multimodal call per batch. Budget an extra unit for
     # the longer structured response and another for optional transcription.
-    await reserve_demo_ai(key, 1 + int(len(images)>1) + int(bool(sound)))
+    await reserve_demo_ai(key, 1 + int(len(images)>1) + int(bool(sound)), request=request)
     outputs, cost, usage = await infer(
         "voice" if sound else "vision",
         voice=lambda _: transcribe_voice_note(sound, audio.filename or "voice.webm", language),
@@ -633,8 +716,8 @@ async def extract(request: Request, note: str = Form(""), photo: list[UploadFile
     )
 
 
-async def advisory(key, bid, name, call):
-    await reserve_demo_ai(key)
+async def advisory(key, bid, name, call, request: Request | None = None):
+    await reserve_demo_ai(key, request=request)
     outputs, cost, usage = await infer(name, **{name: call})
     result, elapsed = outputs[name]
     now = int(time.time())
@@ -658,7 +741,7 @@ async def api_haccp_advise(request: Request, data: dict):
         check(b, "Select an existing rescue")
         b_copy = copy.deepcopy(b)
         b_copy["evidence_city"] = w["settings"].get("city", "")
-    return await advisory(key, bid, "haccp", lambda _: advise_haccp_case(b_copy, question))
+    return await advisory(key, bid, "haccp", lambda _: advise_haccp_case(b_copy, question), request=request)
 
 
 @app.post("/api/agents/dispatch-advise")
@@ -677,7 +760,7 @@ async def api_dispatch_advise(request: Request, data: dict):
         check(b, "Select an existing rescue")
         w_copy = copy.deepcopy(w)
         b_copy = copy.deepcopy(b)
-    return await advisory(key, bid, "dispatch", lambda _: advise_dispatch_case(w_copy, b_copy, now, question))
+    return await advisory(key, bid, "dispatch", lambda _: advise_dispatch_case(w_copy, b_copy, now, question), request=request)
 
 
 @app.post("/api/agents/negotiate")
@@ -708,7 +791,7 @@ async def api_negotiate(request: Request, data: dict):
         partner_name = leg["name"]
         partner_id = leg["partner"]
 
-    await reserve_demo_ai(key)
+    await reserve_demo_ai(key, request=request)
     outputs, cost, usage = await infer("negotiation", negotiation=lambda _: negotiate_partner_reply(
         message=message,
         partner_name=partner_name,

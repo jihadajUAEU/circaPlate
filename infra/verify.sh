@@ -16,7 +16,7 @@ root=$PWD
 cd "$temp"
 export DATABASE_URL="${BROWSER_TEST_DB:-sqlite://}"
 export SHARED_PROTOTYPE=1 BROWSER_TEST_URL=http://127.0.0.1:3000
-python -m uvicorn app.main:app --port 8000 &
+RATE_LIMIT_DISABLED=1 python -m uvicorn app.main:app --port 8000 &
 api=$!
 cd "$root/apps/web"
 node node_modules/next/dist/bin/next start --port 3000 &

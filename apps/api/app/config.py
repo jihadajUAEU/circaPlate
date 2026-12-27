@@ -38,8 +38,14 @@ class Settings(BaseSettings):
     meta_whatsapp_access_token: str = ""
     meta_whatsapp_phone_number_id: str = ""
 
-    # App URLs
+    # App URLs & Security
     public_app_url: str = "http://localhost:3000"
+    allowed_origins: str = ""
+    access_pin: str = ""
+    access_pins: str = ""
+    access_pin_required: str = ""
+    session_secret: str = ""
+    session_ttl_days: int = 7
 
     @property
     def has_azure_openai(self) -> bool:

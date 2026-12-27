@@ -3,8 +3,9 @@ import {useEffect, useState, useRef} from "react";
 import {usePathname, useRouter} from "next/navigation";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import {Leaf, Plus, Trash2, Pencil} from "lucide-react";
+import {Leaf, Plus, Trash2, Pencil, Lock} from "lucide-react";
 import {CommandCentre, Relay} from "./CommandCentre";
+import {PinGate} from "./PinGate";
 import {PartnerDesk, MyRuns, localName} from "./FieldWork";
 import {Submitted, ResumeDraft, draftKey} from "./IntakeStatus";
 import {Requests} from "./Requests";
@@ -435,6 +436,7 @@ export default function Workspace() {
   const [demoRole, setDemoRole] = useState("demo"), [demoPartner, setDemoPartner] = useState("shelter-a");
   const [submitted, setSubmitted] = useState(null);
   const [dupPrompt, setDupPrompt] = useState(null);
+  const [pinState, setPinState] = useState({checked: false, required: false, authenticated: true, label: null});
   const lock = useRef(false), retry = useRef({});
   const generation = useRef(0), loaded = useRef(0), checked = useRef(0);
   const t = (en, arabic) => ar ? arabic : en;
@@ -479,6 +481,16 @@ export default function Workspace() {
     sessionStorage.removeItem("operator");
     setDemoRole(sessionStorage.getItem("demoRole") || "demo");
     setDemoPartner(sessionStorage.getItem("demoPartner") || "shelter-a");
+    const onPinRequired = () => setPinState(prev => ({...prev, checked: true, required: true, authenticated: false}));
+    window.addEventListener("circaplate:pin-required", onPinRequired);
+    fetch("/api/auth/status", {cache: "no-store", credentials: "same-origin"})
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        if (data) setPinState({checked: true, required: !!data.required, authenticated: !!data.authenticated, label: data.label || null});
+        else setPinState(prev => ({...prev, checked: true}));
+      })
+      .catch(() => setPinState(prev => ({...prev, checked: true})));
+    return () => window.removeEventListener("circaplate:pin-required", onPinRequired);
   }, []);
 
   useEffect(() => {
@@ -614,6 +626,30 @@ export default function Workspace() {
     return <OperationsWorkbench ctx={ctx}/>;
   }
 
+  async function lockWorkspace() {
+    try {
+      await fetch("/api/auth/logout", {method: "POST", credentials: "same-origin"});
+    } catch {}
+    setW(null);
+    setError("");
+    setPinState({checked: true, required: true, authenticated: false, label: null});
+  }
+
+  // PIN gate protects all operational workspace views (QR handoffs stay accessible outside the PIN gate)
+  if (section !== "handoff" && pinState.checked && pinState.required && !pinState.authenticated) {
+    return (
+      <PinGate
+        ar={ar}
+        setAr={setAr}
+        onUnlocked={label => {
+          setPinState({checked: true, required: true, authenticated: true, label});
+          setError("");
+          load();
+        }}
+      />
+    );
+  }
+
   // Live Rescue opens a simulation in its own tab. Keep its actions away from the shared ledger.
   if (w?.role === "demo" && section === "rescues" && sessionStorage.practice) {
     return <main className="content">
@@ -669,6 +705,18 @@ export default function Workspace() {
             <Button type="button" className="btn-ghost" onClick={() => { setAr(!ar); localStorage.lang = ar ? "en" : "ar"; }}>
               {ar ? "EN" : "عربي"}
             </Button>
+
+            {pinState.required && pinState.authenticated && (
+              <Button
+                type="button"
+                className="btn-ghost"
+                title={t("Lock workspace", "قفل مساحة العمل")}
+                aria-label={t("Lock workspace", "قفل مساحة العمل")}
+                onClick={lockWorkspace}
+              >
+                <Lock size={14}/>
+              </Button>
+            )}
 
             {w?.demo && (
               <select
