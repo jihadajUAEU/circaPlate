@@ -6,6 +6,19 @@ import {kg, time, terminal, post} from "./workspaceApi";
 import {localName} from "./localName";
 export {localName};
 
+function Hold({ctx:{t,act},b,l}){
+  return <details className="quiet-disclosure">
+    <summary>{t("Hold rescue","تعليق الطلب")}</summary>
+    <form className="actions" onSubmit={e=>{
+      e.preventDefault();
+      act("pause",{batch:b.id,leg:l.id,note:e.currentTarget.elements.reason.value});
+    }}>
+      <input name="reason" required maxLength={160} placeholder={t("Reason","السبب")} aria-label={t("Reason","السبب")}/>
+      <button type="submit">{t("Confirm hold","تأكيد التعليق")}</button>
+    </form>
+  </details>
+}
+
 const sum = l => Object.values(l.split).reduce((a, v) => a + v, 0);
 
 export function Recommended({b, ctx: {act, t}}) {
@@ -206,6 +219,10 @@ export function PartnerDesk({ctx}) {
         ) : null
       )}
 
+      {w.shared&&active.map(({b,l})=><div className="bar" key={l.id}>
+        <Link href={"/rescues/"+b.id}>{b.site} · {t("View handover","عرض التسليم")} →</Link>
+        <Hold ctx={ctx} b={b} l={l}/>
+      </div>)}
       {!active.length && (
         <section className="empty" style={{marginBottom: 0}}>
           <p>{t("No active offers or deliveries right now.", "لا توجد عروض أو توصيلات نشطة حالياً.")}</p>
@@ -354,6 +371,7 @@ function Stop({ctx, b, l}) {
         <small>{l.address || l.destination?.join(", ")}</small>
         <p style={{marginTop: 8}}>{l.delivered ? t("Receipt recorded.", "تم تسجيل الاستلام.") : t("Ask recipient to verify weight and sign on their device.", "اطلب من المستلم تأكيد الوزن والتوقيع على جهازه.")}</p>
 
+        {active && w.shared && <Hold ctx={ctx} b={b} l={l}/>}
         {active && ["booked", "picked"].includes(l.status) && (
           <details className="quiet-disclosure" style={{marginTop: 16}}>
             <summary>{t("Report a problem", "الإبلاغ عن مشكلة")}</summary>

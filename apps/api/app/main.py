@@ -19,7 +19,7 @@ from app.agents.rescue_game import Challenge, evaluate
 from app.agents.llm_agents import advise_haccp_case, advise_dispatch_case, negotiate_partner_reply
 from app.knowledge import panel
 from app.ledger import ledger
-from app import facilities
+from app import facilities, prototype as proto
 from app.maps import router as maps_router
 from app.config import get_settings
 from app.adapters.ai_client import transcribe_voice_note, analyze_surplus_multimodal, strip_exif_and_encode
@@ -73,7 +73,7 @@ DEMO_NAMES = {
 }
 
 
-PROTOTYPE = "demo:shared-prototype"
+PROTOTYPE = proto.KEY
 
 
 async def identity(req):
@@ -96,16 +96,35 @@ async def identity(req):
     demo_role = req.headers.get("x-demo-role", "").strip().lower()
     workspace_id = "demo:"+demo
     if shared:
-        # Live Rescue playback has an explicit demo role and must never reset the dashboard.
-        workspace_id = "demo:play:"+demo if demo_role == "demo" else PROTOTYPE
-        if demo_role == "admin":
-            raise HTTPException(403, "Role unavailable")
+        # Explicit playback never shares a ledger with the seven working roles.
+        if demo_role == "demo":
+            return "demo:play:"+demo, "demo", None, "Playback"
+        role = demo_role or "control"
+        proto.require(role in ACCESS or role=="control")
+        scope = None
+        if role=="chef":
+            scope = req.headers.get("x-demo-kitchen") or "kitchen-creekside"
+        elif role=="recipient":
+            scope = req.headers.get("x-demo-partner") or "shelter-a"
+        elif role=="courier":
+            scope = req.headers.get("x-demo-partner") or "driver-1"
+            proto.require(scope in proto.DRIVERS)
+        actor = "Operations (Demo)" if role=="control" else DEMO_NAMES[role]
+        return PROTOTYPE, role, scope, actor + (" · "+scope if scope else "")
     if demo_role and demo_role in VALID_ROLES:
         partner = req.headers.get("x-demo-partner", "").strip() or None
         if demo_role == "recipient" and not partner:
             partner = "shelter-a"
         return workspace_id, demo_role, partner if demo_role in ("recipient", "courier") else None, DEMO_NAMES[demo_role]
     return workspace_id, "demo", None, "demo"
+
+
+def shared_permissions(role):
+    if role=="control":
+        return proto.CONTROL
+    if role=="operations":
+        return proto.DISPATCH | {"book"}
+    return ACCESS[role]
 
 
 def permit(role, action):
@@ -146,17 +165,26 @@ async def reserve_demo_ai(key, units=1):
 
 
 def assigned(leg, role, partner):
+    if role=="courier" and partner:
+        return leg.get("driver")==partner
     if role == "courier" and not partner:
         return leg["status"] in ("booked", "picked")
     owner = leg.get("driver") if role == "courier" else None
     return bool(partner) and (owner or leg["partner"]) == partner
 
 
-def snapshot(w, role, partner, actor, now, members=None):
+def snapshot(w, role, partner, actor, now, members=None, shared=False):
     ensure_defaults(w, now)
+    if shared and role=="chef":
+        proto.kitchen(w,partner)
+    if shared and role=="recipient":
+        node=w["partners"].get(partner)
+        proto.require(node and (node.get("kind") not in ("farm","compost") or node.get("approval")))
     limited = role in ("courier", "recipient")
     cases = []
     for b in reversed(list(w["batches"].values())):
+        if shared and role=="chef" and not proto.owns(w,b,partner):
+            continue
         legs = [l.copy() for l in b["legs"] if not limited or assigned(l, role, partner)]
         if limited and not legs:
             continue
@@ -210,19 +238,27 @@ def snapshot(w, role, partner, actor, now, members=None):
                        budget=0, remaining=0, excluded=[])
             row["metrics"] = metrics(row)
             row["budget"] = row["metrics"]["cost"]
+        if shared:
+            if role in ("control","operations"):
+                for field in ("photo_url","photo_urls","analysis_summary"):
+                    row.pop(field,None)
+            if role in ("control","supervisor","operations","chef"):
+                row["next_roles"] = proto.tasks(b)
+                if not b.get("kitchen_id"):
+                    row["kitchen_id"] = next((k for k,n in w["kitchens"].items() if n["name"]==b["site"]),None)
         cases.append(row)
     nodes = [dict(n, state="unconfirmed") if n["until"] <= now else n.copy()
              for n in w["partners"].values() if not limited or n["id"] == partner]
     for n in nodes:
         n.pop("manual_capacity", None)
-        if role not in ("admin","demo","operations","supervisor"):
+        if role not in ("admin","demo","control","operations","supervisor"):
             for field in ("contact","registration","review_note","reviewer","applicant","has_document"):
                 n.pop(field, None)
         if n["state"]=="available" and not n["free"]:
             n["state"]="full"
-        if role not in ("demo","admin","supervisor","operations") and n.get("approval"):
+        if role not in ("demo","admin","supervisor","operations","control") and n.get("approval"):
             n["approval"] = True
-        if role not in ("admin", "operations") and not (role in ("supervisor","demo") and n.get("registration")):
+        if role not in ("admin", "operations","control") and not (role in ("supervisor","demo") and n.get("registration")):
             n.pop("phone", None)
     all_perms = sorted({a for perms in ACCESS.values() for a in perms} | {"settings", "member", "kitchen"})
     perms = all_perms if role in ("demo", "admin") else sorted(ACCESS.get(role, set()))
@@ -246,6 +282,11 @@ def snapshot(w, role, partner, actor, now, members=None):
                               if m["active"] and m["role"] == "courier" and (m["partner"] or "").startswith("driver-")]
     if members is not None and role in ("admin","demo"):
         payload["members"] = members
+    if shared:
+        payload["permissions"]=sorted(shared_permissions(role))
+        if role=="control":
+            payload["role_history"]=w.get("role_history",[])[-25:]
+        return proto.project(w,payload,role,partner)
     return payload
 
 
@@ -253,7 +294,7 @@ def snapshot(w, role, partner, actor, now, members=None):
 async def workspace(request: Request, response: Response):
     key, role, partner, actor = await identity(request)
     now = int(time.time())
-    if role not in {"admin", "demo", *ACCESS}:
+    if role not in {"control","admin", "demo", *ACCESS}:
         raise HTTPException(403)
     response.headers["Cache-Control"] = "private, no-store"
     members = None
@@ -261,7 +302,7 @@ async def workspace(request: Request, response: Response):
         org_id = key.removeprefix("org:")
         members = await ledger.list_members(org_id)
     async with ledger.lock(key, now) as w:
-        return snapshot(w, role, partner, actor, now, members=members)
+        return snapshot(w, role, partner, actor, now, members=members, shared=key==PROTOTYPE)
 
 
 def edit_partner(w, data, now):
@@ -317,7 +358,9 @@ def edit_kitchen(w, data):
 async def facility_document(pid: str, request: Request):
     import base64
     key, role, _, _ = await identity(request)
-    if role not in ("demo","admin","operations","supervisor"):
+    if key==PROTOTYPE:
+        proto.require(role in ("control","supervisor"))
+    if role not in ("demo","admin","control","operations","supervisor"):
         raise HTTPException(403)
     async with ledger.lock(key, int(time.time())) as w:
         raw = w.get("facility_docs",{}).get(pid)
@@ -356,15 +399,31 @@ async def actions(request: Request, data: dict):
         return dict(member=member, api_key=api_key)
     if action == "settings":
         check(role in ("admin", "demo"), "Admin access required")
+    elif key==PROTOTYPE:
+        proto.require(action in shared_permissions(role))
+        if role=="chef":
+            proto.require(not data.get("auto_release"))
     elif action != "reset":
         permit(role, action)
-    if action == "assign_driver" and data.get("driver"):
+    if key==PROTOTYPE and action=="assign_driver":
+        proto.require(data.get("driver") in proto.DRIVERS)
+    elif action == "assign_driver" and data.get("driver"):
         members = await ledger.list_members(key.removeprefix("org:"))
         check(any(m["role"] == "courier" and m["partner"] == data["driver"] and m["active"]
                   and str(m["partner"]).startswith("driver-") for m in members), "Choose an active driver")
     now = int(time.time())
     async with ledger.lock(key, now) as w:
         ensure_defaults(w, now)
+        if key==PROTOTYPE:
+            rid = json.dumps([role,partner,rid])
+            if role=="chef":
+                site=proto.kitchen(w,partner)
+                if action in ("submit","correct"):
+                    submitted=data.get("offer",{})
+                    proto.require(isinstance(submitted,dict) and submitted.get("site")==site["name"])
+            if role=="recipient":
+                node=w["partners"].get(partner)
+                proto.require(node and (node.get("kind") not in ("farm","compost") or node.get("approval")))
         if rid in w["requests"]:
             return w["requests"][rid]
         if data.get("version") != w["version"]:
@@ -393,12 +452,19 @@ async def actions(request: Request, data: dict):
             if w["demo"]:
                 node["manual_capacity"] = True
         elif action == "facility":
-            facilities.register(w, data, now, actor)
+            facility_id = facilities.register(w, data, now, actor)
         elif action == "farm_review":
             facilities.review(w, data, actor, now)
         elif action == "partner":
             edit_partner(w, data, now)
         elif action == "kitchen":
+            if key==PROTOTYPE:
+                old=w["kitchens"].get(data.get("id"))
+                name=(data.get("kitchen") or {}).get("name","").strip()
+                if old and (data.get("delete") or old["name"]!=name):
+                    check(not any(b["site"]==old["name"] for b in w["batches"].values()),"Kitchen has rescue records")
+                check(not any(k!=data.get("id") and n["name"].casefold()==name.casefold()
+                              for k,n in w["kitchens"].items()),"Kitchen already registered")
             edit_kitchen(w, data)
         elif action == "settings":
             w["settings"] = WorkspaceSettings.model_validate(data.get("settings", {})).model_dump()
@@ -410,11 +476,15 @@ async def actions(request: Request, data: dict):
                         [(t.name.casefold(), t.grams) for t in offer.lots] and not data.get("distinct")):
                     raise HTTPException(409, "Possible duplicate · "+old["id"])
             created = new_batch(w, offer, now, actor)
+            if key==PROTOTYPE:
+                created["kitchen_id"]=partner
             bid = created["id"]
             transition(w, created, action, data, now, actor)
         else:
             b = w["batches"].get(bid)
             check(b, "Select an existing rescue")
+            if key==PROTOTYPE and role=="chef":
+                proto.require(proto.owns(w,b,partner))
             if role in ("recipient", "courier"):
                 check(any(assigned(l, role, partner) and l["id"] == data.get("leg") for l in b["legs"]),
                       "Wrong assignment")
@@ -440,6 +510,9 @@ async def actions(request: Request, data: dict):
                 msg["status"] = "sending"
             else:
                 transition(w, b, action, data, now, actor)
+        if key==PROTOTYPE:
+            target=facility_id if action=="facility" else bid or data.get("id") or partner or ""
+            proto.audit(w,role,action,actor,now,target)
         w["version"] += 1
         result = dict(id=bid, version=w["version"])
         w["requests"][rid] = result
@@ -531,6 +604,8 @@ async def advisory(key, bid, name, call):
 @app.post("/api/agents/haccp-advise")
 async def api_haccp_advise(request: Request, data: dict):
     key, role, _, _ = await identity(request)
+    if key==PROTOTYPE:
+        proto.require(role=="supervisor")
     if role not in ("demo", "admin", "supervisor", "chef", "operations"):
         raise HTTPException(403, "Action unavailable for this role")
     bid = str(data.get("batch", "")).strip()
@@ -546,6 +621,8 @@ async def api_haccp_advise(request: Request, data: dict):
 @app.post("/api/agents/dispatch-advise")
 async def api_dispatch_advise(request: Request, data: dict):
     key, role, _, _ = await identity(request)
+    if key==PROTOTYPE:
+        proto.require(role=="operations")
     if role not in ("demo", "admin", "operations", "supervisor"):
         raise HTTPException(403, "Action unavailable for this role")
     bid = str(data.get("batch", "")).strip()
@@ -562,7 +639,9 @@ async def api_dispatch_advise(request: Request, data: dict):
 
 @app.post("/api/agents/negotiate")
 async def api_negotiate(request: Request, data: dict):
-    key, role, partner, _ = await identity(request)
+    key, role, partner, actor = await identity(request)
+    if key==PROTOTYPE:
+        proto.require(role=="recipient")
     if role not in ("demo", "admin", "operations", "recipient"):
         raise HTTPException(403, "Action unavailable for this role")
     bid = str(data.get("batch", "")).strip()
@@ -627,6 +706,8 @@ async def api_negotiate(request: Request, data: dict):
             leg=lid,
             partner=partner_id,
         ))
+        if key==PROTOTYPE:
+            proto.audit(w,role,executed_action or "clarification",actor,now2,bid)
         w["version"] += 1
 
     return dict(
@@ -739,7 +820,7 @@ async def impact(request: Request, period: str = "month", carbon: float | None =
                  value: float | None = None, pdf: bool = False):
     from app.impact import summarize, pdf_report
     key, role, _, _ = await identity(request)
-    if role not in ("demo","admin","supervisor","analyst"):
+    if role not in ("demo","admin","supervisor","analyst","control"):
         raise HTTPException(403)
     check(period in ("day","week","month") and all(x is None or 0 <= x <= 1000000 for x in (carbon,value)),
           "Check period and factors")
@@ -754,7 +835,9 @@ async def impact(request: Request, period: str = "month", carbon: float | None =
 @app.get("/api/report/{bid}")
 async def report(bid: str, request: Request):
     key, role, _, _ = await identity(request)
-    if role not in ("demo", "admin", "analyst", "operations", "supervisor"):
+    if key==PROTOTYPE:
+        proto.require(role in ("control","supervisor","analyst"))
+    if role not in ("demo", "admin", "analyst", "operations", "supervisor","control"):
         raise HTTPException(403)
     async with ledger.lock(key, int(time.time())) as w:
         b = w["batches"].get(bid)
@@ -779,7 +862,7 @@ async def report(bid: str, request: Request):
                  "Estimated meal equivalents (400 g)     "+str(m["meals"]),
                  "Confirmed diversion     %.1f%%"%(100*m["received"]/m["total"]),
                  "This report records receipts. It does not certify avoided emissions."]
-        if w["demo"] and "illustration" in b:
+        if w["demo"] and "illustration" in b and not (key==PROTOTYPE and role=="analyst"):
             from datetime import datetime, timezone
             leg = b["legs"][0]
             def stamp(ts):
@@ -834,6 +917,8 @@ async def scan(token: str, request: Request, data: dict):
                 info = dict(batch=b["id"], leg=l["id"], name=l["name"], action=action, grams=sum(l["split"].values()))
                 if data.get("confirm") is True and token not in w["requests"]:
                     transition(w, b, action, dict(leg=l["id"], grams=data.get("grams"), temperature=data.get("temperature"), signature=data.get("signature")), now, actor)
+                    if key==PROTOTYPE:
+                        proto.audit(w,role,action,actor,now,b["id"])
                     w["requests"][token] = info
                     w["version"] += 1
                 return dict(info, confirmed=token in w["requests"])

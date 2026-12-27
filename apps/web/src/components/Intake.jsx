@@ -524,7 +524,7 @@ export default function Intake({ ctx, correction }) {
   if (!can("submit"))
     return (
       <section className="empty">
-        <p>{t("Switch to Kitchen or Operations to log surplus.", "يتطلب صلاحية المطبخ.")}</p>
+        <p>{t("Switch to Kitchen to log surplus.", "يتطلب صلاحية المطبخ.")}</p>
       </section>
     );
   if (!ready) return <div className="skeleton" aria-busy="true" />;
@@ -565,7 +565,7 @@ export default function Intake({ ctx, correction }) {
                       {k.name}
                     </option>
                   ))}
-                  <option value="custom">{t("Other kitchen…", "مطبخ آخر…")}</option>
+                  {!w.shared&&<option value="custom">{t("Other kitchen…", "مطبخ آخر…")}</option>}
                 </select>
               </label>
 

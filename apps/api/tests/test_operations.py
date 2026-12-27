@@ -53,7 +53,10 @@ class TestOperations(unittest.TestCase):
 
     @patch.dict(os.environ, SHARED_PROTOTYPE="1")
     def test_shared_prototype(self):
-        self.send("submit", offer=OFFER)
+        self.assertEqual(self.state()["role"],"control")
+        self.send("submit",code=403,offer=OFFER)
+        self.c.headers["X-Demo-Role"]="chef"
+        self.send("submit", offer=dict(OFFER,site=self.state()["kitchens"][0]["name"]))
         self.c.headers["X-Demo"] = "a"*32
         self.assertEqual(len(self.state()["batches"]), 1)
         self.send("walkthrough", code=403, step="practice")
@@ -61,6 +64,69 @@ class TestOperations(unittest.TestCase):
         self.assertFalse(self.state()["batches"])
         self.c.headers["X-Demo-Role"] = "admin"
         self.assertEqual(self.c.get("/api/workspace").status_code, 403)
+
+    @patch.dict(os.environ, SHARED_PROTOTYPE="1")
+    def test_prototype_boundaries(self):
+        roles = {
+            "control": "pause kitchen partner facility",
+            "chef": "submit correct answer_checks",
+            "operations": "pause book assign_driver hold_balance replan cancel delay driver_cancel",
+            "supervisor": "pause resume review reject return request_checks recall resolve close_balance agent_review split_review farm_review",
+            "courier": "pause pickup delay driver_cancel",
+            "recipient": "pause capacity receive accept decline full",
+            "analyst": "",
+        }
+        for role, names in roles.items():
+            self.c.headers["X-Demo-Role"]=role
+            self.assertEqual(set(self.state()["permissions"]),set(names.split()))
+            for action in set(" ".join(roles.values()).split()+["settings","member","reset","walkthrough"])-set(names.split()):
+                reply=self.c.post("/api/actions",json=dict(action=action,request=uuid.uuid4().hex))
+                self.assertEqual(reply.status_code,403,(role,action,reply.text))
+        self.c.headers["X-Demo-Role"]="invalid"
+        self.assertEqual(self.c.get("/api/workspace").status_code,403)
+
+    @patch.dict(os.environ, SHARED_PROTOTYPE="1")
+    def test_prototype_relay(self):
+        def switch(role,scope=""):
+            self.c.headers["X-Demo-Role"]=role
+            self.c.headers["X-Demo-Partner"]=scope
+        switch("chef")
+        site=self.state()["kitchens"][0]["name"]
+        offer=dict(OFFER,site=site,lots=[dict(LOT,grams=4000)])
+        self.send("submit",403,offer=offer,auto_release=True)
+        self.send("submit",403,offer=OFFER)
+        self.bid=self.send("submit",offer=offer)["id"]
+        other=self.state()["site_choices"][1]["id"]
+        self.c.headers["X-Demo-Kitchen"]=other
+        self.assertEqual(self.state()["batches"],[])
+        self.send("correct",403,batch=self.bid,offer=dict(offer,site=self.state()["kitchens"][0]["name"]))
+        switch("supervisor")
+        b=self.release()
+        leg=b["legs"][0]
+        args=dict(batch=self.bid,leg=leg["id"])
+        switch("recipient",leg["partner"])
+        self.send("accept",grams=4000,**args)
+        switch("operations")
+        self.assertEqual(self.c.post("/api/agents/negotiate",json={}).status_code,403)
+        self.send("book",note="T-1",**args)
+        switch("courier","driver-1")
+        self.assertFalse(self.state()["batches"])
+        switch("operations")
+        self.send("assign_driver",driver="driver-2",**args)
+        switch("courier","driver-1")
+        self.assertFalse(self.state()["batches"])
+        self.send("pickup",422,**args)
+        switch("courier","driver-2")
+        self.send("pickup",**args)
+        switch("recipient",leg["partner"])
+        self.send("receive",grams=4000,signature="Demo",**args)
+        switch("analyst")
+        self.assertFalse(self.state()["partners"])
+        self.assertNotIn("photo_url",self.state()["batches"][0])
+        self.assertEqual(self.state()["batches"][0]["metrics"]["received"],4000)
+        switch("control")
+        self.assertEqual([e["role"] for e in self.state()["role_history"]],
+                         ["chef","supervisor","recipient","operations","operations","courier","recipient"])
 
     def test_facilities(self):
         for i, kind in enumerate(["farm","compost"]):

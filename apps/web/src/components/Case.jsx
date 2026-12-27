@@ -84,7 +84,7 @@ function Route({ctx: {w, t, can, act, setError, load, ai}, l, b, onPrompt, onSho
   }
 
   const active = !terminal.includes(b.status) && b.status !== "paused";
-  const canNegotiate = ai && active && l.status === "offered" && ["demo", "admin", "operations", "recipient"].includes(w.role);
+  const canNegotiate = (!w.shared||w.role==="recipient") && ai && active && l.status === "offered" && ["demo", "admin", "operations", "recipient"].includes(w.role);
   const actionBtn = (a, en, ar, primary = false) => can(a) && (
     <Button
       type="button"
@@ -123,7 +123,7 @@ function Route({ctx: {w, t, can, act, setError, load, ai}, l, b, onPrompt, onSho
         <label style={{maxWidth: 260}}>
           {t("Assigned driver", "السائق المعين")}
           <select value={l.driver || ""} onChange={e => act("assign_driver", {batch: b.id, leg: l.id, driver: e.target.value})}>
-            <option value="">{t("Unassigned", "غير معين")}</option>
+            <option value="" disabled={w.shared}>{t("Unassigned", "غير معين")}</option>
             {w.drivers.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
         </label>
@@ -284,8 +284,8 @@ export default function Case({ctx}) {
   const isRecipient = w.role === "recipient";
   const isSupervisor = w.role === "supervisor";
   const isDispatch = w.role === "operations";
-  const showSafetyControls = !isChef && !isRecipient && !isDispatch;
-  const showDispatchControls = !isChef && !isRecipient && !isSupervisor;
+  const showSafetyControls = w.role!=="control" && !isChef && !isRecipient && !isDispatch;
+  const showDispatchControls = w.role!=="control" && !isChef && !isRecipient && !isSupervisor;
 
   return (
     <div className="case-shell">
@@ -385,7 +385,7 @@ export default function Case({ctx}) {
         </div>
       )}
 
-      {b.status === "completed" && ["admin", "demo", "operations", "supervisor", "analyst"].includes(w.role) && (
+      {b.status === "completed" && !(w.shared&&isDispatch) && ["control","admin", "demo", "operations", "supervisor", "analyst"].includes(w.role) && (
         <Receipt b={b} t={t} setError={setError}/>
       )}
 

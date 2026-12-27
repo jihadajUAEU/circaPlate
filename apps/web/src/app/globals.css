@@ -1120,3 +1120,21 @@ dialog.modal-dialog::backdrop {
   .intake-wrap .tick {white-space:normal}
   .capture-zone {padding:10px}
 }
+
+/* Shared prototype work queues */
+.role-stats {grid-template-columns:repeat(4,minmax(0,1fr))}
+.command-panels {display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0}
+.command-panels section {margin:0;min-width:0;padding:20px}
+.role-event {display:block;border-top:1px solid var(--line);margin-top:10px;padding-top:10px;font-size:13px;color:var(--ink);overflow-wrap:anywhere}
+.role-event small {display:block;margin:3px 0}
+.handover {display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:10px;padding:14px 16px;margin:0 0 14px;border-radius:10px;background:#eef8f7;border:1px solid #b6d8d4;color:#155955;font-size:14px}
+.handover .actions,.handover button {max-width:100%;flex-wrap:wrap;white-space:normal;height:auto}
+.topbar-right .scope-select,.topbar-right #demo-site {max-width:205px;text-overflow:ellipsis}
+.topbar-right {flex-wrap:wrap}
+@media(max-width:960px){
+  .command-panels {grid-template-columns:1fr}
+  .role-stats {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .role-stats>div {padding:14px}
+  .topbar-right .scope-select,.topbar-right #demo-site {max-width:145px}
+  .topbar-right .role-select {min-width:0;max-width:138px}
+}

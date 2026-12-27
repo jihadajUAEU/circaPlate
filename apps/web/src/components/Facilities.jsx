@@ -146,6 +146,7 @@ export default function Facilities({ctx,kind}){
     <p>{sites.filter(n=>n.state==="available"&&n.approval).length} {t("available","متاح")} · {sites.filter(n=>stage(n)==="pending").length} {t("pending review","قيد المراجعة")}</p>
     {farm&&<p>{t("Each lot needs a separate animal feed review.","كل دفعة أعلاف تتطلب مراجعة مستقلة.")}</p>}
     {submitted&&<p role="status">{t("Application submitted for review.","أُرسل الطلب للمراجعة.")}</p>}
+    {submitted&&w.shared&&<button type="button" onClick={()=>ctx.switchRole("supervisor",undefined,"/settings?tab="+(farm?"farms":"compost"))}>{t("Switch to Food Safety","انتقل لسلامة الغذاء")} →</button>}
     {sites.map(n=><Site key={n.id} ctx={ctx} site={n} edit={edit}/>)}
   </section>;
 }

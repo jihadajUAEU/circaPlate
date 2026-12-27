@@ -4,10 +4,11 @@ import {usePathname, useRouter} from "next/navigation";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import {Leaf, Plus, Trash2, Pencil} from "lucide-react";
+import {CommandCentre, Relay} from "./CommandCentre";
 import {PartnerDesk, MyRuns, localName} from "./FieldWork";
 import {Submitted, ResumeDraft, draftKey} from "./IntakeStatus";
 import {Requests} from "./Requests";
-import {Collections} from "./Outcomes";
+import {Collections, Receipt} from "./Outcomes";
 import {Button} from "./ui/button";
 import {ConfirmDialog} from "./Modal";
 import {api, post, kg, time, money, terminal} from "./workspaceApi";
@@ -37,8 +38,6 @@ function getRoleNav(role) {
   if (role === "operations") {
     return [
       {url: "", match: ["", "rescues", "dispatch", "messages"], en: "Dispatch", ar: "النقل والتوزيع", showCount: true},
-      {url: "settings", match: ["settings"], en: "Settings", ar: "الإعدادات"},
-      {url: "network", match: ["network"], en: "Partners", ar: "الشركاء"},
     ];
   }
   if (["recipient", "courier", "analyst"].includes(role)) {
@@ -53,19 +52,20 @@ function getRoleNav(role) {
 }
 
 const ROUTE_ROLES = {
-  "": ["demo", "admin", "chef", "supervisor", "operations", "recipient", "courier", "analyst"],
+  "": ["control","demo", "admin", "chef", "supervisor", "operations", "recipient", "courier", "analyst"],
   intake: ["demo", "admin", "chef"],
-  rescues: ["demo", "admin", "chef", "supervisor", "operations", "recipient", "courier", "analyst"],
+  rescues: ["control","demo", "admin", "chef", "supervisor", "operations", "recipient", "courier", "analyst"],
   approvals: ["demo", "admin", "supervisor"],
   dispatch: ["demo", "admin", "operations", "courier"],
-  network: ["demo", "admin", "operations"],
+  network: ["control","demo", "admin"],
   messages: ["demo", "admin", "operations", "recipient"],
-  esg: ["demo", "admin", "analyst", "supervisor"],
-  reports: ["demo", "admin", "analyst", "supervisor"],
-  settings: ["demo", "admin", "supervisor", "operations"],
+  esg: ["control","demo", "admin", "analyst", "supervisor"],
+  reports: ["control","demo", "admin", "analyst", "supervisor"],
+  settings: ["control","demo", "admin", "supervisor"],
 };
 
 export const ROLE_META = {
+  control: {en: "Operations", ar:"العمليات"},
   demo: {en: "Operations", ar: "كل العمليات"},
   admin: {en: "Admin", ar: "مدير النظام"},
   chef: {en: "Kitchen", ar: "المطبخ"},
@@ -79,6 +79,8 @@ export const ROLE_META = {
 /* Role-specific queue filters so each role ONLY sees batches they can act on */
 function isRoleActionNeeded(b, role) {
   if (terminal.includes(b.status)) return false;
+  if (role==="control") return ["partial","unplaced","paused","discrepancy"].includes(b.status);
+  if (role==="operations" && b.next_roles) return b.next_roles.some(([r])=>r==="operations");
   if (role === "supervisor") return ["review", "paused", "discrepancy"].includes(b.status);
   if (role === "operations") return ["unplaced", "partial", "booking_required"].includes(b.status);
   if (role === "chef") return b.status === "correction";
@@ -106,7 +108,7 @@ function OperationsWorkbench({ctx}) {
   const {w, t, section} = ctx;
   const role = w.role;
   const rows = w.batches || [];
-  const [bucket, setBucket] = useState(role === "chef" ? "all" : "action");
+  const [bucket, setBucket] = useState(["control","chef"].includes(role) ? "all" : "action");
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState("");
 
@@ -116,7 +118,7 @@ function OperationsWorkbench({ctx}) {
     else if (section === "rescues" && role === "chef") setBucket("all");
   }, [section, role]);
 
-  const roleRows = role === "operations"
+  const roleRows = !w.shared && role === "operations"
     ? rows.filter(b => !["review", "correction"].includes(b.status))
     : rows;
 
@@ -134,7 +136,7 @@ function OperationsWorkbench({ctx}) {
 
   const selected = visible.find(b => b.id === selectedId) || visible[0] || null;
 
-  const actionTabLabel = role === "supervisor"
+  const actionTabLabel = role==="control"?t("Needs attention","بحاجة للمراجعة"):role === "supervisor"
     ? t("Needs Review", "بحاجة لمراجعة")
     : role === "operations"
       ? t("Needs Routing", "بحاجة لتوجيه")
@@ -158,6 +160,12 @@ function OperationsWorkbench({ctx}) {
   </section>;
   return (
     <div>
+      {role==="control"&&<CommandCentre ctx={ctx}/>}
+      {w.shared&&role!=="control"&&<div className="page-head"><h1>{ctx.roleName(role)}</h1></div>}
+      {Object.entries(w.pending_sites||{}).filter(([,n])=>n>0).map(([kind,n])=>
+        <Link className="handover" key={kind} href={"/settings?tab="+(kind==="farm"?"farms":"compost")}>
+          {kind==="farm"?t("Farms","المزارع"):t("Compost plants","مصانع السماد")} · {n} {t("awaiting Food Safety review","بانتظار مراجعة السلامة")} →
+        </Link>)}
       {ctx.can("answer_checks") && <Requests ctx={ctx}/>}
       <div className="ops-toolbar">
         <div className="segmented" role="group" aria-label={t("Filter queue", "تصفية القائمة")}>
@@ -226,6 +234,7 @@ function OperationsWorkbench({ctx}) {
             })}
           </div>
           <div className="ops-detail">
+            <Relay b={selected} ctx={ctx}/>
             {selected && (
               <Case
                 key={[selected.id, w.role, selected.status, selected.lots.length, w.version].join(":")}
@@ -315,7 +324,7 @@ function ImpactHub({ctx}) {
 function SettingsView({ctx}) {
   const {w, t, act} = ctx;
   const isAdmin = ["admin", "demo"].includes(w.role);
-  const canKitchen = isAdmin || w.role === "operations";
+  const canKitchen = isAdmin || ctx.can("kitchen");
   const [fieldIssue, showIssue] = useState("");
   const [panel, setPanel] = useState(() => {
     const tab = new URLSearchParams(location.search).get("tab");
@@ -432,6 +441,7 @@ export default function Workspace() {
       const next = await api("workspace");
       if (ticket === generation.current) {
         loaded.current = Date.now();
+        if(next.shared)setDemoRole(next.role);
         setW(next);
         setError("");
       }
@@ -445,7 +455,9 @@ export default function Workspace() {
     const lang = new URLSearchParams(location.search).get("lang");
     if (lang === "en" || lang === "ar") localStorage.lang = lang;
     setAr(localStorage.lang === "ar");
-    if(sessionStorage.demoRole==="admin") sessionStorage.removeItem("demoRole");
+    if(!Object.hasOwn(ROLE_META,sessionStorage.demoRole)||sessionStorage.demoRole==="admin") sessionStorage.removeItem("demoRole");
+    if(location.pathname==="/intake")sessionStorage.demoRole="chef";
+    if(location.pathname==="/settings"&&new URLSearchParams(location.search).has("register"))sessionStorage.demoRole="control";
     sessionStorage.removeItem("practice");
     sessionStorage.removeItem("operator");
     setDemoRole(sessionStorage.getItem("demoRole") || "demo");
@@ -499,6 +511,7 @@ export default function Workspace() {
       } else if (action === "correct") {
         router.push("/rescues/" + result.id);
       }
+      if(w.shared&&!id&&targetBatch&&["review","agent_review","accept","book","assign_driver","pickup","receive","return","pause","request_checks"].includes(action)) router.push("/rescues/"+targetBatch);
       return result;
     } catch (e) {
       if (e.message.startsWith("Updates available") && ["facility","farm_review","split_review", "capacity", "accept", "assign_driver", "request_checks", "answer_checks", "review", "replan", "hold_balance"].includes(action)) {
@@ -522,28 +535,27 @@ export default function Workspace() {
     } finally { lock.current = false; setBusy(false); }
   }
 
-  function switchRole(nextRole, nextPartner) {
-    setW(null);
-    setSubmitted(null); setDupPrompt(null);
+  function switchRole(nextRole, scope, path) {
+    if(busy)return;
+    setW(null);setError("");setSubmitted(null);setDupPrompt(null);
     setDemoRole(nextRole);
-    sessionStorage.setItem("demoRole", nextRole);
-    if (nextPartner !== undefined) {
-      setDemoPartner(nextPartner);
-      sessionStorage.setItem("demoPartner", nextPartner);
+    sessionStorage.demoRole=nextRole;
+    if(scope){
+      if(nextRole==="chef")sessionStorage.demoKitchen=scope;
+      if(nextRole==="courier")sessionStorage.demoDriver=scope;
+      if(nextRole==="recipient"){sessionStorage.demoPartner=scope;setDemoPartner(scope)}
     }
+    router.push(path||(nextRole==="chef"?"/intake":"/"));
     load();
-    if (nextRole === "chef") router.push("/intake");
-    else if (["recipient", "courier", "analyst", "supervisor", "operations"].includes(nextRole)) router.push("/");
-    else if (section && ROUTE_ROLES[section] && !ROUTE_ROLES[section].includes(nextRole)) router.push("/");
   }
-
+  const roleName=r=>ROLE_META[r]?t(ROLE_META[r].en,ROLE_META[r].ar):r;
   const can = a => ["demo", "admin"].includes(w?.role) || w?.permissions?.includes(a);
-  const ctx = {w, t, ar, can, busy, ai: health?.extraction, section, id, act, router, setError, load};
+  const ctx = {w, t, ar, roleName, switchRole, can, busy, ai: health?.extraction, section, id, act, router, setError, load};
 
   const allowedRoles = ROUTE_ROLES[section];
   const blocked = w && allowedRoles && (section === "intake" ? !can("submit") : !allowedRoles.includes(w.role));
   const visibleNav = w ? getRoleNav(w.role) : [];
-  const actionCount = w ? (w.batches || []).filter(b => isRoleActionNeeded(b, w.role)).length : 0;
+  const actionCount = w ? w.counts?.[w.role] ?? (w.batches || []).filter(b => isRoleActionNeeded(b, w.role)).length : 0;
   const currentBatch = id && w?.batches?.find(b => b.id === id);
   const original = dupPrompt && w?.batches.find(b => dupPrompt.message.includes(b.id));
   const tz = w?.settings?.timezone || "Asia/Dubai";
@@ -558,10 +570,18 @@ export default function Workspace() {
         </section>
       );
     }
+    if(w.shared&&w.role==="analyst"){
+      if(section==="rescues"&&currentBatch?.status==="completed")return <section>
+        <Link href="/esg">← {t("Impact","الأثر")}</Link>
+        <h1>{currentBatch.site}</h1><p>{currentBatch.id}</p>
+        <Receipt b={currentBatch} t={t} setError={setError}/>
+      </section>;
+      return <ImpactHub ctx={ctx}/>;
+    }
     if (currentBatch && submitted === id) return <Submitted b={currentBatch} t={t} w={w} view={() => setSubmitted(null)}/>;
     if (section === "settings") return <SettingsView key={w.role} ctx={ctx}/>;
     if (section === "network") return <Network ctx={ctx}/>;
-    if (section === "intake") return <Intake ctx={ctx}/>;
+    if (section === "intake") return <Intake key={w.partner} ctx={ctx}/>;
     if (section === "esg" || section === "reports") return <ImpactHub ctx={ctx}/>;
     if (id || section === "handoff") return <Case key={[id, w.role, currentBatch?.status, currentBatch?.lots?.length].join(":")} ctx={ctx}/>;
 
@@ -625,24 +645,30 @@ export default function Workspace() {
               <select
                 className="role-select"
                 aria-label={t("Role", "الدور")}
-                value={demoRole}
+                disabled={busy} value={w.shared?w.role:demoRole}
                 onChange={e => switchRole(e.target.value)}
               >
-                {Object.entries(ROLE_META).filter(([k]) => k !== "admin").map(([k, v]) => (
-                  <option key={k} value={k}>{t(v.en, v.ar)}</option>
+                {Object.entries(ROLE_META).filter(([k]) => k !== "admin" && k!==(w.shared?"demo":"control")).map(([k, v]) => (
+                  <option key={k} value={k}>{t(v.en, v.ar)}{w.counts?.[k]?" · "+w.counts[k]:""}</option>
                 ))}
               </select>
             )}
 
+            {w?.shared&&["chef","courier"].includes(w.role)&&(
+              <select className="role-select scope-select" disabled={busy} aria-label={w.role==="chef"?t("Kitchen site","موقع المطبخ"):t("Courier assignment","تعيين السائق")}
+                value={w.partner} onChange={e=>switchRole(w.role,e.target.value)}>
+                {(w.role==="chef"?w.site_choices:w.drivers).map(p=><option key={p.id} value={p.id}>{p.name}{w.scope_counts?.[p.id]?" · "+w.scope_counts[p.id]:""}</option>)}
+              </select>
+            )}
             {w?.demo && demoRole === "recipient" && (w.demo_partners?.length > 0) && (
               <select
                 className="role-select"
                 id="demo-site"
                 aria-label={t("Partner site", "موقع الشريك")}
-                value={demoPartner}
+                disabled={busy} value={w.partner||demoPartner}
                 onChange={e => switchRole("recipient", e.target.value)}
               >
-                {w.demo_partners.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                {w.demo_partners.map(p => <option key={p.id} value={p.id}>{p.name}{w.scope_counts?.[p.id]?" · "+w.scope_counts[p.id]:""}</option>)}
               </select>
             )}
 
@@ -655,6 +681,7 @@ export default function Workspace() {
         {error && (
           <div className="alert bar" role="alert">
             <span>{error}</span>
+            {!w&&<button type="button" onClick={()=>{sessionStorage.removeItem("demoKitchen");sessionStorage.removeItem("demoPartner");sessionStorage.removeItem("demoDriver");switchRole("control")}}>{t("Operations","العمليات")}</button>}
             <Button type="button" onClick={load}>{t("Refresh", "تحديث")}</Button>
           </div>
         )}
@@ -662,6 +689,7 @@ export default function Workspace() {
         {w ? (
           <fieldset disabled={busy}>
             {!section && can("submit") && w.role !== "chef" && <ResumeDraft w={w} t={t}/>}
+            {currentBatch&&section==="rescues"&&<Relay ctx={ctx} b={currentBatch}/>}
             {renderMainView()}
           </fieldset>
         ) : !error && <Pending/>}

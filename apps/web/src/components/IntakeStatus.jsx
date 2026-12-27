@@ -7,7 +7,7 @@ import {kg, time, status} from "./workspaceApi";
 import {localName} from "./localName";
 
 export function draftKey(w, sample = false) {
-  return "draft_v3:" + (localStorage.demo || "live") + ":" + w.demo + ":" + (sample ? "sample" : "");
+  return "draft_v3:" + (w.shared ? w.partner+":" : "") + (localStorage.demo || "live") + ":" + w.demo + ":" + (sample ? "sample" : "");
 }
 
 export function ResumeDraft({w, t}) {
