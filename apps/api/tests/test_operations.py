@@ -138,6 +138,34 @@ class TestOperations(unittest.TestCase):
         receipt=next(b for b in self.state()["batches"] if b["id"]==booked["id"])["legs"][0]
         self.assertEqual((receipt["pickup_temp"],receipt["signature"]),(64,"Received"))
 
+    def test_photo_batch(self):
+        from io import BytesIO
+        from PIL import Image
+        from app.adapters.ai_client import Draft, DraftLot
+        files = []
+        for i in range(6):
+            buf = BytesIO()
+            Image.new("RGB",(30,20),(40*i,10,100)).save(buf,"PNG")
+            files.append(("photo",(str(i)+".png",buf.getvalue(),"image/png")))
+        with patch.dict(os.environ,DEMO_AI_DAILY_REQUESTS="3"), patch(
+            "app.main.analyze_surplus_multimodal",return_value=Draft(trays=[DraftLot(name="Rice")])
+        ) as vision, patch("app.main.upload_rescue_photo",return_value="https://example.org/rice.jpg") as upload:
+            def post(items,preview=True):
+                return self.c.post("/api/extract",data={"preview":str(preview)},files=items)
+            self.assertEqual(post(files).status_code,422)
+            self.assertEqual(post([files[0]]*2).status_code,422)
+            self.assertEqual(post([("photo",("bad.jpg",b"oops"))]).status_code,422)
+            self.assertFalse(vision.called)
+            batch = post(files[:5])
+            self.assertEqual(batch.status_code,200,batch.text)
+            self.assertEqual(batch.json()["photo_count"],5)
+            self.assertEqual(len(vision.call_args.kwargs["additional_images"]),4)
+            self.assertFalse(upload.called)
+            self.assertEqual(post(files[:2]).status_code,429)
+            self.assertEqual(post(files[:1],False).json()["photo_urls"],["https://example.org/rice.jpg"])
+            self.assertEqual(vision.call_count,2)
+            self.assertEqual(post(files[:1]).status_code,429)
+
     def test_demo_quota(self):
         with patch.dict(os.environ, DEMO_AI_DAILY_REQUESTS="0"):
             self.assertEqual(self.c.post("/api/extract",data={"note":"sample"}).status_code,429)

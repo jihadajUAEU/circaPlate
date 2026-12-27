@@ -44,6 +44,15 @@ class Offer(Input):
     minutes: int = Field(gt=0, le=1440)
     budget: int = Field(ge=0, le=10000000)
     lots: list[Lot] = Field(min_length=1, max_length=30)
+    photo_urls: list[str] = Field(default_factory=list, max_length=5)
+
+    @field_validator("photo_urls")
+    @classmethod
+    def validate_photos(cls, urls):
+        if any(len(u)>1200 or (u and not u.startswith("https://")) for u in urls):
+            raise ValueError("Invalid photo URL")
+        return urls
+
     photo_url: str = Field(default="", max_length=1200)
     analysis_summary: str = Field(default="", max_length=1000)
 
@@ -440,7 +449,7 @@ def request_checks(w, b, p, note, now, actor):
         lot = b["lots"].pop(index)
         held = dict(id="CP-"+uid()[:10].upper(), created=now, deadline=b["deadline"],
                     site=b["site"], lat=b["lat"], lng=b["lng"], minutes=b["minutes"],
-                    budget=0, photo_url="", analysis_summary="",
+                    budget=0, photo_url="", photo_urls=[], analysis_summary="",
                     lots=[lot], remaining=0, legs=[], events=[], excluded=[], reasons=[],
                     parent=b["id"])
         if index == 0 and b.get("photo_url") == "/demo-rice.jpg":

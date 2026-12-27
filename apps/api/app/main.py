@@ -132,7 +132,7 @@ async def health():
                 extraction=s.has_azure_openai, messaging=s.whatsapp_provider)
 
 
-async def reserve_demo_ai(key):
+async def reserve_demo_ai(key, units=1):
     if not key.startswith("demo:"):
         return
     now = int(time.time())
@@ -140,9 +140,9 @@ async def reserve_demo_ai(key):
     async with ledger.lock("limits:demo-ai", now) as limits:
         if limits.get("day") != now // 86400:
             limits.update(day=now // 86400, used=0)
-        if limits["used"] >= limit:
+        if limits["used"] + units > limit:
             raise HTTPException(429, "Daily demo AI limit reached. Use guided simulation or manual entry.")
-        limits["used"] += 1
+        limits["used"] += units
 
 
 def assigned(leg, role, partner):
@@ -181,7 +181,7 @@ def snapshot(w, role, partner, actor, now, members=None):
                 row.pop(private, None)
         if limited:
             row.pop("activity", None)
-            for field in ("photo_url", "illustration", "analysis_summary", "agent_reason"):
+            for field in ("photo_url", "photo_urls", "illustration", "analysis_summary", "agent_reason"):
                 row.pop(field, None)
             for leg in legs:
                 if role == "recipient":
@@ -464,42 +464,52 @@ async def check_reading(request: Request, audio: UploadFile):
 
 
 @app.post("/api/extract")
-async def extract(request: Request, note: str = Form(""), photo: UploadFile | None = None,
+async def extract(request: Request, note: str = Form(""), photo: list[UploadFile] | None = None,
                   audio: UploadFile | None = None, site: str = Form(""), preview: bool = Form(False),
                   language: str = Form("")):
     key, role, _, _ = await identity(request)
     permit(role, "submit")
     check(note.strip() or photo or audio, "Provide a note, photo or audio")
     check(language in ("", "en", "ar", "hi", "ml", "ur", "tl"), "Choose a supported voice language")
-    image = await photo.read(8000001) if photo else None
+    check(len(photo or []) <= 5, "Choose up to five photos")
     sound = await audio.read(8000001) if audio else None
-    check(len(image or b"") <= 8000000 and len(sound or b"") <= 8000000 and len(note) <= 8000,
-          "File or note too large")
+    check(len(sound or b"") <= 8000000 and len(note) <= 8000, "File or note too large")
     check(not audio or sound, "Empty recording. Record again.")
-    check(not photo or image, "Empty photo. Retry.")
     t0 = time.perf_counter()
-    clean_bytes = None
-    clean_b64 = None
-    if image:
-        clean_bytes, clean_b64 = strip_exif_and_encode(image)
-    await reserve_demo_ai(key)
+    images = []
+    for upload in photo or []:
+        raw = await upload.read(8000001)
+        check(0 < len(raw) <= 8000000, "Choose a nonempty photo up to 8 MB")
+        try:
+            cleaned = strip_exif_and_encode(raw)
+        except (OSError, ValueError) as exc:
+            raise ValueError("Unreadable photo. Choose JPG, PNG or WebP.") from exc
+        check(cleaned not in images, "Duplicate photo. Remove it and retry.")
+        images.append(cleaned)
+    clean_bytes, clean_b64 = images[0] if images else (None, None)
+    # One low-detail multimodal call per batch. Budget an extra unit for
+    # the longer structured response and another for optional transcription.
+    await reserve_demo_ai(key, 1 + int(len(images)>1) + int(bool(sound)))
     outputs, cost, usage = await infer(
         "voice" if sound else "vision",
         voice=lambda _: transcribe_voice_note(sound, audio.filename or "voice.webm", language),
         vision=lambda results: analyze_surplus_multimodal(
             image_bytes=clean_bytes,
             transcript_or_text=(results["voice"][0] + " " + note).strip() if sound else note,
-            donor_site_name=site, clean_b64=clean_b64),
+            donor_site_name=site[:120], clean_b64=clean_b64,
+            **({"additional_images": [x[1] for x in images[1:]]} if len(images)>1 else {})),
     )
     draft = outputs["vision"]
     transcript = outputs["voice"][0] if sound else ""
-    photo_url = ""
-    if clean_bytes and not preview:
-        photo_url = await upload_rescue_photo(f"intake-{uid()[:10]}", clean_bytes) or ""
+    check(0 < len(draft.trays) <= 30, "Use fewer photos or enter dishes manually")
+    urls = []
+    if not preview:
+        for data, _ in images:
+            urls.append(await upload_rescue_photo(f"intake-{uid()[:10]}", data) or "")
     elapsed_ms = int((time.perf_counter() - t0) * 1000)
     return dict(
         **draft.model_dump(),
-        photo_url=photo_url,
+        photo_url=next(filter(bool, urls), ""), photo_urls=urls, photo_count=len(images),
         exif_stripped=bool(clean_bytes),
         transcript=transcript,
         estimated_usd=cost, model_usage=usage,

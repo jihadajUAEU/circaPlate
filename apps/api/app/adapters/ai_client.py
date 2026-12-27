@@ -109,7 +109,21 @@ ALLERGEN_ALIASES = {
 DIETARY_NON_ALLERGENS = {"halal", "vegetarian", "vegan", "kosher", "organic", "fresh"}
 
 
+class PhotoDish(BaseModel):
+    photo_number: int
+    name: str
+    category: FoodCategory
+    allergens: list[str]
+    packaging: PackagingType
+
+
+class PhotoReview(BaseModel):
+    scene_summary: str
+    trays: list[PhotoDish]
+
+
 class DraftLot(BaseModel):
+    photo_number: int | None = None
     name: str
     category: FoodCategory = "prepared_meals"
     weight_kg: float | None = None
@@ -237,6 +251,7 @@ async def analyze_surplus_multimodal(
     detected_language: str = "en",
     donor_site_name: str = "",
     clean_b64: Optional[str] = None,
+    additional_images: tuple[str, ...] = (),
 ) -> Draft:
     """
     Run Vision + Structured Output extraction on kitchen photo + voice/text.
@@ -259,14 +274,22 @@ async def analyze_surplus_multimodal(
             )
             user_content.append({"type": "text", "text": prompt_text})
 
-            if clean_b64 or image_bytes:
-                b64 = clean_b64 or strip_exif_and_encode(image_bytes)[1]
+            photos = [clean_b64 or strip_exif_and_encode(image_bytes)[1], *additional_images] if clean_b64 or image_bytes else []
+            if additional_images:
+                user_content.append({"type":"text","text":(
+                    "Use PhotoReview. Inspect each numbered image independently. List every distinct dish per image "
+                    "with its 1-based photo_number. Repeat dishes across images for operator duplicate review. "
+                    "Keep names consistent, concise and specific. List only possible allergens. Do not infer safety readings."
+                )})
+            for number, b64 in enumerate(photos, 1):
+                if additional_images:
+                    user_content.append({"type":"text","text":f"Photo {number}"})
                 user_content.append(
                     {
                         "type": "image_url",
                         "image_url": {
                             "url": f"data:image/jpeg;base64,{b64}",
-                            "detail": "high",
+                            "detail": "low" if additional_images else "high",
                         },
                     }
                 )
@@ -277,12 +300,16 @@ async def analyze_surplus_multimodal(
                     {"role": "system", "content": VISION_SYSTEM_PROMPT},
                     {"role": "user", "content": user_content},
                 ],
-                response_format=Draft,
+                response_format=PhotoReview if additional_images else Draft,
                 temperature=0,
-                max_completion_tokens=1800,
+                max_completion_tokens=2600 if additional_images else 1800,
             )
             meter(completion, settings.azure_openai_deployment_vision)
             manifest = completion.choices[0].message.parsed
+            if additional_images and manifest:
+                if any(not 1 <= x.photo_number <= len(photos) for x in manifest.trays):
+                    raise ValueError("Unclear photo references. Review manually.")
+                manifest = Draft.model_validate(manifest.model_dump())
             if manifest and manifest.trays:
                 return manifest.model_copy(update={
                     "trays": [_clean_lot(t, photo=bool(clean_b64 or image_bytes),

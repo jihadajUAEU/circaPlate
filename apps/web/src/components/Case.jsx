@@ -514,7 +514,7 @@ export default function Case({ctx}) {
           <summary>{t("Photo, compliance & activity log", "الصورة وسجل النشاط")}</summary>
           {b.photo_url && b.photo_url !== "/demo-rice.jpg" && (
             <div className="photo-preview" style={{marginBottom: 14, maxWidth: 360}}>
-              <img src={b.photo_url} alt={b.site}/>
+              {(b.photo_urls?.length ? b.photo_urls : [b.photo_url]).map((url,i)=>url && <img key={i} src={url} alt={b.site+" · "+(i+1)}/>)}
               {b.analysis_summary && <small>{b.analysis_summary}</small>}
             </div>
           )}

@@ -1065,3 +1065,58 @@ dialog.modal-dialog::backdrop {
 .facility-form label {min-width:0}
 .prototype-label {font-size:12px}
 @media (max-width:760px){.prototype-label{display:none}.page-head .segmented{flex-wrap:wrap;max-width:100%}}
+
+/* Photo intake */
+.intake-wrap {--marine:#132e46;--sea:#126862;max-width:940px}
+.intake-wrap .button {background:var(--marine);border-color:var(--marine);color:white}
+.intake-wrap .button:hover {background:var(--sea)}
+.intake-wrap input,.intake-wrap select,.intake-wrap button {scroll-margin-block:120px 220px;min-width:0;max-width:100%}
+.intake-wrap .bar,.intake-wrap .actions {display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.intake-wrap section {padding:clamp(15px,2.5vw,24px);margin-bottom:14px}
+.kitchen-panel .bar>label {max-width:100%}
+.capture-zone {margin-top:18px;border:1px dashed #89b6b1;background:#f2faf9;padding:16px;border-radius:12px}
+.capture-zone .actions small {margin-inline-start:auto;color:var(--sea)}
+.capture-tools,.photo-strip,.intake-agents {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.capture-tools {margin-top:14px}
+.capture-tools input {margin:0;flex:1 1 240px}
+.capture-zone input[hidden] {display:none}
+.photo-strip>div {position:relative;flex:0 1 125px;margin-top:12px}
+.photo-strip button:first-child {display:block;height:auto;width:100%;padding:3px;color:var(--sea);font-size:12px}
+.photo-strip img {width:100%;aspect-ratio:1.4;object-fit:cover;border-radius:5px;display:block;margin-bottom:3px}
+.photo-strip button+button {position:absolute;inset-block-start:6px;inset-inline-end:6px;padding:7px;min-height:32px;background:white}
+.intake-agents {font-size:12px;margin-top:14px;color:var(--sea)}
+.intake-agents span,.ai-note {background:#eaf7f5;border-radius:7px;padding:7px 10px}
+.ai-note {color:var(--sea);font-size:13px;margin-top:12px}
+.review-head {margin:22px 0 12px}
+.review-head h2 {margin:0}
+.food-filter {margin-bottom:14px;flex-wrap:wrap;max-width:100%}
+.dish-title {border:0;box-shadow:none;flex:1;height:auto;padding:5px;justify-content:flex-start;flex-wrap:wrap;white-space:normal;text-align:start}
+.dish-title strong {overflow-wrap:anywhere;font-size:16px}
+.dish-title small,.done {color:var(--sea)}
+.dish-title span:last-of-type {margin-inline-start:auto}
+.needs,.photo-message {color:#954a07}
+.dish-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:20px 0}
+.dish-input label {color:var(--marine);font-weight:550;font-size:13px}
+.dish-input small {color:var(--warn);font-size:11px;display:inline-block}
+.dish-input.complete label {color:var(--sea)}
+.dish-input.missing :is(input,select),.kitchen-panel input:required:invalid,.intake-wrap .duplicate-review {border:1px solid #d99b39;background:#fffbef}
+.dish-input.invalid :is(input,select),.safety-note {border:1px solid #df6868;background:var(--danger-bg);color:#a12020}
+.dish-input.invalid small {color:var(--danger)}
+.safety-note {padding:10px;border-radius:7px}
+.intake-wrap .intake-footer {position:sticky;bottom:0;z-index:4;box-shadow:0 -6px 28px #132e4614;border-top:3px solid var(--sea);margin:18px 0 0;padding:14px 18px;background:white}
+.intake-footer strong {margin-inline-end:auto;color:var(--marine)}
+.intake-footer .tick {font-size:13px;margin:8px 0 0}
+.intake-footer [role=alert] {margin:6px 0;color:var(--danger)}
+@media(max-width:720px){
+  .dish-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .dish-input label {font-size:12px;min-height:34px}
+  .photo-strip>div {flex-basis:28%}
+  .capture-tools .button {flex:1}
+  .intake-wrap .intake-footer {padding:10px}
+  .intake-footer .bar {gap:6px}
+  .intake-footer .button {width:100%}
+  .food-filter button {font-size:12px;padding-inline:8px}
+  .intake-wrap .segmented {max-width:100%;flex-wrap:wrap}
+  .intake-wrap .tick {white-space:normal}
+  .capture-zone {padding:10px}
+}
