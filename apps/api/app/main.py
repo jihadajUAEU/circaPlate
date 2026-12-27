@@ -89,9 +89,9 @@ async def identity(req):
     demo_role = req.headers.get("x-demo-role", "").strip().lower()
     if demo_role and demo_role in VALID_ROLES:
         partner = req.headers.get("x-demo-partner", "").strip() or None
-        if demo_role in ("recipient", "courier") and not partner:
+        if demo_role == "recipient" and not partner:
             partner = "shelter-a"
-        return "demo:"+demo, demo_role, partner if demo_role in ("recipient", "courier") else None, DEMO_NAMES[demo_role]
+        return "demo:"+demo, demo_role, partner if demo_role == "recipient" else None, DEMO_NAMES[demo_role]
     return "demo:"+demo, "demo", None, "demo"
 
 
@@ -133,6 +133,8 @@ async def reserve_demo_ai(key):
 
 
 def assigned(leg, role, partner):
+    if role == "courier" and not partner:
+        return leg["status"] in ("booked", "picked")
     owner = leg.get("driver") if role == "courier" else None
     return bool(partner) and (owner or leg["partner"]) == partner
 
