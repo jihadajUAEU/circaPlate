@@ -16,6 +16,7 @@ const labels = {
 const actions = {
   advisory: ["Advice provided", "تم تقديم المشورة"],
   review: ["Food decisions recorded", "تم تسجيل القرارات"],
+  request_rematch: ["Kitchen confirmation requested","طُلب تأكيد المطبخ"],
   return: ["Correction requested", "طلب التصحيح"],
   correct: ["Corrections submitted", "تم إرسال التصحيحات"],
   full: ["No capacity", "لا توجد سعة"],

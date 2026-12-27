@@ -4,7 +4,7 @@ from fastapi import HTTPException
 KEY = "demo:shared-prototype"
 DRIVERS = {"driver-1": "Courier 1", "driver-2": "Courier 2", "driver-3": "Courier 3"}
 CONTROL = {"kitchen", "partner", "facility", "pause"}
-DISPATCH = {"assign_driver", "hold_balance", "replan", "cancel", "pause", "delay", "driver_cancel"}
+DISPATCH = {"request_rematch", "assign_driver", "hold_balance", "replan", "cancel", "pause", "delay", "driver_cancel"}
 TERMINAL = {"completed","cancelled","recalled","rejected"}
 
 

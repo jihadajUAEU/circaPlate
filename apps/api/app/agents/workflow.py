@@ -533,7 +533,16 @@ def command(w, b, action, p, now, actor, *, plan_routes=None):
     check(status not in CLOSED or (action == "recall" and status == "completed"), "Case closed")
     if action in ("cancel","recall"):
         b.pop("kitchen_request", None)
-    if action == "close_balance":
+    if action == "request_rematch":
+        check(status == "unplaced" and b["remaining"] and now < b["deadline"], "No open unassigned rescue")
+        check(all(l["status"] == "cancelled" for l in b["legs"]) and
+              all(t["left"] == t["grams"] and t["decision"] != "reject" for t in b["lots"]),
+              "Preserve existing assignments and excluded lots")
+        b["status"] = "correction"
+        b["rematch"] = True
+        b.pop("balance_held", None)
+        note = "Verify recipient requirements or request another destination. Food Safety must review again."
+    elif action == "close_balance":
         check(status in ("partial", "unplaced") and note, "Document the unresolved balance")
         check(all(l["status"] in ("received","cancelled") for l in b["legs"]), "Finish active routes first")
         b["balance_reason"] = outcome(p, BALANCE_REASONS, "unplaced")
@@ -564,6 +573,12 @@ def command(w, b, action, p, now, actor, *, plan_routes=None):
         if b.get("intake_group"):
             parts[0].budget = b["budget"]
         tmp = new_batch(w, parts[0], now, actor)
+        if b.get("rematch"):
+            check([(l["name"],l["grams"]) for l in tmp["lots"]] ==
+                  [(l["name"],l["grams"]) for l in b["lots"]], "Keep the original dishes and weights")
+            tmp.update(deadline=b["deadline"], created=b["created"], budget=b["budget"],
+                       excluded=b["excluded"], legs=b["legs"], rematch=False)
+            tmp["deadline"] = min(tmp["deadline"], now + updated.minutes * 60)
         del w["batches"][tmp["id"]]
         tmp.update(id=b["id"], events=b["events"])
         b.update(tmp)

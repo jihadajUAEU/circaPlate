@@ -1,4 +1,5 @@
 "use client";
+import {Recovery} from "./Matching";
 import {LinkedReviews} from "./Destinations";
 import {useState, useEffect} from "react";
 import Link from "next/link";
@@ -294,6 +295,7 @@ export default function Case({ctx}) {
       {!inline && <Link prefetch={false} href={isChef ? "/rescues" : "/"} style={{fontSize: 13, color: "var(--muted)"}}>← {isChef ? t("My Submissions", "طلباتي") : t("Back", "رجوع")}</Link>}
 
       <LinkedReviews b={b} w={w} t={t}/>
+      <Recovery b={b} ctx={ctx}/>
       {/* Clean Title Block with role-scoped overflow menu */}
       <div className="case-header">
         <div>

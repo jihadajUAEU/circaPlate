@@ -70,7 +70,7 @@ class TestOperations(unittest.TestCase):
         roles = {
             "control": "pause kitchen partner facility",
             "chef": "submit correct answer_checks",
-            "operations": "pause book assign_driver hold_balance replan cancel delay driver_cancel",
+            "operations": "pause book assign_driver hold_balance replan request_rematch cancel delay driver_cancel",
             "supervisor": "pause resume review reject return request_checks recall resolve close_balance agent_review split_review farm_review",
             "courier": "pause pickup delay driver_cancel",
             "recipient": "pause capacity receive accept decline full",
@@ -84,6 +84,51 @@ class TestOperations(unittest.TestCase):
                 self.assertEqual(reply.status_code,403,(role,action,reply.text))
         self.c.headers["X-Demo-Role"]="invalid"
         self.assertEqual(self.c.get("/api/workspace").status_code,403)
+
+    @patch.dict(os.environ, SHARED_PROTOTYPE="1")
+    def test_watermelon_recovery(self):
+        self.c.headers["X-Demo-Role"]="chef"
+        site=self.state()["kitchens"][0]["name"]
+        lot=dict(LOT, name="Watermelon cubes", category="produce", temp=4, grams=4000,
+                 destination="donation", halal=False, vegetarian=False, allergen_status="none")
+        offer=dict(OFFER,site=site,minutes=60,lots=[lot])
+        preview=self.c.post("/api/matching-preview",json=offer)
+        self.assertEqual(preview.json()[0]["counts"],{"halal":3})
+        self.assertFalse(self.state()["batches"])
+        bid=self.send("submit",offer=offer)["id"]
+        self.c.headers["X-Demo-Role"]="supervisor"
+        self.send("agent_review",batch=bid)
+        b=self.state()["batches"][0]
+        self.assertEqual(b["matching"][0]["reason"],"halal")
+        self.assertEqual(set(b["matching"][0]["alternatives"]),{"feed","compost"})
+        self.c.headers["X-Demo-Role"]="operations"
+        self.assertEqual(self.c.post("/api/matching-preview",json=offer).status_code,403)
+        self.send("request_rematch",batch=bid)
+        self.c.headers["X-Demo-Role"]="chef"
+        self.send("correct",422,batch=bid,offer=dict(offer,lots=[dict(lot,grams=5000)]))
+        self.send("correct",batch=bid,offer=dict(offer,minutes=120,budget=99999,lots=[dict(lot,halal=True)]))
+        corrected=self.state()["batches"][0]
+        self.assertEqual((corrected["status"],corrected["deadline"],corrected["budget"],corrected["legs"]),
+                         ("review",b["deadline"],b["budget"],[]))
+        self.c.headers["X-Demo-Role"]="supervisor"
+        self.send("agent_review",batch=bid)
+        self.assertEqual(self.state()["batches"][0]["status"],"awaiting_recipient")
+        self.c.headers["X-Demo-Role"]="operations"
+        self.send("request_rematch",422,batch=bid)
+
+    def test_matching_explanations(self):
+        from app.agents.matching import assess
+        node=dict(id="a",state="available",tier=1,free=5000,price=2000,eta=25,halal=True,
+                  vegetarian=False,excludes=["milk"])
+        lot=dict(LOT,left=4000,decision="release",allergens=[],resale=False)
+        for changes,reason in [({},"available"),({"free":0},"full"),({"free":2000},"capacity"),
+                               ({"price":7000},"over_budget"),({"eta":80},"late"),({"state":"closed"},"unavailable")]:
+            self.assertEqual(assess(lot,[dict(node,**changes)],5000,60)["reason"],reason)
+        self.assertEqual(assess(lot,[node],5000,60,["a"])["reason"],"declined")
+        self.assertEqual(assess(dict(lot,allergens=["milk"]),[node],5000,60)["reason"],"allergen_conflict")
+        self.assertEqual(assess(dict(lot,decision="feed"),[],5000,60)["reason"],"no_farm")
+        plant=dict(node,kind="compost",tier=3,approval=True,materials=["produce"])
+        self.assertEqual(assess(dict(lot,decision="recycle",category="dairy"),[plant],5000,60)["reason"],"material")
 
     @patch.dict(os.environ, SHARED_PROTOTYPE="1")
     def test_mixed_intake(self):

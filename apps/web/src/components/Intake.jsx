@@ -5,6 +5,7 @@ import { draftKey } from "./IntakeStatus";
 import { Button } from "./ui/button";
 import { foodLabel } from "./foodLabels";
 import { api, kg, money } from "./workspaceApi";
+import {usePreview, MatchHint} from "./Matching";
 import Photos from "./Photos";
 import { Modal } from "./Modal";
 
@@ -195,7 +196,7 @@ export default function Intake({ ctx, correction }) {
   const [posText, setPosText] = useState("");
   const [autoRelease, setAutoRelease] = useState(false);
   const rec = useRef(null);
-  const key = draftKey(w, false) + (correction?.id || "");
+  const key = draftKey(w, false) + (correction?.id || "") + (correction?.rematch ? ":retry:"+correction.events.length : "");
   useEffect(() => {
     const saved = sessionStorage.getItem(key);
     if (correction && !saved) {
@@ -330,7 +331,7 @@ export default function Intake({ ctx, correction }) {
     if ("name" in v || "category" in v) v = {...v, routeHint:undefined};
     const typing = ["grams", "temp", "hours", "name"].some((k) => k in v);
     if (typing || v.destination) expand((prev) => ({ ...prev, [l.id]: true }));
-    else if (!Object.keys(problems({ ...l, ...v })).length) expand((prev) => ({ ...prev, [l.id]: false }));
+    else if (!("halal" in v || "vegetarian" in v) && !Object.keys(problems({ ...l, ...v })).length) expand((prev) => ({ ...prev, [l.id]: false }));
     patch({
       lots: d.lots.map((x, j) => (j === i ? { ...x, ...v } : x)),
       kept: v.name !== undefined ? d.kept?.filter((k) => !k.split("/").includes(l.id)) : d.kept,
@@ -400,6 +401,7 @@ export default function Intake({ ctx, correction }) {
     });
     filterBy("all");
   }
+  const preview = usePreview(d, w.shared && w.role==="chef", correction, w.now);
   const issues = d.lots.map(problems);
   const missing = issues.reduce((sum, e) => sum + Object.keys(e).length, 0);
   const incomplete = issues.filter((e) => Object.keys(e).length).length;
@@ -552,19 +554,19 @@ export default function Intake({ ctx, correction }) {
           <section className="kitchen-panel">
             <div className="bar">
               <div>
-                <h1>{correction ? t("Fix Returned Surplus", "تصحيح الفائض") : t("New Surplus", "فائض جديد")}</h1>
+                <h1>{correction?.rematch ? t("Review recipient requirements","مراجعة متطلبات المستلم") : correction ? t("Fix Returned Surplus", "تصحيح الفائض") : t("New Surplus", "فائض جديد")}</h1>
                 <small>
-                  {t(
+                  {correction?.rematch ? t("Only confirm details you have verified.","أكّد فقط المعلومات التي تحققت منها.") : t(
                     "Add photos or enter dishes manually. Use fictional data only.",
                     "أضف صوراً أو أدخل الأصناف يدوياً. استخدم بيانات تجريبية فقط.",
                   )}
                 </small>
               </div>
 
-              <Button type="button" onClick={() => setPosOpen(true)}>
+              {!correction?.rematch && <Button type="button" onClick={() => setPosOpen(true)}>
                 <FileJson size={15} />
                 POS
-              </Button>
+              </Button>}
             </div>
 
             <div className="bar" style={{ marginTop: 16, paddingTop: 16, borderTop: "1px solid var(--line)" }}>
@@ -593,6 +595,7 @@ export default function Intake({ ctx, correction }) {
                     <button
                       type="button"
                       key={m}
+                      disabled={!!correction?.rematch}
                       aria-pressed={Number(d.minutes) === m}
                       onClick={() => patch({ minutes: m })}
                     >
@@ -656,10 +659,10 @@ export default function Intake({ ctx, correction }) {
               </div>
             )}
 
-            <Photos
+            {!correction?.rematch && <Photos
               {...{ ctx, d, patch, note, setNote, sound, setSound, voice, recording, working, setWorking }}
               apply={applyAnalysis}
-            />
+            />}
             {d.detected > 0 && (
               <div className="intake-agents" role="status">
                 <span>
@@ -689,7 +692,8 @@ export default function Intake({ ctx, correction }) {
                 </p>
               ))}
           </section>
-          {correction && <p className="attention">{returned?.note}</p>}
+          {correction?.rematch ? <p className="attention">{t("Dispatch requested a new match. Verify dietary details or choose another route. Keep the same dishes and weights. The original deadline applies.","طلب التوزيع مطابقة جديدة. تحقق من المعلومات الغذائية أو غيّر الوجهة مع الحفاظ على الأصناف والأوزان والموعد الأصلي.")}</p> : correction && <p className="attention">{returned?.note}</p>}
+          {preview===null && <small>{t("Preview unavailable. Matching will run after review.","المعاينة غير متاحة. ستتم المطابقة بعد المراجعة.")}</small>}
           <section className="intake-routing">
             <strong>{t("Where should this food go?", "ما وجهة هذا الطعام؟")}</strong>
             <RouteChoice value={d.lots.length===1 ? d.lots[0].destination : d.destination} t={t}
@@ -798,6 +802,7 @@ export default function Intake({ ctx, correction }) {
                   min={min}
                   max={max}
                   step="any"
+                  readOnly={!!correction?.rematch && k==="grams"}
                   value={l[k] === "" ? "" : k === "grams" ? l.grams / 1000 : l[k]}
                   onChange={(e) =>
                     change({
@@ -836,6 +841,7 @@ export default function Intake({ ctx, correction }) {
                   </button>
                   <button
                     type="button"
+                    disabled={!!correction?.rematch}
                     aria-label={t("Remove dish ", "حذف الصنف ") + (i + 1)}
                     onClick={() => remove(l)}
                   >
@@ -848,6 +854,10 @@ export default function Intake({ ctx, correction }) {
                   {l.ai && l.routeHint==="unsure" && (!l.destination || l.destination==="auto") && t(" · Confirm destination"," · تأكد من الوجهة")}
                   {route==="feed" && t(" · Separate approval required"," · يلزم اعتماد منفصل")}
                 </small>
+                <MatchHint row={preview?.[i]} lot={l} t={t} edit={key=>{
+                  expand(prev=>({...prev,[l.id]:true}));
+                  requestAnimationFrame(()=>document.getElementById(l.id+key)?.focus());
+                }}/>
                 {!compost && safety && (
                   <p className="safety-note">
                     {t("Safety review needed", "تجب مراجعة السلامة")} ·{" "}
@@ -879,6 +889,7 @@ export default function Intake({ ctx, correction }) {
                         <input
                           {...props}
                           maxLength={100}
+                          readOnly={!!correction?.rematch}
                           value={l.name}
                           onChange={(e) => change({ name: e.target.value })}
                         />
@@ -974,7 +985,7 @@ export default function Intake({ ctx, correction }) {
                         ["vegetarian", "Verified vegetarian", "نباتي مؤكد"],
                       ].map(([k, en, ar]) => (
                         <label className="tick" key={k}>
-                          <input type="checkbox" checked={l[k]} onChange={(e) => change({ [k]: e.target.checked })} />
+                          <input id={l.id+k} type="checkbox" checked={l[k]} onChange={(e) => change({ [k]: e.target.checked })} />
                           {t(en, ar)}
                         </label>
                       ))}
@@ -986,7 +997,7 @@ export default function Intake({ ctx, correction }) {
           })}
           <button
             type="button"
-            disabled={d.lots.length >= 30}
+            disabled={!!correction?.rematch || d.lots.length >= 30}
             onClick={() => {
               patch({ lots: [...d.lots, {...makeLot(kitchens.find((k) => k.id === kitchenId)), destination:d.destination}] });
               filterBy("all");

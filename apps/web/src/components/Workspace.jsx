@@ -526,10 +526,10 @@ export default function Workspace() {
       } else if (action === "correct") {
         router.push("/rescues/" + result.id);
       }
-      if(w.shared&&!id&&targetBatch&&["review","agent_review","accept","book","assign_driver","pickup","receive","return","pause","request_checks"].includes(action)) router.push("/rescues/"+targetBatch);
+      if(w.shared&&!id&&targetBatch&&["request_rematch","review","agent_review","accept","book","assign_driver","pickup","receive","return","pause","request_checks"].includes(action)) router.push("/rescues/"+targetBatch);
       return result;
     } catch (e) {
-      if (e.message.startsWith("Updates available") && ["facility","farm_review","split_review", "capacity", "accept", "assign_driver", "request_checks", "answer_checks", "review", "replan", "hold_balance"].includes(action)) {
+      if (e.message.startsWith("Updates available") && ["facility","farm_review","split_review", "capacity", "accept", "assign_driver", "request_rematch", "request_checks", "answer_checks", "review", "replan", "hold_balance"].includes(action)) {
         await load();
         setError(t("The rescue changed. Check latest details before confirming.", "تم تعديل الطلب. راجع التفاصيل قبل التأكيد."));
         return null;

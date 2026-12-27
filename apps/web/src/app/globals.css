@@ -1147,3 +1147,8 @@ dialog.modal-dialog::backdrop {
 .linked-reviews a {font-size:14px;overflow-wrap:anywhere}
 .linked-reviews a[aria-current] {font-weight:700}
 @media(max-width:640px){.route-choice {grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.match-hint {margin:12px 0;padding:12px 14px;border-inline-start:3px solid #21857c;background:#f1f7f7;color:#183450;border-radius:7px;overflow-wrap:anywhere;font-size:14px}
+.match-hint small {display:block;margin:5px 0;color:#465c69}
+.match-hint p {margin:7px 0}
+.match-hint button {margin-block-start:6px;margin-inline-end:6px;max-width:100%;white-space:normal}

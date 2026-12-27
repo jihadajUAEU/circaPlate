@@ -1,3 +1,4 @@
+import {explanation} from "./Matching";
 import Link from "next/link";
 import {time,terminal,status} from "./workspaceApi";
 
@@ -59,7 +60,7 @@ export function Relay({b,ctx}){
   const next=handoffs.filter(([r])=>r!==w.role);
   if(!next.length)return null;
   return <div className="handover">
-    <strong>{t("Next step","الخطوة التالية")} · {status(b.status,t)}</strong>
+    <strong>{t("Next step","الخطوة التالية")} · {b.rematch?t("Kitchen confirmation","تأكيد المطبخ"):b.matching?.length===1?explanation(b.matching[0].reason,t):status(b.status,t)}</strong>
     <div className="actions">{next.map(([r,target],i)=>{
       const scope=target||(r==="chef"?b.kitchen_id:null);
       const label=[...w.demo_partners||[],...w.drivers||[],...w.site_choices||[]].find(n=>n.id===scope)?.name;

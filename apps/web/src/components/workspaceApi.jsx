@@ -1,4 +1,5 @@
 const labels = {
+  request_rematch:["Kitchen confirmation requested","طُلب تأكيد المطبخ"],
   declined:["Declined","تم الرفض"], corrected:["Corrected","تم التصحيح"],
   prepared_meals:["Prepared meals","وجبات جاهزة"],protein_meat:["Meat & poultry","لحوم ودواجن"],
   seafood:["Seafood","بحريات"],dairy:["Dairy","ألبان"],produce:["Produce","خضار وفواكه"],
@@ -17,7 +18,7 @@ const labels = {
   reservation_released:["Reservation released","إلغاء الحجز"],accept:["Accepted","تم القبول"],receive:["Receipt","استلام"],
   pickup:["Pickup","جمع"],book:["Booking recorded","تسجيل الحجز"],decline:["Declined","تم الرفض"],
   review:["Needs review","للمراجعة"],correction:["Needs correction","للتصحيح"],paused:["On hold","معلّق"],
-  unplaced:["No route","لا يوجد مسار"],partial:["Partly allocated","تخصيص جزئي"],
+  unplaced:["Awaiting placement","بانتظار التوزيع"],partial:["Partly allocated","تخصيص جزئي"],
   awaiting_recipient:["Awaiting reply","بانتظار الرد"],booking_required:["Record booking","احجز النقل"],
   booked:["Booked","تم الحجز"],in_transit:["In transit","في الطريق"],discrepancy:["Weight mismatch","فرق في الوزن"],
   completed:["Completed","مكتمل"],rejected:["Rejected","مرفوض"],recalled:["Recalled","تم الاسترجاع"],

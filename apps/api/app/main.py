@@ -12,9 +12,10 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from app.agents.workflow import (RECEIPT_LABELS, without_receipt, Offer, Partner, Kitchen, WorkspaceSettings, fresh, ensure_defaults,
                                  dispatch_options, check, uid, new_batch, intake_groups, metrics, releaseable, safety_issues,
-                                 can_agent_release, CLOSED)
+                                 can_agent_release, CLOSED, planning_nodes, remaining_budget)
 from app.agents.orchestration import transition, record
 from app.agents.inference import infer
+from app.agents.matching import assess, explain
 from app.agents.rescue_game import Challenge, evaluate
 from app.agents.llm_agents import advise_haccp_case, advise_dispatch_case, negotiate_partner_reply
 from app.knowledge import panel
@@ -199,6 +200,8 @@ def snapshot(w, role, partner, actor, now, members=None, shared=False):
                    agent_eligible=agent_ok and bool(w["settings"].get("auto_approve_eligible", True)),
                    agent_reason=agent_msg if w["settings"].get("auto_approve_eligible", True) else "Auto-release disabled in workspace settings.")
         row.pop("_graph", None)
+        if shared and role in ("control","chef","supervisor","operations") and b["status"] in ("unplaced","partial"):
+            row["matching"] = explain(w, b, now)
         if role == "demo" and w["demo"] and w.get("scenario") == b["id"] and b["status"] == "completed":
             from app.receipt import summary
             row["consolidated"] = summary(w,b)
@@ -304,6 +307,32 @@ async def workspace(request: Request, response: Response):
         members = await ledger.list_members(org_id)
     async with ledger.lock(key, now) as w:
         return snapshot(w, role, partner, actor, now, members=members, shared=key==PROTOTYPE)
+
+
+@app.post("/api/matching-preview")
+async def matching_preview(request: Request, data: dict):
+    key, role, partner, _ = await identity(request)
+    proto.require(key == PROTOTYPE and role == "chef")
+    now = int(time.time())
+    async with ledger.lock(key, now) as w:
+        kitchen = proto.kitchen(w, partner)
+        bid = data.pop("batch", None)
+        offer = Offer.model_validate(data)
+        proto.require(offer.site == kitchen["name"])
+        minutes, budget, excluded = offer.minutes, kitchen["budget"], []
+        if bid:
+            b = w["batches"].get(bid) if isinstance(bid,str) else None
+            proto.require(b and proto.owns(w,b,partner))
+            if b.get("rematch"):
+                minutes = min(minutes, (b["deadline"]-now)//60)
+                budget, excluded = remaining_budget(w,b), b["excluded"]
+        nodes = planning_nodes(w, {"site":offer.site}, now)
+        rows = []
+        for item in offer.lots:
+            route = {"compost":"recycle","feed":"feed"}.get(item.destination, "release")
+            lot = dict(item.model_dump(), decision=route, left=item.grams)
+            rows.append(assess(lot, nodes, budget, minutes, excluded))
+        return rows
 
 
 def edit_partner(w, data, now):
