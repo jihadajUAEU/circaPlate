@@ -1152,3 +1152,7 @@ dialog.modal-dialog::backdrop {
 .match-hint small {display:block;margin:5px 0;color:#465c69}
 .match-hint p {margin:7px 0}
 .match-hint button {margin-block-start:6px;margin-inline-end:6px;max-width:100%;white-space:normal}
+
+.diet-note {font-size:14px;line-height:1.5;margin:8px 0;color:var(--secondary);overflow-wrap:anywhere}
+.diet-note small,.diet-note label {display:block;margin-top:5px}
+.diet-note select {display:block;max-width:100%;width:min(100%,370px);margin-top:5px}

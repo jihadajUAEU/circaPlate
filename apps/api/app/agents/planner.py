@@ -1,4 +1,5 @@
 """Bounded fixed-price route search. Weights in grams, costs in fils."""
+from .dietary import dietary_block
 from collections import deque
 from itertools import combinations
 
@@ -17,8 +18,7 @@ def eligible(lot, node):
     return (
         lot["decision"] == "release"
         and (node["tier"] == 1 or lot["resale"])
-        and (not node["halal"] or lot["halal"])
-        and (not node["vegetarian"] or lot["vegetarian"])
+        and not dietary_block(lot, node)
         and not set(lot["allergens"]).intersection(node["excludes"])
     )
 

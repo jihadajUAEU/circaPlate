@@ -85,6 +85,59 @@ class TestOperations(unittest.TestCase):
         self.c.headers["X-Demo-Role"]="invalid"
         self.assertEqual(self.c.get("/api/workspace").status_code,403)
 
+    def test_dietary_knowledge(self):
+        from app.agents.dietary import assess_diet, dietary_block
+        from app.agents.planner import eligible
+        site=dict(tier=1,halal=True,vegetarian=True,diet_policy="compatible",excludes=["milk"])
+        fruit=dict(LOT,category="produce",name="Watermelon",decision="release",halal=False,
+                   vegetarian=False,allergen_status="none",allergens=[])
+        for name in ("Whole watermelon","Apples","Fresh carrots","الجزر الطازج","تفاح","بطيخ"):
+            example=dict(fruit,name=name)
+            self.assertTrue(eligible(example,site),name)
+            self.assertFalse(eligible(example,dict(site,diet_policy="verified")))
+            self.assertFalse(eligible(example,dict(site,diet_policy=None)))
+            self.assertFalse(eligible(dict(example,checked=False),site))
+        for name in ("Watermelon cubes","مكعبات البطيخ","Sliced mango"):
+            cut=dict(fruit,name=name)
+            self.assertEqual(dietary_block(cut,site),"preparation")
+            self.assertTrue(eligible(dict(cut,preparation="plain"),site))
+            for answer in ("added","unsure"):
+                self.assertFalse(eligible(dict(cut,preparation=answer),site))
+        for name in ("Watermelon with jelly","Carrots in butter","تفاح مع عسل","Fruit salad","Chicken biryani"):
+            self.assertFalse(assess_diet(dict(fruit,name=name,preparation="plain"))["compatible"])
+        self.assertFalse(eligible(dict(fruit,allergens=["milk"],halal=True,vegetarian=True),site))
+        self.assertFalse(eligible(dict(fruit,allergen_status="unknown"),site))
+        self.assertFalse(eligible(dict(fruit,name="Chicken biryani",halal=True,vegetarian=True),site))
+        self.assertFalse(eligible(dict(fruit,name="Pork",halal=True),dict(site,vegetarian=False)))
+        self.assertTrue(eligible(dict(fruit,name="Rice"),dict(site,diet_policy="standard",vegetarian=False)))
+
+    @patch.dict(os.environ, SHARED_PROTOTYPE="1")
+    def test_dietary_preview_review_and_audit(self):
+        self.c.headers["X-Demo-Role"]="control"
+        partner=next(n for n in self.state()["partners"] if n["id"]=="shelter-a")
+        fields={k:partner[k] for k in ("name","tier","state","free","price","eta","lat","lng","excludes")}
+        self.send("partner",id="shelter-a",partner=dict(fields,diet_policy="compatible",vegetarian=True))
+        self.c.headers["X-Demo-Role"]="chef"
+        item=dict(LOT,name="Watermelon cubes",temp=4,category="produce",grams=4000,
+                  destination="donation",halal=False,vegetarian=False,allergen_status="none")
+        offer=dict(OFFER,site=self.state()["kitchens"][0]["name"],lots=[item])
+        self.assertEqual(self.c.post("/api/matching-preview",json=offer).json()[0]["reason"],"preparation")
+        item["preparation"]="plain"
+        result=self.c.post("/api/matching-preview",json=offer).json()[0]
+        self.assertEqual(result["counts"],{"available":1,"halal":2})
+        self.assertTrue(result["dietary"]["vegetarian"])
+        self.send("submit",422,offer=dict(offer,lots=[dict(item,dietary={"compatible":True})]))
+        bid=self.send("submit",offer=offer)["id"]
+        self.c.headers["X-Demo-Role"]="supervisor"
+        row=self.state()["batches"][0]
+        self.assertEqual(row["status"],"review")
+        self.assertFalse(row["lots"][0]["halal"])
+        self.assertFalse(row["lots"][0]["vegetarian"])
+        self.assertTrue(any(e["action"]=="dietary_assessment" for e in row["events"]))
+        self.send("agent_review",batch=bid)
+        row=self.state()["batches"][0]
+        self.assertEqual([(l["partner"],l["diet_policy"]) for l in row["legs"]],[("shelter-a","compatible")])
+
     @patch.dict(os.environ, SHARED_PROTOTYPE="1")
     def test_watermelon_recovery(self):
         self.c.headers["X-Demo-Role"]="chef"
@@ -523,7 +576,7 @@ class TestOperations(unittest.TestCase):
         for b in rows:
             self.assertEqual(b["status"], "completed")
             self.assertEqual([e["action"] for e in b["events"]],
-                             ["submitted","decisions_recorded","plan_updated","accept","book","pickup","receive"])
+                             ["submitted","dietary_assessment","decisions_recorded","plan_updated","accept","book","pickup","receive"])
             leg, = b["legs"]
             self.assertLess(b["created"], leg["collected"])
             self.assertLess(leg["collected"], leg["delivered"])

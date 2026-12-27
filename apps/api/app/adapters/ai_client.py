@@ -110,7 +110,7 @@ DIETARY_NON_ALLERGENS = {"halal", "vegetarian", "vegan", "kosher", "organic", "f
 
 
 Suggestion = Literal["donation", "feed", "compost", "unsure"]
-ROUTE_HINT = """ Suggest a review route in suggested_route, never eligibility.
+ROUTE_HINT = """ Preserve visible preparation in produce names (e.g. whole apple, watermelon cubes). Include visible toppings and do not infer certification. Suggest a review route in suggested_route, never eligibility.
 Use compost for identifiable plant trimmings or coffee grounds, feed only for produce
 specifically designated as animal feed by the kitchen, donation for other identifiable
 food, unsure for unclear material. Never assume contamination checks or approval."""

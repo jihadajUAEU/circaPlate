@@ -2,6 +2,7 @@
 
 from collections import Counter
 from .planner import eligible
+from .dietary import dietary_block
 from .workflow import planning_nodes, remaining_budget
 
 
@@ -53,10 +54,8 @@ def assess(lot, nodes, budget, minutes, excluded=()):
             code = "farm_review"
         elif set(lot["allergens"]).intersection(n["excludes"]):
             code = "allergen_conflict"
-        elif n["halal"] and not lot["halal"]:
-            code = "halal"
         else:
-            code = "vegetarian"
+            code = dietary_block(lot,n) or "unavailable"
         counts[code] += 1
     if minutes < 0:
         reason = "expired_window"
@@ -64,6 +63,8 @@ def assess(lot, nodes, budget, minutes, excluded=()):
         reason = "contamination"
     elif counts["available"]:
         reason = "capacity" if capacity < lot["left"] else "available"
+    elif counts["preparation"]:
+        reason = "preparation"
     elif counts["halal"] or counts["vegetarian"]:
         reason = "halal" if counts["halal"] else "vegetarian"
     else:

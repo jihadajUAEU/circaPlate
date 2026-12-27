@@ -4,6 +4,8 @@ import {api, kg} from "./workspaceApi";
 import {destination, labelFor} from "./Destinations";
 
 const messages = {
+  preparation:["Confirm preparation for compatible recipients","أكّد التحضير للجهات المتوافقة"],
+  restricted:["Ingredient conflicts with halal requirements","مكوّن يتعارض مع متطلبات الحلال"],
   halal:["Halal confirmation required","يلزم تأكيد الحلال"],
   vegetarian:["Vegetarian confirmation required","يلزم تأكيد أن الطعام نباتي"],
   allergen_conflict:["Recipient allergen restrictions","قيود مسببات الحساسية"],
@@ -27,10 +29,12 @@ export const explanation = (code,t) => t(...(messages[code] || messages.unavaila
 export function usePreview(d, enabled, correction, now) {
   const [response, setResponse] = useState(null);
   const lots = d.lots.map((l,index)=>({index,l})).filter(({l})=>l.category && Number(l.grams)>0);
+  const indices = lots.map(x=>x.index).join(",");
   const body = enabled && lots.length && JSON.stringify({
     site:d.site, lat:d.lat, lng:d.lng, budget:d.budget, minutes:d.minutes,
     batch:correction?.id,
-    lots:lots.map(({l,index})=>({name:String(index),category:l.category,grams:Number(l.grams),
+    lots:lots.map(({l})=>({name:l.name?.trim() || "Unspecified",category:l.category,grams:Number(l.grams),
+      preparation:l.preparation || null,allergen_status:l.allergen_status || null,
       destination:destination(l),halal:!!l.halal,vegetarian:!!l.vegetarian,
       allergens:l.allergens,contamination:destination(l)==="donation"?null:l.contamination||null}))
   });
@@ -41,25 +45,25 @@ export function usePreview(d, enabled, correction, now) {
       try {
         const rows = await api("matching-preview", {method:"POST",body,headers:{"Content-Type":"application/json"},signal:controller.signal});
         const preview = {};
-        JSON.parse(body).lots.forEach((lot,i)=>{preview[lot.name]=rows[i];});
-        if (!controller.signal.aborted) setResponse({body,preview});
+        indices.split(",").forEach((index,i)=>{preview[index]=rows[i];});
+        if (!controller.signal.aborted) setResponse({body,indices,preview});
       } catch {
-        if (!controller.signal.aborted) setResponse({body,preview:null});
+        if (!controller.signal.aborted) setResponse({body,indices,preview:null});
       }
     },350);
     return ()=>{clearTimeout(timer);controller.abort();};
-  },[body,now]);
-  return body && response?.body===body ? response.preview : {};
+  },[body,indices,now]);
+  return body && response?.body===body && response.indices===indices ? response.preview : {};
 }
 
 export function MatchHint({row,lot,t,edit}) {
   if (!row) return null;
-  const dietary = ["halal","vegetarian"].includes(row.reason);
+  const dietary = ["halal","vegetarian"].includes(row.reason) && !(row.reason==="vegetarian" && row.dietary?.kind==="animal");
   return <div className="match-hint">
     <strong>{t("Matching Agent","وكيل المطابقة")}</strong> · {explanation(row.reason,t)}
     {!!row.counts[row.reason] && " ("+row.counts[row.reason]+")"}
     {dietary && <>
-      <small>{lot.category==="produce"
+      <small>{row.dietary?.compatible && row.reason==="halal" ? t("These recipients require separate kitchen verification.","تشترط هذه الجهات تحقق المطبخ بشكل منفصل.") : lot.category==="produce"
         ? t("Fresh produce · check ingredients and handling before confirming.","منتجات طازجة · تحقق من المكونات والتداول قبل التأكيد.")
         : t("Confirm only what the kitchen has verified.","أكّد فقط ما تحقق منه المطبخ.")}</small>
       <button type="button" onClick={()=>edit(row.reason)}>{t("Review dietary information","مراجعة المعلومات الغذائية")}</button>
@@ -70,7 +74,7 @@ export function MatchHint({row,lot,t,edit}) {
 export function Recovery({b,ctx}) {
   const {act,can,t,w} = ctx;
   if(!b.matching?.length) return null;
-  const dietary=b.matching.some(x=>["halal","vegetarian"].includes(x.reason));
+  const dietary=b.matching.some(x=>["halal","vegetarian","preparation"].includes(x.reason));
   const editable=b.status==="unplaced" && b.deadline>w.now && b.legs.every(l=>l.status==="cancelled")
     && b.lots.every(l=>l.left===l.grams && l.decision!=="reject");
   return <section className="match-hint">

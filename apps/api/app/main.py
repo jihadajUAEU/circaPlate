@@ -16,6 +16,7 @@ from app.agents.workflow import (RECEIPT_LABELS, without_receipt, Offer, Partner
 from app.agents.orchestration import transition, record
 from app.agents.inference import infer
 from app.agents.matching import assess, explain
+from app.agents.dietary import assess_diet
 from app.agents.rescue_game import Challenge, evaluate
 from app.agents.llm_agents import advise_haccp_case, advise_dispatch_case, negotiate_partner_reply
 from app.knowledge import panel
@@ -331,12 +332,17 @@ async def matching_preview(request: Request, data: dict):
         for item in offer.lots:
             route = {"compost":"recycle","feed":"feed"}.get(item.destination, "release")
             lot = dict(item.model_dump(), decision=route, left=item.grams)
-            rows.append(assess(lot, nodes, budget, minutes, excluded))
+            # Preview assumes the final kitchen check. It does not alter stored declarations.
+            lot["checked"] = True
+            lot["dietary"] = assess_diet(lot)
+            rows.append(dict(assess(lot, nodes, budget, minutes, excluded), dietary=lot["dietary"]))
         return rows
 
 
 def edit_partner(w, data, now):
     node = Partner.model_validate(data.get("partner", {})).model_dump()
+    if node["diet_policy"]:
+        node["halal"] = node["diet_policy"] != "standard"
     check(w["demo"] or node["origin"], "Specify which kitchen this quote covers")
     pid = data.get("id") or uid()
     old = w["partners"].get(pid)

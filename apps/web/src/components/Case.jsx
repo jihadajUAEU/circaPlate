@@ -1,4 +1,5 @@
 "use client";
+import {DietNote} from "./Dietary";
 import {Recovery} from "./Matching";
 import {LinkedReviews} from "./Destinations";
 import {useState, useEffect} from "react";
@@ -353,9 +354,10 @@ export default function Case({ctx}) {
                   <small>
                     {route!=="compost" && <>{l.temp ?? "—"} °C · {l.hours ?? "—"}h · {status(l.packaging, t)}</>}
                     {l.contamination && (l.contamination==="none" ? t(" No contamination reported"," لم يبلّغ عن تلوث") : t(" Contamination unresolved · hold"," تلوث غير محسوم · تعليق"))}
-                    {l.halal ? t(" · Halal", " · حلال") : ""}
+                    {l.halal ? t(" · Kitchen confirmed halal", " · أكّد المطبخ الحلال") : ""}
                     {!ok && route!=="compost" && issues[0] ? ` · ${foodLabel(issues[0].code, t, issues[0].message)}` : ""}
                   </small>
+                  <DietNote result={l.dietary} lot={l} t={t}/>
                 </div>
                 <span className="lot-status-inline">
                   <i className={`dot ${ok ? "ok" : "warn"}`}/>

@@ -3,6 +3,7 @@ import secrets
 from typing import Literal
 from pydantic import BaseModel, Field, ConfigDict, field_validator
 from app.agents.planner import plan
+from app.agents.dietary import assess_diet, policy
 from app.seed.facilities import add_facilities
 from app.seed.hotels import HOTELS, add_directory
 from app.seed.dubai_network import DEFAULT_DUBAI_RECIPIENTS, haversine_km
@@ -22,6 +23,7 @@ class Input(BaseModel):
 
 
 class Lot(Input):
+    preparation: Literal["plain","added","unsure"] | None = None
     destination: Literal["auto", "donation", "feed", "compost"] = "auto"
     contamination: Literal["none", "yes", "unknown"] | None = None
     name: str = Field(min_length=1, max_length=100)
@@ -80,6 +82,7 @@ class WorkspaceSettings(Input):
 
 
 class Partner(Input):
+    diet_policy: Literal["standard","compatible","verified"] | None = None
     kind: Literal["standard", "hotel", "farm"] = "standard"
     species: str = Field(default="", max_length=80)
     address: str = Field(default="", max_length=200)
@@ -212,6 +215,17 @@ def intake_groups(offer):
     return [offer.model_copy(update={"lots": lots}) for lots in groups.values()]
 
 
+def assess_batch(b, now):
+    for lot in b["lots"]:
+        result = assess_diet(lot)
+        lot["dietary"] = result
+        if result["kind"] != "other":
+            log(b, now, "dietary_assessment",
+                f'{lot["name"]} · {result["kind"]} · {lot.get("preparation") or "no preparation declaration"} · '
+                f'{"plain produce" if result["compatible"] else "manual review"} · {result["version"]}',
+                "Food Safety Agent")
+
+
 def new_batch(w, offer, now, actor):
     b = offer.model_dump()
     for lot in b["lots"]:
@@ -220,6 +234,7 @@ def new_batch(w, offer, now, actor):
              status="review", legs=[], events=[], excluded=[], reasons=[], remaining=0)
     w["batches"][b["id"]] = b
     log(b, now, "submitted", actor=actor)
+    assess_batch(b, now)
     return b
 
 
@@ -421,6 +436,8 @@ def allocate(w, b, now, target=None):
                    price=n["price"], eta=n["eta"], status="offered", received=0,
                    expires=min(now+600, b["deadline"]-n["eta"]*60+1, n["until"]),
                    pickup=secrets.token_urlsafe(24), dropoff=secrets.token_urlsafe(24))
+        if n["tier"] in (1,2):
+            leg["diet_policy"] = policy(n)
         if n.get("kind") == "farm":
             leg["feed"] = True
         leg["distance"] = haversine_km(b["lat"], b["lng"], n["lat"], n["lng"])
@@ -519,6 +536,7 @@ def answer_checks(b, p, now, actor):
     if "allergens" in answers:
         values["allergen_status"] = "listed" if answers["allergens"] else "none"
     lot.update(Lot.model_validate(values).model_dump())
+    assess_batch(b, now)
     b.setdefault("answered_checks", []).append(dict(**req, answered=now, by=actor,
                                                     dish=lot["name"], answers=answers))
     del b["kitchen_request"]
@@ -580,7 +598,7 @@ def command(w, b, action, p, now, actor, *, plan_routes=None):
                        excluded=b["excluded"], legs=b["legs"], rematch=False)
             tmp["deadline"] = min(tmp["deadline"], now + updated.minutes * 60)
         del w["batches"][tmp["id"]]
-        tmp.update(id=b["id"], events=b["events"])
+        tmp.update(id=b["id"], events=b["events"] + tmp["events"][1:])
         b.update(tmp)
         if b.get("parent"):
             b["budget"] = 0

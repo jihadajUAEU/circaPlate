@@ -1,4 +1,5 @@
 "use client";
+import {PolicyField,policyName} from "./Dietary";
 import {useState, useEffect, useRef} from "react";
 import {MapPin} from "lucide-react";
 import {Button} from "./ui/button";
@@ -183,7 +184,8 @@ export function Network({ctx: {w, t, act, can}}) {
       free: Math.round(Number(f.free) * 1000),
       price: Math.round(Number(f.price) * 100),
       eta: Number(f.eta),
-      halal: !!f.halal,
+      diet_policy: f.diet_policy || "standard",
+      halal: ["verified","compatible"].includes(f.diet_policy),
       vegetarian: !!f.vegetarian,
       excludes,
     };
@@ -228,6 +230,7 @@ export function Network({ctx: {w, t, act, can}}) {
             <article key={n.id}>
               <div>
                 <strong>{n.name}</strong>
+                {n.tier<3 && <small>{policyName(n,t)}</small>}
                 <small>{n.kind === "farm" ? `${t("Feed farm", "مزرعة")} · ${n.species}` : tiers[n.tier - 1]} · {n.eta} {t("min", "د")} · {money(n.price, cur)}</small>
               </div>
               <div className="bar">
@@ -285,7 +288,7 @@ export function Network({ctx: {w, t, act, can}}) {
                     ))}
                   </div>
                   <div className="actions">
-                    <label className="tick"><input name="halal" type="checkbox" defaultChecked={edit.halal}/>{t("Halal only", "حلال فقط")}</label>
+                    <PolicyField node={edit} t={t}/>
                     <label className="tick"><input name="vegetarian" type="checkbox" defaultChecked={edit.vegetarian}/>{t("Vegetarian only", "نباتي فقط")}</label>
                   </div>
                 </details>

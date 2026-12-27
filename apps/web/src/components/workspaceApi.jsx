@@ -1,4 +1,5 @@
 const labels = {
+  dietary_assessment:["Dietary assessment","تقييم المكونات"],
   request_rematch:["Kitchen confirmation requested","طُلب تأكيد المطبخ"],
   declined:["Declined","تم الرفض"], corrected:["Corrected","تم التصحيح"],
   prepared_meals:["Prepared meals","وجبات جاهزة"],protein_meat:["Meat & poultry","لحوم ودواجن"],

@@ -5,6 +5,7 @@ import { draftKey } from "./IntakeStatus";
 import { Button } from "./ui/button";
 import { foodLabel } from "./foodLabels";
 import { api, kg, money } from "./workspaceApi";
+import {DietNote} from "./Dietary";
 import {usePreview, MatchHint} from "./Matching";
 import Photos from "./Photos";
 import { Modal } from "./Modal";
@@ -328,7 +329,7 @@ export default function Intake({ ctx, correction }) {
   }
   function edit(i, v) {
     const l = d.lots[i];
-    if ("name" in v || "category" in v) v = {...v, routeHint:undefined};
+    if ("name" in v || "category" in v) v = {...v, routeHint:undefined,preparation:"",halal:false,vegetarian:false};
     const typing = ["grams", "temp", "hours", "name"].some((k) => k in v);
     if (typing || v.destination) expand((prev) => ({ ...prev, [l.id]: true }));
     else if (!("halal" in v || "vegetarian" in v) && !Object.keys(problems({ ...l, ...v })).length) expand((prev) => ({ ...prev, [l.id]: false }));
@@ -515,6 +516,7 @@ export default function Intake({ ctx, correction }) {
           allergens: cleanAllergens,
           allergen_status: statusVal,
           checked: Boolean(globalVerified && statusVal !== "unknown"),
+          preparation:route==="donation" ? l.preparation || null : null,
           halal: Boolean(l.halal),
           vegetarian: Boolean(l.vegetarian),
           resale: false,
@@ -854,6 +856,7 @@ export default function Intake({ ctx, correction }) {
                   {l.ai && l.routeHint==="unsure" && (!l.destination || l.destination==="auto") && t(" · Confirm destination"," · تأكد من الوجهة")}
                   {route==="feed" && t(" · Separate approval required"," · يلزم اعتماد منفصل")}
                 </small>
+                {route==="donation" && <DietNote result={preview?.[i]?.dietary} lot={l} change={change} t={t}/>}
                 <MatchHint row={preview?.[i]} lot={l} t={t} edit={key=>{
                   expand(prev=>({...prev,[l.id]:true}));
                   requestAnimationFrame(()=>document.getElementById(l.id+key)?.focus());
@@ -983,7 +986,7 @@ export default function Intake({ ctx, correction }) {
                       {[
                         ["halal", "Verified halal", "حلال مؤكد"],
                         ["vegetarian", "Verified vegetarian", "نباتي مؤكد"],
-                      ].map(([k, en, ar]) => (
+                      ].filter(([k])=>k==="halal" ? preview?.[i]?.dietary?.kind!=="restricted" : !preview?.[i]?.dietary?.vegetarian && preview?.[i]?.dietary?.kind!=="animal").map(([k, en, ar]) => (
                         <label className="tick" key={k}>
                           <input id={l.id+k} type="checkbox" checked={l[k]} onChange={(e) => change({ [k]: e.target.checked })} />
                           {t(en, ar)}
@@ -1052,7 +1055,7 @@ export default function Intake({ ctx, correction }) {
                   />
                   {d.lots.every(l=>destination(l)==="compost")
                     ? t("I confirm the weights and contamination checks.", "أؤكد الأوزان وفحوص التلوث.")
-                    : t("I confirm the weights, readings and declarations for each dish.", "أؤكد الأوزان والقراءات والإقرارات لكل صنف.")}
+                    : t("I confirm weights, readings, handling and ingredient declarations.", "أؤكد الأوزان والقراءات والتداول وإقرارات المكونات.")}
                 </label>
                 {w.settings?.auto_approve_eligible !== false && (
                   <label className="tick">
