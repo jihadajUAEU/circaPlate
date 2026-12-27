@@ -191,7 +191,8 @@ svg.lucide { stroke-width: 1.75; flex-shrink: 0; }
   width: auto !important;
   min-height: 36px !important;
   margin: 0 !important;
-  padding: 5px 30px 5px 10px !important;
+  padding-block: 5px !important;
+  padding-inline: 10px 32px !important;
   font-size: 13px !important;
   font-weight: 500 !important;
 }
@@ -829,7 +830,7 @@ article, .route, .event {
 }
 .strip-label { display: block; font-size: 12.5px; font-weight: 500; color: var(--muted); margin-bottom: 6px; }
 
-.compact-num { width: 88px; display: inline-block; margin: 0; padding: 6px 10px; }
+.compact-num { width: 112px; display: inline-block; margin: 0; padding: 6px 10px; }
 .inline-num { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
 .inline-num input { width: 100px; margin: 0; }
 .note-row { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
@@ -1042,8 +1043,11 @@ dialog.modal-dialog::backdrop {
 }
 
 @media (max-width: 640px) {
-  .topbar-inner { padding: 6px 0; gap: 10px; }
-  .topnav a { padding: 10px 8px; font-size: 13px; }
+  .topbar-inner { padding: 6px 0; gap: 8px; }
+  .topbar-left { flex-wrap: wrap; gap: 4px 16px; overflow-x: visible; width: 100%; }
+  .brand-link { padding: 6px 0; }
+  .topnav { flex-wrap: wrap; gap: 2px 6px; white-space: normal; }
+  .topnav a { padding: 8px 6px; font-size: 13px; }
   section, .sheet { padding: 20px; }
   .stats > div { border-inline-end: 0; border-bottom: 1px solid var(--line); padding: 18px 20px; }
   .stats > div:last-child { border-bottom: 0; }

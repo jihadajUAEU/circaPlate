@@ -275,7 +275,7 @@ export function Network({ctx: {w, t, act, can}}) {
               <label>{t("Origin kitchen", "المطبخ")}<input name="origin" list="saved-kitchens-list" defaultValue={edit.origin || kitchens[0]?.name || ""}/>
                 <datalist id="saved-kitchens-list">{kitchens.map(k => <option key={k.id} value={k.name}/>)}</datalist>
               </label>
-              <label>WhatsApp<input name="phone" defaultValue={edit.phone || ""} placeholder="+971…"/></label>
+              <label>WhatsApp<input type="tel" name="phone" dir="ltr" defaultValue={edit.phone || ""} placeholder="+971…"/></label>
 
               {!farm && (
                 <details className="quiet-disclosure" style={{marginTop: 14}}>

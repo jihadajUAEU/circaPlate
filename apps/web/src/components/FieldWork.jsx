@@ -220,7 +220,7 @@ export function PartnerDesk({ctx}) {
       )}
 
       {w.shared&&active.map(({b,l})=><div className="bar" key={l.id}>
-        <Link href={"/rescues/"+b.id}>{b.site} · {t("View handover","عرض التسليم")} →</Link>
+        <Link href={"/rescues/"+b.id}>{localName(b.site,t)} · {t("View handover","عرض التسليم")} {t("→","←")}</Link>
         <Hold ctx={ctx} b={b} l={l}/>
       </div>)}
       {!active.length && (

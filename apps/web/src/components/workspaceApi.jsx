@@ -28,6 +28,10 @@ const labels = {
   full:["Full","ممتلئ"],closed:["Closed","مغلق"],unconfirmed:["Unconfirmed","غير مؤكد"],suspended:["Suspended","متوقف"],
   kitchen:["Kitchen updated","تحديث المطبخ"],settings:["Settings updated","تحديث الإعدادات"],
   safety_agent_hold:["Safety Agent hold","توقف وكيل السلامة"],
+  assign_driver:["Driver assigned","تم تعيين السائق"],advisory:["Safety advice","استشارة سلامة"],
+  split_review:["Split release approved","اعتماد الإفراج الجزئي"],agent_review:["AI safety review","مراجعة وكيل السلامة"],
+  capacity:["Capacity updated","تحديث السعة"],partner:["Partner updated","تحديث الشريك"],
+  facility:["Facility updated","تحديث المنشأة"],farm_review:["Facility reviewed","مراجعة المنشأة"],
 };
 
 export const terminal = ["recalled","completed","rejected","cancelled"];

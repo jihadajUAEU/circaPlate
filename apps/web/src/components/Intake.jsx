@@ -898,7 +898,23 @@ export default function Intake({ ctx, correction }) {
                         />
                       ))}
                       {field("category", t("Category", "الفئة"), (props) => (
-                        <select {...props} value={l.category} onChange={(e) => change({ category: e.target.value })}>
+                        <select
+                          {...props}
+                          value={l.category}
+                          onChange={(e) => {
+                            const cat = e.target.value;
+                            const next = { category: cat };
+                            if (l.temp === "") {
+                              if (cat === "dairy" || cat === "beverages") next.temp = 4;
+                              else if (cat === "bakery" || cat === "produce") next.temp = 21;
+                            }
+                            if (cat === "dairy" && !l.allergen_status) {
+                              next.allergen_status = "listed";
+                              next.allergens = ["milk"];
+                            }
+                            change(next);
+                          }}
+                        >
                           <option value="">{t("Choose", "اختر")}</option>
                           {Object.entries(CATEGORY_META).map(([k, m]) => (
                             <option key={k} value={k}>

@@ -33,7 +33,7 @@ function getRoleNav(role) {
   if (role === "supervisor") {
     return [
       {url: "", match: ["", "rescues", "approvals"], en: "Safety Queue", ar: "مراجعة السلامة", showCount: true},
-      {url: "settings", match: ["settings"], en: "Settings", ar: "الإعدادات"},
+      {url: "settings", match: ["settings"], en: "Facilities", ar: "المنشآت"},
       {url: "esg", match: ["esg", "reports"], en: "Impact", ar: "الأثر"},
     ];
   }
@@ -99,7 +99,7 @@ function isRoleInProgress(b, role) {
 
 function formatCountdown(deadline, now, t) {
   const diffMin = Math.round((deadline - now) / 60);
-  if (diffMin <= 0) return {label: t("Closed", "مغلق"), urgent: true};
+  if (diffMin <= 0) return {label: t("Window expired", "انتهت المهلة"), urgent: true};
   if (diffMin < 60) return {label: `${diffMin}m`, urgent: diffMin <= 15};
   const h = Math.floor(diffMin / 60);
   const m = diffMin % 60;
@@ -166,7 +166,7 @@ function OperationsWorkbench({ctx}) {
       {w.shared&&role!=="control"&&<div className="page-head"><h1>{ctx.roleName(role)}</h1></div>}
       {Object.entries(w.pending_sites||{}).filter(([,n])=>n>0).map(([kind,n])=>
         <Link className="handover" key={kind} href={"/settings?tab="+(kind==="farm"?"farms":"compost")}>
-          {kind==="farm"?t("Farms","المزارع"):t("Compost plants","مصانع السماد")} · {n} {t("awaiting Food Safety review","بانتظار مراجعة السلامة")} →
+          {kind==="farm"?t("Farms","المزارع"):t("Compost plants","مصانع السماد")} · {n} {t("awaiting Food Safety review","بانتظار مراجعة السلامة")} {t("→","←")}
         </Link>)}
       {ctx.can("answer_checks") && <Requests ctx={ctx}/>}
       <div className="ops-toolbar">
@@ -333,6 +333,7 @@ function SettingsView({ctx}) {
     return ["farms","compost"].includes(tab) ? tab : canKitchen ? "kitchens" : "farms";
   });
   const [editingKitchenId, setEditingKitchenId] = useState(null);
+  const kitchenFormRef = useRef(null);
   const emptyKitchen = {name: "", address: "", lat: w.settings?.lat ?? 25.2425, lng: w.settings?.lng ?? 55.3412, budget: 65, minutes: 45, halal_default: true, resale_default: false};
   const [kForm, setKForm] = useState(emptyKitchen);
   function startEditKitchen(k) {
@@ -343,6 +344,7 @@ function SettingsView({ctx}) {
       budget: (k.budget || 0) / 100, minutes: k.minutes || 45,
       halal_default: !!k.halal_default, resale_default: !!k.resale_default,
     });
+    requestAnimationFrame(() => kitchenFormRef.current?.scrollIntoView({behavior: "smooth", block: "start"}));
   }
 
   async function saveKitchen(e) {
@@ -396,7 +398,7 @@ function SettingsView({ctx}) {
             </article>
           ))}
 
-          <form onSubmit={saveKitchen} className="subform" onInvalid={e => showIssue(e.target.validationMessage)} onInput={() => showIssue("")}>
+          <form ref={kitchenFormRef} onSubmit={saveKitchen} className="subform" onInvalid={e => showIssue(e.target.validationMessage)} onInput={() => showIssue("")}>
             {fieldIssue && <p role="alert">{fieldIssue}</p>}
             <div className="bar">
               <h3>{editingKitchenId ? t("Edit kitchen", "تعديل مطبخ") : t("Add kitchen", "إضافة مطبخ")}</h3>

@@ -1,6 +1,19 @@
 import {explanation} from "./Matching";
 import Link from "next/link";
+import {localName} from "./localName";
 import {time,terminal,status} from "./workspaceApi";
+
+function localDetail(detail, t) {
+  if (!detail) return "";
+  const exact = {
+    advisory: ["Safety advice", "استشارة سلامة"],
+    "Awaiting supervisor decision.": ["Awaiting supervisor decision.", "بانتظار قرار المشرف."],
+    "Separate destination review required.": ["Separate destination review required.", "مطلوب مراجعة وجهة منفصلة."],
+    "0 kg unplaced": ["0 kg unplaced", "0 كغ غير موزع"],
+  };
+  if (exact[detail]) return t(...exact[detail]);
+  return detail.replaceAll("_", " ");
+}
 
 export function CommandCentre({ctx}){
   const {w,t,switchRole}=ctx;
@@ -19,7 +32,7 @@ export function CommandCentre({ctx}){
     <div className="page-head">
       <h1>{t("Rescue Command Centre","مركز إدارة الإنقاذ")}</h1>
       <div className="actions">
-        <button type="button" onClick={()=>switchRole("chef")}>{t("Switch to Kitchen","انتقل للمطبخ")} →</button>
+        <button type="button" onClick={()=>switchRole("chef")}>{t("Switch to Kitchen","انتقل للمطبخ")} {t("→","←")}</button>
         <Link href="/play">{t("Play AI Rescue","جرّب لعبة الإنقاذ")}</Link>
       </div>
     </div>
@@ -29,17 +42,16 @@ export function CommandCentre({ctx}){
         <h2>{t("AI agent activity","نشاط الوكلاء")}</h2>
         {!events.length&&<p>{t("Agent decisions will appear after a kitchen submits surplus.","تظهر قرارات الوكلاء بعد تسجيل فائض المطبخ.")}</p>}
         {events.map(({b,node,at,detail},i)=><Link className="role-event" key={i} href={"/rescues/"+b.id}>
-          <strong>{agents[node]}</strong> · {b.site}
-          <small dir="auto">{time(at,zone,t)} · {detail?.replaceAll("_"," ")}</small>
+          <strong>{agents[node]}</strong> · {localName(b.site,t)}
+          <small dir="auto">{time(at,zone,t)} · {localDetail(detail,t)}</small>
         </Link>)}
       </section>
       <section>
         <h2>{t("Recent actions","أحدث الإجراءات")}</h2>
-        <small>{t("Simulated roles · Shared workspace","أدوار تجريبية · مساحة عمل مشتركة")}</small>
         {!(w.role_history||[]).length&&<p>{t("No role actions recorded yet.","لم تُسجل إجراءات بعد.")}</p>}
         {[...(w.role_history||[])].reverse().slice(0,4).map(e=><div className="role-event" key={e.version}>
           <strong>{ctx.roleName(e.role)}</strong> · {status(e.action,t)}
-          <small>{time(e.at,zone,t)} · {e.target}</small>
+          <small>{time(e.at,zone,t)} · {localName(e.target,t)}</small>
         </div>)}
       </section>
     </div>
@@ -65,7 +77,7 @@ export function Relay({b,ctx}){
       const scope=target||(r==="chef"?b.kitchen_id:null);
       const label=[...w.demo_partners||[],...w.drivers||[],...w.site_choices||[]].find(n=>n.id===scope)?.name;
       return <button type="button" key={i} onClick={()=>switchRole(r,scope||undefined,r==="analyst"?"/esg":"/rescues/"+b.id)}>
-        {t("Switch to ","انتقل إلى ")}{roleName(r)}{label?" · "+label:""} →
+        {t("Switch to ","انتقل إلى ")}{roleName(r)}{label?" · "+localName(label,t):""} {t("→","←")}
       </button>
     })}</div>
   </div>
