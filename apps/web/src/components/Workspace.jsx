@@ -8,6 +8,7 @@ import {CommandCentre, Relay} from "./CommandCentre";
 import {PartnerDesk, MyRuns, localName} from "./FieldWork";
 import {Submitted, ResumeDraft, draftKey} from "./IntakeStatus";
 import {Requests} from "./Requests";
+import {Exercise} from "./Exercise";
 import {Collections, Receipt} from "./Outcomes";
 import {Button} from "./ui/button";
 import {ConfirmDialog} from "./Modal";
@@ -438,7 +439,15 @@ export default function Workspace() {
   async function load() {
     const ticket = ++generation.current;
     try {
-      const next = await api("workspace");
+      let next = await api("workspace");
+      const step = sessionStorage.exerciseStart;
+      if (section === "rescues" && sessionStorage.practice && next.role === "demo" && step) {
+        if (!next.exercise) {
+          await post("actions", {action:"walkthrough", interactive:true, step, version:0, request:sessionStorage.practice});
+          next = await api("workspace");
+        }
+        sessionStorage.removeItem("exerciseStart");
+      }
       if (ticket === generation.current) {
         loaded.current = Date.now();
         if(next.shared)setDemoRole(next.role);
@@ -458,7 +467,12 @@ export default function Workspace() {
     if(!Object.hasOwn(ROLE_META,sessionStorage.demoRole)||sessionStorage.demoRole==="admin") sessionStorage.removeItem("demoRole");
     if(location.pathname==="/intake")sessionStorage.demoRole="chef";
     if(location.pathname==="/settings"&&new URLSearchParams(location.search).has("register"))sessionStorage.demoRole="control";
-    sessionStorage.removeItem("practice");
+    if (location.pathname.split("/")[1] !== "rescues") {
+      sessionStorage.removeItem("practice");
+      sessionStorage.removeItem("exerciseStart");
+    } else if (sessionStorage.practice) {
+      setAr(sessionStorage.exerciseLang === "ar");
+    }
     sessionStorage.removeItem("operator");
     setDemoRole(sessionStorage.getItem("demoRole") || "demo");
     setDemoPartner(sessionStorage.getItem("demoPartner") || "shelter-a");
@@ -594,6 +608,17 @@ export default function Workspace() {
     if (w.role === "chef" && !section) return <Intake ctx={ctx}/>;
 
     return <OperationsWorkbench ctx={ctx}/>;
+  }
+
+  // Live Rescue opens a simulation in its own tab. Keep its actions away from the shared ledger.
+  if (w?.role === "demo" && section === "rescues" && sessionStorage.practice) {
+    return <main className="content">
+      <a href="/play">{t("Back to AI Rescue","العودة إلى الإنقاذ")}</a>
+      {error && <p role="alert">{error}</p>}
+      <fieldset disabled={busy}>
+        {w.exercise ? <Exercise ctx={ctx}/> : currentBatch && <Receipt b={currentBatch} t={t} setError={setError}/>}
+      </fieldset>
+    </main>;
   }
 
   return (

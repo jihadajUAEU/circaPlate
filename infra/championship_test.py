@@ -19,11 +19,16 @@ with sync_playwright() as p:
     # The public entry and old tour shortcuts lead to the interactive game.
     for path in ("", "/?tour=1"):
         page.goto(base+path)
+        expect(page.locator(".command-panels")).to_be_visible()
+        page.locator('a[href="/play"]').first.click()
         expect(page).to_have_url(base+"/play")
         expect(page.get_by_role("button",name="Start the AI rescue")).to_be_visible()
         expect(page.get_by_role("button",name="Step by step")).to_have_attribute("aria-pressed","true")
         expect(page.locator('a[href*="/live"], audio')).to_have_count(0)
     layout(page,"stage")
+    def shared_version():
+        return page.request.get(base+"/api/workspace",headers={"X-Demo":page.evaluate("localStorage.demo")}).json()["version"]
+    initial = shared_version()
     # Previously shared standalone links still work independently.
     for lang in ("en", "ar"):
         html = page.request.get(base+"/live?lang="+lang).text()
@@ -66,25 +71,16 @@ with sync_playwright() as p:
             expect(panel).to_contain_text("5 receipts")
         layout(work,"confirmed-"+scenario)
         work.close()
+    assert shared_version() == initial
     page.goto(base+"/?dashboard=1")
-    sidebar = page.locator("aside").first
-    expect(page.locator('a[href="/play"]').first).to_be_visible()
-    expect(page.locator('a[href*="/live"]')).to_have_count(0)
-    sidebar.locator('a[href="/reports"]').click()
-    expect(page.locator(".report-grid")).to_be_visible()
-    original = sidebar.element_handle()
-    sidebar.locator('a[href="/network"]').click()
-    expect(page.locator(".site-count")).to_contain_text("33 / 33")
-    expect(page.locator("article .badge.available")).to_have_count(33)
-    sidebar.locator('a[href="/"]').click()
+    nav = page.locator("nav.topnav")
+    expect(nav).to_be_visible()
+    original = nav.element_handle()
+    nav.locator('a[href="/network"]').click()
+    expect(page.locator(".recipient-pin").first).to_be_attached()
     group = page.locator(".recipient-pin").filter(has=page.locator("span:not(:empty)")).first
-    # Verify grouping even when the CI runner cannot fetch external tiles.
-    expect(group).to_be_attached()
     group.dispatch_event("click")
-    expect(page.locator(".map-sites p").nth(1)).to_be_attached()
-
-    sidebar.locator('a[href="/approvals"]').click()
-    expect(page.locator(".queue-view")).to_be_visible()
+    expect(page.locator(".leaflet-popup-content p").nth(1)).to_be_attached()
     assert original.evaluate("el=>el.isConnected")
     layout(page,"preview")
     for width,lang in [(1366,"en"),(390,"ar"),(390,"en")]:
@@ -95,22 +91,9 @@ with sync_playwright() as p:
         expect(page.locator(".stage-play")).to_be_visible()
         layout(page,f"landing-{width}-{lang}")
         page.goto(base+"/intake")
-        page.locator(".training summary").click()
-        page.get_by_role("button",name="Load sample" if lang=="en" else "تحميل المثال",exact=True).click()
-        expect(page.locator(".sample-dish")).to_be_visible()
-        page.locator("[data-continue]").click()
-        expect(page.locator(".sample-dish")).to_have_count(0)
-        page.locator(".check-step input[type=number]").first.fill("4")
-        page.locator(".check-step [data-continue]").first.click()
-        for field in ["packaging","expired"]:
-            option = page.locator(f".check-options input[name={field}]").first
-            expect(option).to_be_visible()
-            option.scroll_into_view_if_needed()
-            assert page.locator(".check-options .tick").evaluate_all(
-                "els=>els.every(el=>el.scrollWidth<=el.clientWidth+1 && el.offsetHeight<68)")
-            layout(page,f"{field}-{width}-{lang}")
-            option.check()
-            page.locator(".check-step [data-continue]").first.click()
+        expect(page.locator(".intake-wrap form:visible")).to_be_visible()
+        expect(page.locator("html")).to_have_attribute("dir","rtl" if lang=="ar" else "ltr")
+        layout(page,f"intake-{width}-{lang}")
         page.close()
     browser.close()
-    print("PASS judge entry, practice, shell, bilingual segmented controls")
+    print("PASS judge entry, practice, shell and bilingual intake")

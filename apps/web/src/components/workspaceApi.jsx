@@ -52,7 +52,8 @@ export async function api(path, options = {}) {
   if (!key) {
     const demoRole = sessionStorage.getItem("demoRole") || "";
     const demoPartner = sessionStorage.getItem("demoPartner") || "";
-    if (demoRole && demoRole !== "demo") headers["X-Demo-Role"] = demoRole;
+    if (sessionStorage.practice) headers["X-Demo-Role"] = "demo";
+    else if (demoRole && demoRole !== "demo") headers["X-Demo-Role"] = demoRole;
     if(demoRole==="chef"&&sessionStorage.demoKitchen)headers["X-Demo-Kitchen"]=sessionStorage.demoKitchen;
     if(demoRole==="courier"&&sessionStorage.demoDriver)headers["X-Demo-Partner"]=sessionStorage.demoDriver;
     if (demoPartner && demoRole === "recipient") headers["X-Demo-Partner"] = demoPartner;

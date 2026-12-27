@@ -15,6 +15,7 @@ temp=$(mktemp -d)
 root=$PWD
 cd "$temp"
 export DATABASE_URL="${BROWSER_TEST_DB:-sqlite://}"
+export SHARED_PROTOTYPE=1 BROWSER_TEST_URL=http://127.0.0.1:3000
 python -m uvicorn app.main:app --port 8000 &
 api=$!
 cd "$root/apps/web"
@@ -24,6 +25,7 @@ trap 'kill "$web" "$api" 2>/dev/null || true; rm -rf "$temp"' EXIT
 curl --retry-connrefused --retry 8 --retry-delay 2 -fsS http://127.0.0.1:3000/api/health
 python "$root/infra/photo_intake_test.py"
 python "$root/infra/browser_test.py"
+python "$root/infra/shared_roles_test.py"
 python "$root/infra/correction_test.py"
 python "$root/infra/guided_test.py"
 python "$root/infra/demo_test.py"
