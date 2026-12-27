@@ -1,6 +1,6 @@
 from playwright.sync_api import sync_playwright, expect
 import time
-from workspace_checks import base
+from workspace_checks import base, action
 
 with sync_playwright() as pw:
     b = pw.chromium.launch()
@@ -21,12 +21,12 @@ with sync_playwright() as pw:
             assert p.evaluate("document.documentElement.scrollWidth-innerWidth") <= 1
             if width == 390:
                 continue
-            name = "Sample " + tab + str(int(time.time()))
+            name = "Sample " + tab + str(time.time_ns())
             for k, v in dict(
                 name=name,
                 registration=name,
                 contact="Test person",
-                phone="+971500" + str(int(time.time()))[-6:],
+                phone=f"+97150{i}" + str(time.time_ns())[-6:],
                 address="Demo UAE",
                 capacity="60",
             ).items():
@@ -37,7 +37,7 @@ with sync_playwright() as pw:
             if not i:
                 f.locator('[name="species"]').fill("Goats")
             f.locator('[name="materials"]').first.check()
-            f.locator('button[type="submit"]').click()
+            action(p, f.locator('button[type="submit"]'), "facility")
             row = p.locator(".site-review").filter(has_text=name)
             expect(row).to_contain_text("Pending review")
             assert not row.locator("select").count()
