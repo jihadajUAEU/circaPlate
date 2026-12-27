@@ -436,6 +436,7 @@ export default function Workspace() {
   const [demoRole, setDemoRole] = useState("demo"), [demoPartner, setDemoPartner] = useState("shelter-a");
   const [submitted, setSubmitted] = useState(null);
   const [dupPrompt, setDupPrompt] = useState(null);
+  const [showPin, setShowPin] = useState(false);
   const [pinState, setPinState] = useState({checked: false, required: false, authenticated: true, label: null});
   const lock = useRef(false), retry = useRef({});
   const generation = useRef(0), loaded = useRef(0), checked = useRef(0);
@@ -486,7 +487,7 @@ export default function Workspace() {
     fetch("/api/auth/status", {cache: "no-store", credentials: "same-origin"})
       .then(r => (r.ok ? r.json() : null))
       .then(data => {
-        if (data) setPinState({checked: true, required: !!data.required, authenticated: !!data.authenticated, label: data.label || null});
+        if (data) setPinState({...data, checked: true, required: !!data.required, authenticated: !!data.authenticated, label: data.label || null});
         else setPinState(prev => ({...prev, checked: true}));
       })
       .catch(() => setPinState(prev => ({...prev, checked: true})));
@@ -628,8 +629,13 @@ export default function Workspace() {
 
   async function lockWorkspace() {
     try {
-      await fetch("/api/auth/logout", {method: "POST", credentials: "same-origin"});
-    } catch {}
+      const res = await fetch("/api/auth/logout", {method: "POST", credentials: "same-origin"});
+      if (!res.ok) throw new Error();
+    } catch { setError(t("Could not sign out", "تعذر تسجيل الخروج")); return; }
+    if (!pinState.required) {
+      setPinState(prev => ({...prev, authenticated: false, label: null}));
+      return;
+    }
     setW(null);
     setError("");
     setPinState({checked: true, required: true, authenticated: false, label: null});
@@ -706,6 +712,23 @@ export default function Workspace() {
               {ar ? "EN" : "عربي"}
             </Button>
 
+            {pinState.available && !pinState.required && (
+              <Button type="button" className="btn-ghost quota-pin"
+                onClick={pinState.authenticated ? lockWorkspace : () => setShowPin(true)}
+                title={pinState.authenticated ? t("Sign out", "خروج") : t("Use evaluation PIN", "استخدم رمز التقييم")}>
+                <Lock size={14}/> {pinState.authenticated ? t("Sign out", "خروج") : t("PIN", "رمز")}
+              </Button>
+            )}
+            {showPin && (
+              <dialog className="quota-dialog" ref={el => { if (el && !el.open) el.showModal(); }}
+                onCancel={() => setShowPin(false)}>
+                <PinGate ar={ar} setAr={setAr} limit={pinState.pin_limit} onCancel={() => setShowPin(false)}
+                  onUnlocked={label => {
+                    setPinState(prev => ({...prev, authenticated: true, label}));
+                    setShowPin(false);
+                  }}/>
+              </dialog>
+            )}
             {pinState.required && pinState.authenticated && (
               <Button
                 type="button"

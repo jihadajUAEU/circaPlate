@@ -1215,3 +1215,8 @@ dialog.modal-dialog::backdrop {
   gap: 8px;
   font-size: 13px;
 }
+
+dialog.quota-dialog { margin: auto; padding: 0; border: none; border-radius: 14px; color: var(--ink); width: min(400px, 94vw); white-space: normal; }
+.quota-dialog::backdrop { background: rgb(10 25 47 / 55%); }
+.quota-dialog .pin-shell { min-height: 0; padding: 0; }
+.topbar-right .quota-pin { display: inline-flex; padding-inline: 7px; gap: 4px; }

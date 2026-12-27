@@ -84,7 +84,7 @@ def match_pin(candidate: str) -> Optional[str]:
         return None
     candidate = candidate.strip()
     for code, label in configured_pins().items():
-        if hmac.compare_digest(candidate, code):
+        if hmac.compare_digest(candidate.encode(), code.encode()):
             return label
     return None
 
@@ -147,7 +147,7 @@ def authenticate_request(request: Request) -> Optional[str]:
     """Check signed HttpOnly cookie first, then optional X-Access-Pin header."""
     cookie_token = request.cookies.get(SESSION_COOKIE, "")
     label = verify_session_token(cookie_token)
-    if label:
+    if label and label in configured_pins().values():
         return label
     header_pin = request.headers.get("x-access-pin", "")
     if header_pin:

@@ -409,6 +409,28 @@ class TestOperations(unittest.TestCase):
             self.c.post("/api/auth/logout")
             self.assertFalse(self.c.get("/api/auth/status").json()["authenticated"])
 
+    def test_optional_pin_pools(self):
+        from app.main import reserve_demo_ai
+        from types import SimpleNamespace
+        with patch.dict(os.environ, ACCESS_PIN="123456", ACCESS_PIN_REQUIRED="0",
+                        DEMO_AI_DAILY_REQUESTS="20", PIN_AI_DAILY_REQUESTS="100"):
+            self.assertEqual(self.c.get("/api/workspace").status_code, 200)
+            self.assertEqual(self.c.get("/api/auth/status").json()["daily_limit"], 20)
+            self.c.portal.call(reserve_demo_ai, "demo:sample", 20)
+            def exhausted():
+                r = self.c.post("/api/extract", data={"note":"sample"})
+                self.assertEqual(r.status_code, 429)
+                self.assertIn("Daily demo", r.text)
+            exhausted()
+            self.assertEqual(self.c.post("/api/auth/pin", json={"pin":"123456"}).status_code, 200)
+            self.assertEqual(self.c.get("/api/auth/status").json()["daily_limit"], 100)
+            req = SimpleNamespace(state=SimpleNamespace(pin_label="judge"))
+            self.c.portal.call(reserve_demo_ai, "demo:other", 100, req)
+            exhausted()
+            self.c.post("/api/auth/logout")
+            self.assertEqual(self.c.get("/api/auth/status").json()["daily_limit"], 20)
+            exhausted()
+
     def test_pin_throttle(self):
         from app.security import TieredRateLimiter
         with patch.dict(os.environ, ACCESS_PIN="123456", ACCESS_PIN_REQUIRED="1", RATE_LIMIT_DISABLED="0"), \

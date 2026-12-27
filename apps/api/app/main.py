@@ -32,6 +32,7 @@ from app.security import (
     authenticate_request,
     create_session_token,
     is_pin_required,
+    configured_pins,
     match_pin,
     session_ttl_seconds,
 )
@@ -85,15 +86,17 @@ class PinSubmission(BaseModel):
 async def auth_status(request: Request, response: Response):
     response.headers["Cache-Control"] = "no-store"
     required = is_pin_required()
-    label = authenticate_request(request) if required else None
-    return {"required": required, "authenticated": (not required) or bool(label), "label": label}
+    label = authenticate_request(request)
+    return {"required": required, "available": bool(configured_pins()),
+            "authenticated": bool(label), "label": label,
+            "daily_limit": daily_limit(label), "pin_limit": daily_limit(True)}
 
 
 @app.post("/api/auth/pin")
 async def auth_pin(body: PinSubmission, request: Request, response: Response):
     response.headers["Cache-Control"] = "no-store"
-    if not is_pin_required():
-        return {"authenticated": True, "label": "open"}
+    if not configured_pins():
+        raise HTTPException(403, "PIN access unavailable")
     label = match_pin(body.pin)
     if not label:
         raise HTTPException(401, "Invalid PIN")
@@ -235,13 +238,23 @@ async def health():
                 extraction=s.has_azure_openai, messaging=s.whatsapp_provider)
 
 
+def daily_limit(label):
+    public = int(os.getenv("DEMO_AI_DAILY_REQUESTS", "20"))
+    if public <= 0 or not label:
+        return max(0, public)
+    return max(0, int(os.getenv("PIN_AI_DAILY_REQUESTS", "100")))
+
+
 async def reserve_demo_ai(key, units=1, request: Request | None = None):
     # Authentication and burst limits must not bypass the daily spending guard.
     if not key.startswith("demo:"):
         return
     now = int(time.time())
-    limit = int(os.getenv("DEMO_AI_DAILY_REQUESTS", "20"))
-    async with ledger.lock("limits:demo-ai", now) as limits:
+    label = getattr(request.state, "pin_label", None) if request else None
+    limit = daily_limit(label)
+    # Share one daily allowance across all PIN sessions, independent of workspace role.
+    bucket = "limits:demo-ai:pin" if label else "limits:demo-ai"
+    async with ledger.lock(bucket, now) as limits:
         if limits.get("day") != now // 86400:
             limits.update(day=now // 86400, used=0)
         if limits["used"] + units > limit:

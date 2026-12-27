@@ -4,7 +4,7 @@ import Link from "next/link";
 import {Leaf, Lock} from "lucide-react";
 import {Button} from "./ui/button";
 
-export function PinGate({ar, setAr, onUnlocked}) {
+export function PinGate({ar, setAr, onUnlocked, onCancel, limit}) {
   const t = (en, arabic) => (ar ? arabic : en);
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
@@ -72,7 +72,7 @@ export function PinGate({ar, setAr, onUnlocked}) {
         </div>
         <h1>{t("Enter Access PIN", "أدخل رمز الدخول")}</h1>
         <p className="pin-sub">
-          {t(
+          {onCancel ? t(`Use your PIN to share the daily pool of ${limit} AI requests.`, `استخدم رمزك للوصول إلى الحصة المشتركة البالغة ${limit} طلب ذكاء اصطناعي يومياً.`) : t(
             "Enter your evaluation PIN to unlock the CircaPlate operations workspace and AI agents.",
             "أدخل رمز التقييم لفتح مساحة عمل عمليات سيركابليت ووكلاء الذكاء الاصطناعي.",
           )}
@@ -113,13 +113,13 @@ export function PinGate({ar, setAr, onUnlocked}) {
           )}
 
           <Button type="submit" variant="primary" className="pin-submit" disabled={busy || !pin.trim()}>
-            {busy ? t("Verifying…", "جارٍ التحقق…") : t("Unlock Workspace", "فتح مساحة العمل")}
+            {busy ? t("Verifying…", "جارٍ التحقق…") : onCancel ? t("Use PIN", "استخدام الرمز") : t("Unlock Workspace", "فتح مساحة العمل")}
           </Button>
         </form>
 
         <div className="pin-footer">
           <small>{t("Session stays unlocked for 7 days on this browser.", "تبقى الجلسة مفتوحة لمدة 7 أيام في هذا المتصفح.")}</small>
-          <Link href="/play">{t("Or try AI Rescue Game", "أو جرّب لعبة الإنقاذ")} {t("→", "←")}</Link>
+          {onCancel ? <Button type="button" disabled={busy} onClick={onCancel}>{t("Cancel", "إلغاء")}</Button> : <Link href="/play">{t("Or try AI Rescue Game", "أو جرّب لعبة الإنقاذ")} {t("→", "←")}</Link>}
         </div>
       </div>
     </div>
