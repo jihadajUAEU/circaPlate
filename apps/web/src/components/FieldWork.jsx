@@ -85,6 +85,56 @@ function OfferCard({ctx: {t, act}, b, l}) {
   );
 }
 
+function ArrivingCard({ctx: {w, t, act}, b, l}) {
+  const expectedKg = kg(sum(l));
+  const [weight, setWeight] = useState(expectedKg);
+  const [signature, setSignature] = useState("");
+  const isArriving = l.status === "picked";
+  const valid = Number(weight) >= 0 && Number(weight) <= Number(expectedKg);
+
+  return (
+    <section style={{marginBottom: 0}}>
+      <div className="bar">
+        <span className="lot-status-inline">
+          <i className={`dot ${isArriving ? "ok" : "warn"}`}/>
+          {isArriving
+            ? `${t("Arriving · ETA", "في الطريق · الوصول")} ${time(l.collected + 60 * l.eta, w.settings.timezone, t)}`
+            : t("Awaiting Kitchen Pickup", "بانتظار الجمع من المطبخ")}
+        </span>
+        <small style={{margin: 0}}>{expectedKg} {t("kg", "كغ")}</small>
+      </div>
+
+      <h2 style={{marginTop: 10}}>{localName(b.site, t)}</h2>
+      <small>{Object.entries(l.split).filter(([, g]) => g).map(([i, g]) => `${localName(b.lots[i]?.name, t)} (${kg(g)} ${t("kg", "كغ")})`).join(", ")}</small>
+
+      {isArriving && (
+        <div style={{marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--line)"}}>
+          <div className="fields">
+            <label style={{margin: 0}}>
+              {t("Received weight (kg)", "الوزن المستلم (كغ)")}
+              <input type="number" step="0.001" min="0" max={expectedKg} value={weight} onChange={e => setWeight(e.target.value)}/>
+            </label>
+            <label style={{margin: 0}}>
+              {t("Your name to sign (optional)", "اسمك للتوقيع (اختياري)")}
+              <input maxLength={80} value={signature} onChange={e => setSignature(e.target.value)}/>
+            </label>
+          </div>
+          <div className="actions">
+            <Button
+              type="button"
+              variant="primary"
+              disabled={weight === "" || !valid}
+              onClick={() => act("receive", {batch: b.id, leg: l.id, grams: Math.round(Number(weight) * 1000), signature: signature.trim(), note: ""})}
+            >
+              {t("Confirm Receipt & Sign", "تأكيد الاستلام والتوقيع")} · {weight} {t("kg", "كغ")}
+            </Button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function PartnerDesk({ctx}) {
   const {w, t, act} = ctx;
   const site = w.partners[0];
@@ -152,21 +202,7 @@ export function PartnerDesk({ctx}) {
         l.status === "offered" ? (
           <OfferCard key={l.id} ctx={ctx} l={l} b={b}/>
         ) : ["booked", "accepted", "picked"].includes(l.status) ? (
-          <section key={l.id} style={{marginBottom: 0}}>
-            <div className="bar">
-              <div>
-                <strong>{localName(b.site, t)} · {kg(sum(l))} {t("kg", "كغ")}</strong>
-                <small>
-                  {l.status === "picked"
-                    ? `${t("In transit · ETA", "في الطريق · الوصول")} ${time(l.collected + 60 * l.eta, w.settings.timezone, t)}`
-                    : t("Awaiting pickup", "بانتظار الجمع")}
-                </small>
-              </div>
-              <Link prefetch={false} className="button" href={"/rescues/" + b.id}>
-                {l.status === "picked" ? t("Confirm Receipt", "تأكيد الاستلام") : t("View Delivery", "عرض التسليم")}
-              </Link>
-            </div>
-          </section>
+          <ArrivingCard key={l.id} ctx={ctx} l={l} b={b}/>
         ) : null
       )}
 

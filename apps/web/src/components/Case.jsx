@@ -280,12 +280,18 @@ export default function Case({ctx}) {
   }
 
   const hasMixedSplit = review && can("split_review") && b.lots.length >= 2 && b.lots.filter((_, i) => !b.eligible[i]).length === 1;
+  const isChef = w.role === "chef";
+  const isRecipient = w.role === "recipient";
+  const isSupervisor = w.role === "supervisor";
+  const isDispatch = w.role === "operations";
+  const showSafetyControls = !isChef && !isRecipient && !isDispatch;
+  const showDispatchControls = !isChef && !isRecipient && !isSupervisor;
 
   return (
     <div className="case-shell">
-      {!inline && <Link prefetch={false} href="/" style={{fontSize: 13, color: "var(--muted)"}}>← {t("Operations", "العمليات")}</Link>}
+      {!inline && <Link prefetch={false} href={isChef ? "/rescues" : "/"} style={{fontSize: 13, color: "var(--muted)"}}>← {isChef ? t("My Submissions", "طلباتي") : t("Back", "رجوع")}</Link>}
 
-      {/* Clean Title Block with quiet overflow menu */}
+      {/* Clean Title Block with role-scoped overflow menu */}
       <div className="case-header">
         <div>
           <small style={{margin: 0}}>
@@ -294,7 +300,7 @@ export default function Case({ctx}) {
           <h1>{localName(b.site, t)}</h1>
         </div>
 
-        {(active || b.status === "completed") && (can("pause") || can("resume") || can("cancel") || can("recall")) && (
+        {!isChef && !isRecipient && (active || b.status === "completed") && (can("pause") || can("resume") || can("cancel") || can("recall")) && (
           <details className="overflow-menu">
             <summary>{t("More ▾", "المزيد ▾")}</summary>
             <div className="overflow-popover">
@@ -308,12 +314,12 @@ export default function Case({ctx}) {
                   {t("Resume rescue", "استئناف الطلب")}
                 </button>
               )}
-              {active && b.legs.every(l => ["accepted", "offered", "cancelled"].includes(l.status)) && can("cancel") && (
+              {showDispatchControls && active && b.legs.every(l => ["accepted", "offered", "cancelled"].includes(l.status)) && can("cancel") && (
                 <button type="button" onClick={() => promptReason("cancel", t("Cancel rescue", "إلغاء الطلب"), t("Reason", "السبب"))}>
                   {t("Cancel rescue", "إلغاء الطلب")}
                 </button>
               )}
-              {(active || b.status === "completed") && can("recall") && (
+              {showSafetyControls && (active || b.status === "completed") && can("recall") && (
                 <button type="button" className="danger-item" onClick={() => promptReason("recall", t("Recall & stop distribution", "استرجاع وإيقاف التوزيع"), t("Incident reference", "مرجع الحادث"))}>
                   {t("Recall batch…", "استرجاع الدفعة…")}
                 </button>
@@ -326,35 +332,37 @@ export default function Case({ctx}) {
       {b.status === "recalled" && <div className="alert">{t("Recalled — distribution stopped.", "تم الاسترجاع وإيقاف التوزيع.")}</div>}
       {b.status === "paused" && <div className="alert">{t("On hold — supervisor clearance required to resume.", "معلّق — يلزم موافقة المشرف للمتابعة.")}</div>}
 
-      {/* Spacious Flush Hairline Lot List */}
-      <div className="lot-list">
-        {b.lots.map((l, i) => {
-          const ok = b.eligible[i];
-          const issues = b.lot_issues?.[i] || [];
-          return (
-            <div className="lot-row" key={i}>
-              <div style={{minWidth: 0}}>
-                <div>
-                  <strong>{localName(l.name, t)}</strong>{" "}
-                  <span style={{color: "var(--muted)", marginInlineStart: 6}}>{kg(l.grams)} {t("kg", "كغ")}</span>
+      {/* Spacious Flush Hairline Lot List (Hidden for recipient who only sees their delivery leg) */}
+      {!isRecipient && (
+        <div className="lot-list">
+          {b.lots.map((l, i) => {
+            const ok = b.eligible[i];
+            const issues = b.lot_issues?.[i] || [];
+            return (
+              <div className="lot-row" key={i}>
+                <div style={{minWidth: 0}}>
+                  <div>
+                    <strong>{localName(l.name, t)}</strong>{" "}
+                    <span style={{color: "var(--muted)", marginInlineStart: 6}}>{kg(l.grams)} {t("kg", "كغ")}</span>
+                  </div>
+                  <small>
+                    {l.temp ?? "—"} °C · {l.hours ?? "—"}h · {status(l.packaging, t)}
+                    {l.halal ? t(" · Halal", " · حلال") : ""}
+                    {!ok && issues[0] ? ` · ${foodLabel(issues[0].code, t, issues[0].message)}` : ""}
+                  </small>
                 </div>
-                <small>
-                  {l.temp ?? "—"} °C · {l.hours ?? "—"}h · {status(l.packaging, t)}
-                  {l.halal ? t(" · Halal", " · حلال") : ""}
-                  {!ok && issues[0] ? ` · ${foodLabel(issues[0].code, t, issues[0].message)}` : ""}
-                </small>
+                <span className="lot-status-inline">
+                  <i className={`dot ${ok ? "ok" : "warn"}`}/>
+                  {ok ? t("Donate", "تبرع") : t("Hold / Check", "معلق / فحص")}
+                </span>
               </div>
-              <span className="lot-status-inline">
-                <i className={`dot ${ok ? "ok" : "warn"}`}/>
-                {ok ? t("Donate", "تبرع") : t("Hold / Check", "معلق / فحص")}
-              </span>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
 
-      {/* Single Primary Action Surface */}
-      {review && b.agent_eligible && (can("agent_review") || can("review")) && (
+      {/* Single Primary Action Surface — Strictly Scoped by Role */}
+      {showSafetyControls && review && b.agent_eligible && (can("agent_review") || can("review")) && (
         <div className="case-primary-bar">
           <small style={{margin: 0}}>{b.agent_reason || t("All safety checks complete.", "اكتملت فحوص السلامة.")}</small>
           <Button type="button" className="button" onClick={() => act("agent_review", {batch: b.id})}>
@@ -363,16 +371,16 @@ export default function Case({ctx}) {
         </div>
       )}
 
-      {hasMixedSplit && !b.agent_eligible && <Recommended b={b} ctx={ctx}/>}
+      {showSafetyControls && hasMixedSplit && !b.agent_eligible && <Recommended b={b} ctx={ctx}/>}
 
-      {["partial", "unplaced"].includes(b.status) && can("replan") && <DispatchDecision b={b} ctx={ctx} key={w.version}/>}
+      {showDispatchControls && ["partial", "unplaced"].includes(b.status) && can("replan") && <DispatchDecision b={b} ctx={ctx} key={w.version}/>}
 
-      {b.remaining > 0 && active && !["partial", "unplaced"].includes(b.status) && <DispatchSummary b={b} ctx={ctx} prompt={setDialog}/>}
+      {showDispatchControls && b.remaining > 0 && active && !["partial", "unplaced"].includes(b.status) && <DispatchSummary b={b} ctx={ctx} prompt={setDialog}/>}
 
       {/* Active Transport Legs */}
       {activeLegs.length > 0 && (
         <div>
-          <h2 style={{marginBottom: 4}}>{t("Active Deliveries", "التوصيلات النشطة")}</h2>
+          <h2 style={{marginBottom: 4}}>{isRecipient ? t("Your Delivery", "توصيلك") : t("Active Deliveries", "التوصيلات النشطة")}</h2>
           {activeLegs.map(l => <Route key={l.id} ctx={ctx} l={l} b={b} onPrompt={setDialog} onShowQr={openQr}/>)}
         </div>
       )}
@@ -381,8 +389,8 @@ export default function Case({ctx}) {
         <Receipt b={b} t={t} setError={setError}/>
       )}
 
-      {/* Quiet Progressive Disclosures (Zero Features Lost, Zero Visual Clutter) */}
-      {review && (can("review") || can("request_checks")) && (
+      {/* Quiet Progressive Disclosures — Strictly Scoped by Role */}
+      {showSafetyControls && review && (can("review") || can("request_checks")) && (
         <details className="quiet-disclosure" open={!hasMixedSplit && !b.agent_eligible}>
           <summary>{t("Manual lot decisions & kitchen checks", "قرارات فردية وفحوص المطبخ")}</summary>
           {can("review") && (
@@ -436,7 +444,7 @@ export default function Case({ctx}) {
         </details>
       )}
 
-      {batchMessages.length > 0 && (
+      {showDispatchControls && batchMessages.length > 0 && (
         <details className="quiet-disclosure">
           <summary>{t("Partner updates", "تحديثات الشركاء")} ({batchMessages.length})</summary>
           {batchMessages.map((m, i) => (
@@ -449,66 +457,76 @@ export default function Case({ctx}) {
         </details>
       )}
 
-      {ctx.ai && active && ["demo", "admin", "supervisor", "operations"].includes(w.role) && (
+      {ctx.ai && active && (showSafetyControls || showDispatchControls) && (
         <details className="quiet-disclosure">
-          <summary>{t("AI Safety & Dispatch Advisors", "مستشار السلامة والنقل الذكي")}</summary>
-          <div className="agent-card">
-            <div className="bar">
-              <strong><BookOpen size={14} style={{verticalAlign: "-2px", marginInlineEnd: 6}}/>{t("HACCP Food-Safety Advisor", "مستشار سلامة الغذاء")}</strong>
-              <Button type="button" disabled={haccpBusy} onClick={askHaccp}>{haccpBusy ? t("Analyzing…", "جارٍ التحليل…") : t("Advise", "استشارة")}</Button>
-            </div>
-            <div className="note-row">
-              <input value={haccpQ} placeholder={t("Optional safety question…", "سؤال اختياري…")} onChange={e => setHaccpQ(e.target.value)}/>
-            </div>
-            {haccpAdvice && <p style={{marginTop: 10}}>{haccpAdvice.summary}</p>}
-          </div>
-
-          <div className="agent-card">
-            <div className="bar">
-              <strong><Compass size={14} style={{verticalAlign: "-2px", marginInlineEnd: 6}}/>{t("Dispatch Copilot", "مساعد تحسين النقل")}</strong>
-              <Button type="button" disabled={dispatchBusy} onClick={askDispatch}>{dispatchBusy ? t("Simulating…", "جارٍ التحليل…") : t("Analyze routes", "تحليل المسارات")}</Button>
-            </div>
-            <div className="note-row">
-              <input value={dispatchQ} placeholder={t("Optional routing question…", "سؤال اختياري…")} onChange={e => setDispatchQ(e.target.value)}/>
-            </div>
-            {dispatchAdvice && (
-              <div style={{marginTop: 10}}>
-                <p>{dispatchAdvice.diagnosis}</p>
-                {(dispatchAdvice.recommendations || []).map((rec, ri) => (
-                  <div key={ri} style={{marginTop: 8}}>
-                    <strong>{rec.title}</strong>
-                    <small>{rec.rationale}</small>
-                    {rec.action_type === "replan" && rec.suggested_budget_minor != null && can("replan") && b.remaining > 0 && (
-                      <div className="actions">
-                        <Button type="button" className="button" onClick={() => act("replan", {batch: b.id, budget: rec.suggested_budget_minor})}>
-                          {t("Apply budget & replan", "تطبيق الميزانية وإعادة التخطيط")} ({money(rec.suggested_budget_minor, cur)})
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                ))}
+          <summary>
+            {isSupervisor ? t("AI Food-Safety Advisor", "مستشار سلامة الغذاء الذكي")
+              : isDispatch ? t("AI Dispatch Copilot", "مساعد النقل الذكي")
+              : t("AI Safety & Dispatch Advisors", "مستشار السلامة والنقل الذكي")}
+          </summary>
+          {showSafetyControls && (
+            <div className="agent-card">
+              <div className="bar">
+                <strong><BookOpen size={14} style={{verticalAlign: "-2px", marginInlineEnd: 6}}/>{t("HACCP Food-Safety Advisor", "مستشار سلامة الغذاء")}</strong>
+                <Button type="button" disabled={haccpBusy} onClick={askHaccp}>{haccpBusy ? t("Analyzing…", "جارٍ التحليل…") : t("Advise", "استشارة")}</Button>
               </div>
-            )}
-          </div>
+              <div className="note-row">
+                <input value={haccpQ} placeholder={t("Optional safety question…", "سؤال اختياري…")} onChange={e => setHaccpQ(e.target.value)}/>
+              </div>
+              {haccpAdvice && <p style={{marginTop: 10}}>{haccpAdvice.summary}</p>}
+            </div>
+          )}
+
+          {showDispatchControls && (
+            <div className="agent-card">
+              <div className="bar">
+                <strong><Compass size={14} style={{verticalAlign: "-2px", marginInlineEnd: 6}}/>{t("Dispatch Copilot", "مساعد تحسين النقل")}</strong>
+                <Button type="button" disabled={dispatchBusy} onClick={askDispatch}>{dispatchBusy ? t("Simulating…", "جارٍ التحليل…") : t("Analyze routes", "تحليل المسارات")}</Button>
+              </div>
+              <div className="note-row">
+                <input value={dispatchQ} placeholder={t("Optional routing question…", "سؤال اختياري…")} onChange={e => setDispatchQ(e.target.value)}/>
+              </div>
+              {dispatchAdvice && (
+                <div style={{marginTop: 10}}>
+                  <p>{dispatchAdvice.diagnosis}</p>
+                  {(dispatchAdvice.recommendations || []).map((rec, ri) => (
+                    <div key={ri} style={{marginTop: 8}}>
+                      <strong>{rec.title}</strong>
+                      <small>{rec.rationale}</small>
+                      {rec.action_type === "replan" && rec.suggested_budget_minor != null && can("replan") && b.remaining > 0 && (
+                        <div className="actions">
+                          <Button type="button" className="button" onClick={() => act("replan", {batch: b.id, budget: rec.suggested_budget_minor})}>
+                            {t("Apply budget & replan", "تطبيق الميزانية وإعادة التخطيط")} ({money(rec.suggested_budget_minor, cur)})
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </details>
       )}
 
-      <details className="quiet-disclosure">
-        <summary>{t("Photo, compliance & activity log", "الصورة وسجل النشاط")}</summary>
-        {b.photo_url && b.photo_url !== "/demo-rice.jpg" && (
-          <div className="photo-preview" style={{marginBottom: 14, maxWidth: 360}}>
-            <img src={b.photo_url} alt={b.site}/>
-            {b.analysis_summary && <small>{b.analysis_summary}</small>}
-          </div>
-        )}
-        <AgentTimeline batch={b} t={t} tz={tz} running={ctx.busy ? t("Updating…", "جارٍ التحديث…") : null}/>
-        {[...b.events].reverse().map((e, i) => (
-          <div className="event" key={i}>
-            <strong>{status(e.action, t)}</strong> {e.note}
-            <small>{e.actor} · {time(e.at, tz, t)}</small>
-          </div>
-        ))}
-      </details>
+      {!isRecipient && !isChef && (
+        <details className="quiet-disclosure">
+          <summary>{t("Photo, compliance & activity log", "الصورة وسجل النشاط")}</summary>
+          {b.photo_url && b.photo_url !== "/demo-rice.jpg" && (
+            <div className="photo-preview" style={{marginBottom: 14, maxWidth: 360}}>
+              <img src={b.photo_url} alt={b.site}/>
+              {b.analysis_summary && <small>{b.analysis_summary}</small>}
+            </div>
+          )}
+          <AgentTimeline batch={b} t={t} tz={tz} running={ctx.busy ? t("Updating…", "جارٍ التحديث…") : null}/>
+          {[...b.events].reverse().map((e, i) => (
+            <div className="event" key={i}>
+              <strong>{status(e.action, t)}</strong> {e.note}
+              <small>{e.actor} · {time(e.at, tz, t)}</small>
+            </div>
+          ))}
+        </details>
+      )}
 
       <PromptDialog
         open={!!dialog}

@@ -3,9 +3,7 @@ import {useEffect, useState, useRef} from "react";
 import {usePathname, useRouter} from "next/navigation";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import {
-  Leaf, Plus, Eye, EyeOff, KeyRound, Copy, Trash2, Pencil
-} from "lucide-react";
+import {Leaf, Plus, Eye, EyeOff, KeyRound, Copy, Trash2, Pencil} from "lucide-react";
 import {PartnerDesk, MyRuns, localName} from "./FieldWork";
 import {Submitted, ResumeDraft, draftKey} from "./IntakeStatus";
 import {Requests} from "./Requests";
@@ -20,12 +18,36 @@ const Intake = dynamic(() => import("./Intake"), {loading: Pending});
 const Network = dynamic(() => import("./Network").then(m => m.Network), {loading: Pending});
 const Case = dynamic(() => import("./Case"), {loading: Pending});
 
-const TOP_NAV = [
-  {url: "", match: ["", "rescues", "approvals", "dispatch", "messages"], en: "Operations", ar: "العمليات", roles: ["demo", "admin", "supervisor", "operations"]},
-  {url: "network", match: ["network"], en: "Partners", ar: "الشركاء", roles: ["demo", "admin", "operations"]},
-  {url: "esg", match: ["esg", "reports"], en: "Impact", ar: "الأثر", roles: ["demo", "admin", "analyst", "supervisor", "operations"]},
-  {url: "settings", match: ["settings"], en: "Settings", ar: "الإعدادات", roles: ["demo", "admin", "supervisor", "operations", "analyst"]},
-];
+/* Strictly scoped top navigation per role — zero irrelevant tabs */
+function getRoleNav(role) {
+  if (role === "chef") {
+    return [
+      {url: "intake", match: ["intake"], en: "New Surplus", ar: "فائض جديد"},
+      {url: "rescues", match: ["rescues", ""], en: "My Submissions", ar: "طلباتي"},
+    ];
+  }
+  if (role === "supervisor") {
+    return [
+      {url: "", match: ["", "rescues", "approvals"], en: "Safety Queue", ar: "مراجعة السلامة", showCount: true},
+      {url: "esg", match: ["esg", "reports"], en: "Impact", ar: "الأثر"},
+    ];
+  }
+  if (role === "operations") {
+    return [
+      {url: "", match: ["", "rescues", "dispatch", "messages"], en: "Dispatch", ar: "النقل والتوزيع", showCount: true},
+      {url: "network", match: ["network"], en: "Partners", ar: "الشركاء"},
+    ];
+  }
+  if (["recipient", "courier", "analyst"].includes(role)) {
+    return []; /* Single-purpose dedicated screen — zero nav tabs needed */
+  }
+  return [
+    {url: "", match: ["", "rescues", "approvals", "dispatch", "messages"], en: "Operations", ar: "العمليات", showCount: true},
+    {url: "network", match: ["network"], en: "Partners", ar: "الشركاء"},
+    {url: "esg", match: ["esg", "reports"], en: "Impact", ar: "الأثر"},
+    {url: "settings", match: ["settings"], en: "Settings", ar: "الإعدادات"},
+  ];
+}
 
 const ROUTE_ROLES = {
   "": ["demo", "admin", "chef", "supervisor", "operations", "recipient", "courier", "analyst"],
@@ -35,13 +57,13 @@ const ROUTE_ROLES = {
   dispatch: ["demo", "admin", "operations", "courier"],
   network: ["demo", "admin", "operations"],
   messages: ["demo", "admin", "operations", "recipient"],
-  esg: ["demo", "admin", "analyst", "supervisor", "operations"],
-  reports: ["demo", "admin", "analyst", "supervisor", "operations"],
+  esg: ["demo", "admin", "analyst", "supervisor"],
+  reports: ["demo", "admin", "analyst", "supervisor"],
   settings: ["demo", "admin", "chef", "supervisor", "operations", "recipient", "courier", "analyst"],
 };
 
 export const ROLE_META = {
-  demo: {en: "Operations", ar: "العمليات"},
+  demo: {en: "Operations (All)", ar: "كل العمليات"},
   admin: {en: "Admin", ar: "مدير النظام"},
   chef: {en: "Kitchen", ar: "المطبخ"},
   supervisor: {en: "Food Safety", ar: "سلامة الغذاء"},
@@ -51,11 +73,22 @@ export const ROLE_META = {
   analyst: {en: "ESG Analyst", ar: "محلل الأثر"},
 };
 
-const isActionNeeded = b => !terminal.includes(b.status) &&
-  ["review", "correction", "paused", "partial", "unplaced", "discrepancy", "booking_required"].includes(b.status);
+/* Role-specific queue filters so each role ONLY sees batches they can act on */
+function isRoleActionNeeded(b, role) {
+  if (terminal.includes(b.status)) return false;
+  if (role === "supervisor") return ["review", "paused", "discrepancy"].includes(b.status);
+  if (role === "operations") return ["unplaced", "partial", "booking_required"].includes(b.status);
+  if (role === "chef") return b.status === "correction";
+  return ["review", "correction", "paused", "partial", "unplaced", "discrepancy", "booking_required"].includes(b.status);
+}
 
-const isInTransit = b => !terminal.includes(b.status) &&
-  ["awaiting_recipient", "booked", "in_transit"].includes(b.status);
+function isRoleInProgress(b, role) {
+  if (terminal.includes(b.status)) return false;
+  if (role === "supervisor") return !["review", "paused", "discrepancy"].includes(b.status);
+  if (role === "operations") return ["awaiting_recipient", "booked", "in_transit"].includes(b.status);
+  if (role === "chef") return b.status !== "correction";
+  return ["awaiting_recipient", "booked", "in_transit"].includes(b.status);
+}
 
 function formatCountdown(deadline, now, t) {
   const diffMin = Math.round((deadline - now) / 60);
@@ -66,24 +99,29 @@ function formatCountdown(deadline, now, t) {
   return {label: m ? `${h}h ${m}m` : `${h}h`, urgent: false};
 }
 
-function OperationsWorkbench({ctx, initialTab}) {
+function OperationsWorkbench({ctx}) {
   const {w, t, section} = ctx;
+  const role = w.role;
   const rows = w.batches || [];
-  const [bucket, setBucket] = useState(initialTab || "action");
+  const [bucket, setBucket] = useState(role === "chef" ? "all" : "action");
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState("");
 
   useEffect(() => {
     if (section === "approvals") setBucket("action");
-    else if (section === "dispatch") setBucket("transit");
-    else if (section === "rescues") setBucket("all");
-  }, [section]);
+    else if (section === "dispatch") setBucket(role === "operations" ? "action" : "transit");
+    else if (section === "rescues" && role === "chef") setBucket("all");
+  }, [section, role]);
 
-  const activeRows = rows.filter(b => !terminal.includes(b.status));
-  const actionRows = activeRows.filter(isActionNeeded);
-  const transitRows = activeRows.filter(isInTransit);
+  const roleRows = role === "operations"
+    ? rows.filter(b => !["review", "correction"].includes(b.status))
+    : rows;
 
-  const visible = (bucket === "action" ? actionRows : bucket === "transit" ? transitRows : rows)
+  const activeRows = roleRows.filter(b => !terminal.includes(b.status));
+  const actionRows = activeRows.filter(b => isRoleActionNeeded(b, role));
+  const transitRows = activeRows.filter(b => isRoleInProgress(b, role));
+
+  const visible = (bucket === "action" ? actionRows : bucket === "transit" ? transitRows : roleRows)
     .filter(b => {
       const q = search.trim().toLowerCase();
       if (!q) return true;
@@ -93,19 +131,33 @@ function OperationsWorkbench({ctx, initialTab}) {
 
   const selected = visible.find(b => b.id === selectedId) || visible[0] || null;
 
+  const actionTabLabel = role === "supervisor"
+    ? t("Needs Review", "بحاجة لمراجعة")
+    : role === "operations"
+      ? t("Needs Routing", "بحاجة لتوجيه")
+      : role === "chef"
+        ? t("Needs Check", "بحاجة لفحص")
+        : t("Needs Action", "بحاجة لإجراء");
+
+  const transitTabLabel = role === "supervisor"
+    ? t("Released", "تم الإفراج")
+    : role === "chef"
+      ? t("Active", "نشط")
+      : t("In Transit", "في الطريق");
+
   return (
     <div>
       {ctx.can("answer_checks") && <Requests ctx={ctx}/>}
       <div className="ops-toolbar">
         <div className="segmented" role="group" aria-label={t("Filter queue", "تصفية القائمة")}>
           <button type="button" aria-pressed={bucket === "action"} onClick={() => setBucket("action")}>
-            {t("Needs Action", "بحاجة لإجراء")} · {actionRows.length}
+            {actionTabLabel} · {actionRows.length}
           </button>
           <button type="button" aria-pressed={bucket === "transit"} onClick={() => setBucket("transit")}>
-            {t("In Transit", "في الطريق")} · {transitRows.length}
+            {transitTabLabel} · {transitRows.length}
           </button>
           <button type="button" aria-pressed={bucket === "all"} onClick={() => setBucket("all")}>
-            {t("All", "الكل")} · {rows.length}
+            {t("All", "الكل")} · {roleRows.length}
           </button>
         </div>
         <input
@@ -119,7 +171,13 @@ function OperationsWorkbench({ctx, initialTab}) {
 
       {!visible.length ? (
         <section className="empty">
-          <p>{t("No pending rescues in this view.", "لا توجد طلبات معلقة في هذا العرض.")}</p>
+          <p>
+            {role === "supervisor"
+              ? t("No batches awaiting safety review.", "لا توجد دفعات بانتظار مراجعة السلامة.")
+              : role === "operations"
+                ? t("No batches awaiting routing or booking.", "لا توجد دفعات بانتظار التوجيه أو الحجز.")
+                : t("No pending rescues in this view.", "لا توجد طلبات معلقة في هذا العرض.")}
+          </p>
           {ctx.can("submit") && (
             <Link prefetch={false} className="button empty-state-btn" href="/intake">
               <Plus size={15}/> {t("New Surplus", "فائض جديد")}
@@ -131,7 +189,7 @@ function OperationsWorkbench({ctx, initialTab}) {
           <div className="ops-list" aria-label={t("Rescue queue", "قائمة الطلبات")}>
             {visible.map(b => {
               const cd = formatCountdown(b.deadline, w.now, t);
-              const needsAct = isActionNeeded(b);
+              const needsAct = isRoleActionNeeded(b, role);
               const dotClass = cd.urgent && needsAct ? "err" : needsAct ? "warn" : "ok";
               const dishTitle = localName(b.lots[0]?.name || b.site, t) + (b.lots.length > 1 ? ` +${b.lots.length - 1}` : "");
               return (
@@ -270,14 +328,10 @@ function SettingsView({ctx, health, changeKey}) {
   function startEditKitchen(k) {
     setEditingKitchenId(k.id);
     setKForm({
-      name: k.name || "",
-      address: k.address || "",
-      lat: k.lat ?? 25.2425,
-      lng: k.lng ?? 55.3412,
-      budget: (k.budget || 0) / 100,
-      minutes: k.minutes || 45,
-      halal_default: !!k.halal_default,
-      resale_default: !!k.resale_default,
+      name: k.name || "", address: k.address || "",
+      lat: k.lat ?? 25.2425, lng: k.lng ?? 55.3412,
+      budget: (k.budget || 0) / 100, minutes: k.minutes || 45,
+      halal_default: !!k.halal_default, resale_default: !!k.resale_default,
     });
   }
 
@@ -286,31 +340,21 @@ function SettingsView({ctx, health, changeKey}) {
     const res = await act("kitchen", {
       id: editingKitchenId || undefined,
       kitchen: {
-        name: kForm.name,
-        address: kForm.address,
-        lat: Number(kForm.lat),
-        lng: Number(kForm.lng),
-        budget: Math.round(Number(kForm.budget) * 100),
-        minutes: Number(kForm.minutes),
-        halal_default: !!kForm.halal_default,
-        resale_default: !!kForm.resale_default,
+        name: kForm.name, address: kForm.address,
+        lat: Number(kForm.lat), lng: Number(kForm.lng),
+        budget: Math.round(Number(kForm.budget) * 100), minutes: Number(kForm.minutes),
+        halal_default: !!kForm.halal_default, resale_default: !!kForm.resale_default,
       },
     });
-    if (res) {
-      setEditingKitchenId(null);
-      setKForm(emptyKitchen);
-    }
+    if (res) { setEditingKitchenId(null); setKForm(emptyKitchen); }
   }
 
   async function saveSettings(e) {
     e.preventDefault();
     await act("settings", {
       settings: {
-        city: sForm.city,
-        currency: sForm.currency.toUpperCase(),
-        timezone: sForm.timezone,
-        lat: Number(sForm.lat),
-        lng: Number(sForm.lng),
+        city: sForm.city, currency: sForm.currency.toUpperCase(), timezone: sForm.timezone,
+        lat: Number(sForm.lat), lng: Number(sForm.lng),
         auto_approve_eligible: sForm.auto_approve_eligible !== false,
       },
     });
@@ -319,11 +363,7 @@ function SettingsView({ctx, health, changeKey}) {
   async function createMember(e) {
     e.preventDefault();
     const res = await act("member", {name: memberName, role: memberRole, partner: memberRole === "recipient" ? memberPartner : ""});
-    if (res?.api_key) {
-      setNewKeyResult(res);
-      setMemberName("");
-      setCopied(false);
-    }
+    if (res?.api_key) { setNewKeyResult(res); setMemberName(""); setCopied(false); }
   }
 
   return (
@@ -605,7 +645,7 @@ export default function Workspace() {
     }
     load();
     if (nextRole === "chef") router.push("/intake");
-    else if (nextRole === "recipient" || nextRole === "courier") router.push("/");
+    else if (["recipient", "courier", "analyst", "supervisor", "operations"].includes(nextRole)) router.push("/");
     else if (section && ROUTE_ROLES[section] && !ROUTE_ROLES[section].includes(nextRole)) router.push("/");
   }
 
@@ -621,19 +661,19 @@ export default function Workspace() {
 
   const allowedRoles = ROUTE_ROLES[section];
   const blocked = w && allowedRoles && (section === "intake" ? !can("submit") : !allowedRoles.includes(w.role));
-  const isFieldRole = w && ["chef", "recipient", "courier"].includes(w.role);
-  const visibleNav = isFieldRole ? [] : TOP_NAV.filter(item => w && item.roles.includes(w.role));
-  const actionCount = w?.batches?.filter(isActionNeeded).length || 0;
+  const visibleNav = w ? getRoleNav(w.role) : [];
+  const actionCount = w ? (w.batches || []).filter(b => isRoleActionNeeded(b, w.role)).length : 0;
   const currentBatch = id && w?.batches?.find(b => b.id === id);
   const original = dupPrompt && w?.batches.find(b => dupPrompt.message.includes(b.id));
   const tz = w?.settings?.timezone || "Asia/Dubai";
+  const showHeaderCta = w && can("submit") && w.role !== "chef" && section !== "intake";
 
   function renderMainView() {
     if (blocked) {
       return (
         <section role="alert">
           <h2>{t("Unavailable for this role", "غير متاح لهذا الدور")}</h2>
-          <div className="actions"><Link prefetch={false} className="button" href="/">{t("Back to Operations", "العودة للعمليات")}</Link></div>
+          <div className="actions"><Link prefetch={false} className="button" href="/">{t("Return home", "العودة للرئيسية")}</Link></div>
         </section>
       );
     }
@@ -662,7 +702,7 @@ export default function Workspace() {
       <header className="topbar">
         <div className="topbar-inner">
           <div className="topbar-left">
-            <Link prefetch={false} className="brand-link" href="/">
+            <Link prefetch={false} className="brand-link" href={w?.role === "chef" ? "/intake" : "/"}>
               <span className="brand-mark"><Leaf size={13}/></span>
               <span>CircaPlate</span>
             </Link>
@@ -681,7 +721,7 @@ export default function Workspace() {
                       aria-current={isCurrent ? "page" : undefined}
                     >
                       <span>{t(item.en, item.ar)}</span>
-                      {item.url === "" && actionCount > 0 && <span className="nav-count">{actionCount}</span>}
+                      {item.showCount && actionCount > 0 && <span className="nav-count">{actionCount}</span>}
                     </Link>
                   );
                 })}
@@ -690,7 +730,7 @@ export default function Workspace() {
           </div>
 
           <div className="topbar-right">
-            {w && can("submit") && section !== "intake" && (
+            {showHeaderCta && (
               <Link prefetch={false} className="button" href="/intake">
                 <Plus size={15}/> {t("New Surplus", "فائض جديد")}
               </Link>
@@ -744,7 +784,7 @@ export default function Workspace() {
 
         {w ? (
           <fieldset disabled={busy}>
-            {!section && can("submit") && <ResumeDraft w={w} t={t}/>}
+            {!section && can("submit") && w.role !== "chef" && <ResumeDraft w={w} t={t}/>}
             {renderMainView()}
           </fieldset>
         ) : !error && <Pending/>}
