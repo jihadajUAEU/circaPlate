@@ -1,4 +1,4 @@
-"""CircaPlate operations API. Demo sessions never write to a live ledger."""
+"""SaveEveryBite operations API. Demo sessions never write to a live ledger."""
 import copy
 import json
 import os
@@ -51,7 +51,7 @@ async def lifespan(app):
 _pin_mode = is_pin_required()
 app = FastAPI(
     lifespan=lifespan,
-    title="CircaPlate operations",
+    title="SaveEveryBite operations",
     version="2.0",
     docs_url=None if _pin_mode else "/docs",
     redoc_url=None if _pin_mode else "/redoc",
@@ -990,7 +990,7 @@ async def report(bid: str, request: Request):
         pdf = Canvas(stream)
         pdf.setFillColorRGB(.08, .23, .55)
         pdf.setFont("Helvetica-Bold", 21)
-        pdf.drawString(48, 765, "CircaPlate   /   "+("SIMULATION" if w["demo"] else "Receipt report"))
+        pdf.drawString(48, 765, "SaveEveryBite   /   "+("SIMULATION" if w["demo"] else "Receipt report"))
         pdf.setFont("Helvetica", 13)
         lines = [bid, "Impact by tier / confirmed receipts only", "Reported, kg     "+str(m["total"]/1000),
                  "Tier 1 / Donation receipts, kg     "+str(m["donated"]/1000),

@@ -53,7 +53,7 @@ export function PinGate({ar, setAr, onUnlocked, onCancel, limit}) {
         <div className="bar" style={{marginBottom: 20}}>
           <span className="brand-link" style={{padding: 0}}>
             <span className="brand-mark"><Leaf size={13}/></span>
-            <span>CircaPlate</span>
+            <span>SaveEvery<span className="brand-bite">Bite</span></span>
           </span>
           <Button
             type="button"
@@ -73,8 +73,8 @@ export function PinGate({ar, setAr, onUnlocked, onCancel, limit}) {
         <h1>{t("Enter Access PIN", "أدخل رمز الدخول")}</h1>
         <p className="pin-sub">
           {onCancel ? t(`Use your PIN to share the daily pool of ${limit} AI requests.`, `استخدم رمزك للوصول إلى الحصة المشتركة البالغة ${limit} طلب ذكاء اصطناعي يومياً.`) : t(
-            "Enter your evaluation PIN to unlock the CircaPlate operations workspace and AI agents.",
-            "أدخل رمز التقييم لفتح مساحة عمل عمليات سيركابليت ووكلاء الذكاء الاصطناعي.",
+            "Enter your evaluation PIN to unlock the SaveEveryBite operations workspace and AI agents.",
+            "أدخل رمز التقييم لفتح مساحة عمل عمليات SaveEveryBite ووكلاء الذكاء الاصطناعي.",
           )}
         </p>
 

@@ -78,7 +78,7 @@ def pdf_report(data, demo, period, carbon, value):
                 pdf.showPage()
             pdf.setFillColorRGB(.08,.23,.55)
             pdf.setFont("Helvetica-Bold",19)
-            pdf.drawString(40,780,"CircaPlate  /  Impact"+("  /  SIMULATION" if demo else ""))
+            pdf.drawString(40,780,"SaveEveryBite  /  Impact"+("  /  SIMULATION" if demo else ""))
             pdf.setFont("Helvetica",11)
         pdf.drawString(40,735-22*(i%30),line)
     pdf.save()

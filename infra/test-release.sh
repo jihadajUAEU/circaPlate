@@ -23,7 +23,7 @@ cat >"$dir/curl" <<'CURL'
 #!/bin/bash
 case "$*" in
   *api/health*) printf '{"version":2,"database":"PostgreSQL","release":"%s"}' "$TEST_TAG";;
-  *) echo 'CircaPlate · Food rescue';;
+  *) echo 'SaveEveryBite · Food Rescue Operations';;
 esac
 CURL
 chmod +x "$dir"/{curl,az}

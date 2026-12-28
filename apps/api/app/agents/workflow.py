@@ -305,7 +305,7 @@ def run_safety_agent(w, b, now, *, plan_routes=None):
     for lot in b["lots"]:
         lot["decision"] = "release"
     log(b, now, "decisions_recorded",
-        "Auto-released using CircaPlate recorded checks",
+        "Auto-released using SaveEveryBite recorded checks",
         actor="Food Safety Agent")
     (plan_routes or allocate)(w, b, now)
 

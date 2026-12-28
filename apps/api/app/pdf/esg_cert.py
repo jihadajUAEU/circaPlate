@@ -60,7 +60,7 @@ def generate_esg_pdf_bytes(batch: RescueBatchState, verify_url: str) -> bytes:
 
     c.setFillColor(colors.white)
     c.setFont("Helvetica-Bold", 20)
-    c.drawString(18 * mm, h - 17 * mm, "CircaPlate AI")
+    c.drawString(18 * mm, h - 17 * mm, "SaveEveryBite")
     c.setFont("Helvetica", 10)
     c.drawString(18 * mm, h - 24 * mm, "VERIFIED SCOPE 3 ESG & ZERO-LANDFILL RESCUE CERTIFICATE")
     c.setFont("Helvetica", 8.5)

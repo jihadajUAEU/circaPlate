@@ -25,7 +25,7 @@ def summary(w, b):
 def render(s):
     stream = BytesIO()
     pdf = Canvas(stream, pagesize=(595,842))
-    pdf.setTitle("CircaPlate | Simulation | "+s["original"])
+    pdf.setTitle("SaveEveryBite | Simulation | "+s["original"])
     def label(x,y,msg,size=11,color="#142748",bold=False):
         pdf.setFillColor(color)
         pdf.setFont("Helvetica-Bold" if bold else "Helvetica",size)
@@ -36,7 +36,7 @@ def render(s):
     def kg(g):
         return f"{g/1000:g} kg"
     box(28,693,539,120,"#102447")
-    label(48,784,"CircaPlate AI    /    SIMULATED RESCUE",11,"#ffbd52",True)
+    label(48,784,"SaveEveryBite    /    SIMULATED RESCUE",11,"#ffbd52",True)
     label(48,742,"Rescue impact report",27,"#ffffff",True)
     label(48,714,"Original and linked records    "+"   /   ".join(s["links"]),10,"#d7e4fa")
     for i,(name,value) in enumerate([("Original surplus",kg(s["total"])),("Confirmed receipts",kg(s["received"])),("Meal equivalents",s["meals"])]):

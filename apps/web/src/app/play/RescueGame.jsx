@@ -57,7 +57,7 @@ export function RescueGame({start}) {
     return () => window.removeEventListener("popstate", restore);
   }, [start]);
   useEffect(() => {
-    document.title = scene.name + " · CircaPlate Agentic Rescue";
+    document.title = scene.name + " · SaveEveryBite Agentic Rescue";
     heading.current.focus({preventScroll:true});
     window.scrollTo({top:0, behavior:"instant"});
   }, [scene]);
@@ -73,7 +73,7 @@ export function RescueGame({start}) {
     <div className="game-canvas">
       <header className="game-mast">
         <a href="/play?mode=guided" onClick={home ? e => {e.preventDefault(); choose(1);} : undefined}
-          aria-label="CircaPlate missions"><Leaf/>CircaPlate</a>
+          aria-label="SaveEveryBite missions"><Leaf/>SaveEveryBite</a>
         <a href="/play">AI rescue</a>
         <span>Replay</span><b>{scene.mission}</b>
       </header>

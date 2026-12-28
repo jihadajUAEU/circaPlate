@@ -146,7 +146,7 @@ export default function FoodRescue() {
   const refusal=runs.some(r=>r.input.override);
   return <main className="food-run" lang="en" dir="ltr" data-run-step={step} data-playing={!!messages&&playing&&!panel}>
     <div className="run-shell">
-      <header><a className="run-brand" href="/play"><Leaf/>CircaPlate</a><span className="run-tag">Simulation</span>
+      <header><a className="run-brand" href="/play"><Leaf/>SaveEveryBite</a><span className="run-tag">Simulation</span>
         <button type="button" className="run-text" aria-label="Meet the agents" onClick={()=>open("Meet the agents")}>{step==="start"?"Meet the agents":"Agents"}</button>
         {step!=="start"&&<button type="button" className="run-text" onClick={()=>open("Restart the rescue?")}><RotateCcw/> Restart</button>}</header>
       <div className="run-body">

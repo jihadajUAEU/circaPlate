@@ -64,7 +64,7 @@ export function LiveRescue({initialScenario,language}){
     return ()=>{clearTimeout(timer);controller.abort()};
   },[ready,ar,scenario]);
   return <main dir={ar?"rtl":"ltr"} lang={ar?"ar":"en"} className={"live-room"+(present?" presenting":"")}>
-    <div className="bar"><Link prefetch={false} href="/?dashboard=1">CircaPlate · {t("Explore dashboard","استكشف اللوحة")} ↗</Link>
+    <div className="bar"><Link prefetch={false} href="/?dashboard=1">SaveEveryBite · {t("Explore dashboard","استكشف اللوحة")} ↗</Link>
       <Button aria-pressed={present} onClick={toggle}>{present?t("Exit presentation","إنهاء العرض"):t("Presentation mode","وضع العرض")}</Button>
       <Button onClick={()=>{localStorage.lang=ar?"en":"ar";setAr(!ar)}}>{ar?"English":"عربي"}</Button></div>
     <div className="bar live-title"><div><small>{t("GUIDED SIMULATION","محاكاة موجهة")}</small>

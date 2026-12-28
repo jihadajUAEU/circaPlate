@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Build & Deploy CircaPlate AI (API + Web) to Azure Container Apps using Cloud Builds (no local Docker required!)
+# Build & Deploy SaveEveryBite (API + Web) to Azure Container Apps using Cloud Builds (no local Docker required!)
 set -a
 source <(sed 's/^\([A-Z0-9_]*\)=\(.*\)$/\1="\2"/' .env | grep -v '^#' | grep '=')
 set +a
@@ -84,7 +84,7 @@ echo "==> 4/4 Deploying ca-circaplate-web to Azure Container Apps (min-replicas=
 WEB_FQDN=$("$AZ" containerapp show --name ca-circaplate-web --resource-group "$RG_NAME" --query properties.configuration.ingress.fqdn -o tsv)
 
 echo ""
-echo "🚀 CircaPlate AI is LIVE on Azure (100% Architecture Parity)!"
+echo "🚀 SaveEveryBite is LIVE on Azure (100% Architecture Parity)!"
 echo "   Live Prototype URL : https://${WEB_FQDN}"
 echo "   Backend API URL    : ${API_URL}/api/health"
 echo "   WhatsApp Webhook   : ${API_URL}/api/webhooks/whatsapp/inbound"

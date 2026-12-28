@@ -58,12 +58,12 @@ class HACCPDecision:
 def retrieve_haccp_citation(tray: ExtractedFoodTray) -> str:
     """Deterministic citation lookup matching the tray's risk profile."""
     if tray.category in {"dairy", "seafood", "protein_meat"} and 5.0 < tray.temp_c < 60.0:
-        return "CircaPlate temperature check"
+        return "SaveEveryBite temperature check"
     if tray.confidence < 0.95:
-        return "CircaPlate confidence review"
+        return "SaveEveryBite confidence review"
     if tray.hours_held > 4.0:
-        return "CircaPlate holding-time review"
-    return "CircaPlate recorded checks"
+        return "SaveEveryBite holding-time review"
+    return "SaveEveryBite recorded checks"
 
 
 def evaluate_batch_haccp(trays: list[ExtractedFoodTray]) -> HACCPDecision:
@@ -94,7 +94,7 @@ def evaluate_batch_haccp(trays: list[ExtractedFoodTray]) -> HACCPDecision:
                     id=f"tray-{uuid.uuid4().hex[:6]}",
                     haccp_status="UNSAFE",
                     haccp_reason="Expired past use-by timestamp — hard-blocked from human consumption.",
-                    haccp_rule_cited="CircaPlate use-by check",
+                    haccp_rule_cited="SaveEveryBite use-by check",
                     assigned_tier=3,
                 )
             )

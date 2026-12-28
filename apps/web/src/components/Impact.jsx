@@ -24,7 +24,7 @@ export default function Impact({ctx: {w, t, setError}}) {
     try {
       const a = document.createElement("a");
       a.href = URL.createObjectURL(await api(path + "&pdf=true"));
-      a.download = "CircaPlate-impact-" + period + ".pdf";
+      a.download = "SaveEveryBite-impact-" + period + ".pdf";
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     } catch (e) { setError(e.message); }

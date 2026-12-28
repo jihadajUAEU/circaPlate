@@ -5,7 +5,7 @@ import "./game.css";
 import "./run.css";
 
 export const metadata = {
-  title: "CircaPlate · Agentic Rescue",
+  title: "SaveEveryBite · Agentic Rescue",
   description: "Play a simulated Dubai food rescue. Review evidence, negotiate a reroute and account for every kilogram.",
 };
 

@@ -4,7 +4,7 @@ import "@fontsource/ibm-plex-sans-arabic/arabic-600.css";
 import "./globals.css";
 
 export const metadata = {
-  title: "CircaPlate · Food Rescue Operations",
+  title: "SaveEveryBite · Food Rescue Operations",
   description: "Coordinate surplus food rescues, safety checks, partner dispatch, and verified receipts.",
 };
 

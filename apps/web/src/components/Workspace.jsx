@@ -676,7 +676,7 @@ export default function Workspace() {
           <div className="topbar-left">
             <Link prefetch={false} className="brand-link" href={w?.role === "chef" ? "/intake" : "/"}>
               <span className="brand-mark"><Leaf size={13}/></span>
-              <span>CircaPlate</span>
+              <span>SaveEvery<span className="brand-bite">Bite</span></span>
             </Link>
 
             {visibleNav.length > 0 && (

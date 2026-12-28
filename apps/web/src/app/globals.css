@@ -1,7 +1,7 @@
 @import "leaflet/dist/leaflet.css";
 
 /* ============================================================================
-   CircaPlate — Linear / Vercel Geist Light Design System
+   SaveEveryBite — Linear / Vercel Geist Light Design System
    Spacious, low-noise monochrome chrome; color reserved for live status dots.
    ============================================================================ */
 :root {
@@ -137,6 +137,8 @@ svg.lucide { stroke-width: 1.75; flex-shrink: 0; }
   padding: 12px 0;
 }
 .brand-link:hover { text-decoration: none; }
+.brand-link { white-space: nowrap; }
+.brand-bite { color: #b97a0a; }
 
 .brand-mark {
   width: 22px;

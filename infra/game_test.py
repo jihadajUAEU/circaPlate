@@ -32,7 +32,7 @@ def test(browser, width, height):
     page.on("request", lambda r: errors.append(r.url) if "/api/" in r.url or r.method != "GET" else None)
     page.goto(base + "/play?mode=guided", wait_until="networkidle")
     page.set_default_timeout(8000)
-    assert page.url.endswith("/play?mode=guided") and "CircaPlate" in page.title()
+    assert page.url.endswith("/play?mode=guided") and "SaveEveryBite" in page.title()
     assert not page.locator("nextjs-portal").count()
     for path in paths:
         for i, n in enumerate(path):

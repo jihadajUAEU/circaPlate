@@ -56,7 +56,7 @@ check_api(){
 }
 check_web(){
   for _ in {1..30}; do
-    if curl -fsS --max-time 10 "$web_url/" | grep -F 'CircaPlate · Food rescue' >/dev/null; then return 0; fi
+    if curl -fsS --max-time 10 "$web_url/" | grep -F 'SaveEveryBite · Food Rescue Operations' >/dev/null; then return 0; fi
     sleep 5
   done
   return 1

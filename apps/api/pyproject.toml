@@ -1,7 +1,7 @@
 [project]
 name = "circaplate-api"
 version = "1.0.0"
-description = "CircaPlate AI — Autonomous Commercial Food-Surplus Rescue & Scope 3 Carbon Agent"
+description = "SaveEveryBite — Autonomous Commercial Food-Surplus Rescue & Scope 3 Carbon Agent"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115.0",

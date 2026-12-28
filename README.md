@@ -1,4 +1,6 @@
-# CircaPlate AI
+# SaveEveryBite
+
+Website: https://saveeverybite.com/ · App: https://app.saveeverybite.com/
 
 Dubai surplus coordination pilot. The default workspace is a private demonstration
 with fictional recipients. It never contacts carriers or sends WhatsApp messages.
@@ -7,7 +9,7 @@ messages in either mode. Use fictional inputs for demonstrations.
 
 ## Play the rescue game
 
-Open [the five-stage AI food rescue](https://ca-circaplate-web.wonderfulbush-b74cbed4.uaenorth.azurecontainerapps.io/play).
+Open [the five-stage AI food rescue](https://app.saveeverybite.com/play).
 The game starts in **Step by step**. Use **Next message** twice, then
 **Check safety**. After approving the rice, use **Next message** twice and
 **View challenge**. Select **Autoplay** for automatic handoffs. **Pause** holds
@@ -22,7 +24,7 @@ Inspect the decisions before approving simulated delivery and confirming the las
 Seven roles explain the workflow. The server runs a local text classifier and the
 capacity planner on fictional inputs. The game never sends partner messages,
 accesses the operational ledger or calls metered AI, speech or map providers.
-The [38-view replay](https://ca-circaplate-web.wonderfulbush-b74cbed4.uaenorth.azurecontainerapps.io/play?mode=guided)
+The [38-view replay](https://app.saveeverybite.com/play?mode=guided)
 keeps all 73 scripted choices, including English and Arabic charity reply examples.
 Run `python infra/agent_test.py` and `python infra/game_test.py` against a production
 build at localhost port 3000, or set `BROWSER_TEST_URL` to its origin. Set
