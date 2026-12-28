@@ -1,4 +1,5 @@
 import {LiveRescue} from "@/components/LiveRescue";
+import "./live.css";
 
 export default async function Page({searchParams}) {
   const {scenario,lang}=await searchParams;
