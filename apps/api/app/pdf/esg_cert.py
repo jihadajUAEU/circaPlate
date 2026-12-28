@@ -182,6 +182,10 @@ def generate_esg_pdf_bytes(batch: RescueBatchState, verify_url: str) -> bytes:
     c.setFont("Helvetica", 7.5)
     c.drawString(18 * mm, 22 * mm, "Zero Beneficiary PII Stored | Compliant with UAE Federal Decree-Law No. 45 (PDPL) & EU GDPR")
     c.drawString(18 * mm, 17 * mm, f"Verify online: {verify_url}")
+    c.setFont("Helvetica", 7.5)
+    c.setFillColor(colors.HexColor("#6B7280"))
+    c.drawString(18 * mm, 10 * mm, "saveeverybite.com \u00b7 Every bite counts")
+    c.drawRightString(w - 18 * mm, 10 * mm, "Page 1")
 
     c.showPage()
     c.save()

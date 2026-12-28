@@ -35,7 +35,7 @@ Write-Output "F0, $($jobs.Count) clips, $sum SSML characters"
 foreach($job in $jobs){
  if(Test-Path -LiteralPath $job.Path){continue}
  $bytes=[Text.Encoding]::UTF8.GetBytes($job.Body)
- $audio=Invoke-WebRequest "$uri/v1" -Headers $headers -Method Post -ContentType 'application/ssml+xml' -Body $bytes -UserAgent CircaPlateDemo -TimeoutSec 35
+ $audio=Invoke-WebRequest "$uri/v1" -Headers $headers -Method Post -ContentType 'application/ssml+xml' -Body $bytes -UserAgent SaveEveryBiteDemo -TimeoutSec 35
  if($audio.Content.Length -lt 3000){throw "Empty clip"}
  [IO.File]::WriteAllBytes((Join-Path $PWD $job.Path),$audio.Content)
  Write-Output $job.Path

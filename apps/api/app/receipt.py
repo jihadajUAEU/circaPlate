@@ -66,5 +66,7 @@ def render(s):
     label(42,111,"One meal equivalent = 400 g of donated food. Sales, feed and compost add no meals.",10)
     label(42,91,"Only receipts count. Feed requires simulated farm and lot reviews. No real feed authorization.",10)
     label(42,71,"Simulated handoffs only. No certified emissions, waste reduction or real-world deliveries.",10)
+    label(38,26,"saveeverybite.com \u00b7 Every bite counts",9,"#71717a")
+    label(520,26,"Page 1",9,"#71717a")
     pdf.save()
     return stream.getvalue()

@@ -72,14 +72,21 @@ def pdf_report(data, demo, period, carbon, value):
     for kind in ("kitchens","recipients"):
         lines.append("Received by "+kind)
         lines.extend(f"{name[:64]}    {g/1000:g} kg" for name,g in data[kind].items())
+    def footer(page):
+        pdf.setFillColorRGB(.45,.45,.48)
+        pdf.setFont("Helvetica",9)
+        pdf.drawString(40,40,"saveeverybite.com \u00b7 Every bite counts")
+        pdf.drawRightString(555,40,f"Page {page}")
     for i,line in enumerate(lines):
         if i % 30 == 0:
             if i:
+                footer(i//30)
                 pdf.showPage()
             pdf.setFillColorRGB(.08,.23,.55)
             pdf.setFont("Helvetica-Bold",19)
             pdf.drawString(40,780,"SaveEveryBite  /  Impact"+("  /  SIMULATION" if demo else ""))
             pdf.setFont("Helvetica",11)
         pdf.drawString(40,735-22*(i%30),line)
+    footer((len(lines)-1)//30+1 if lines else 1)
     pdf.save()
     return stream.getvalue()
