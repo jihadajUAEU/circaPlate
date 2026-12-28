@@ -25,11 +25,25 @@ export class Inbox extends DurableObject {
       await this.ctx.storage.setAlarm(now + 86400000);
   }
 }
+// Canonical host is saveeverybite.com. The legacy cplate.jihadaj.com host
+// and www permanently redirect there, preserving path and query.
+const REDIRECT_HOSTS = new Set(["www.saveeverybite.com", "cplate.jihadaj.com"]);
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (REDIRECT_HOSTS.has(url.hostname))
+      return Response.redirect(
+        "https://saveeverybite.com" + url.pathname + url.search,
+        301,
+      );
+    // run_worker_first is on (wrangler.jsonc) so the redirects above fire
+    // even for "/" — otherwise the static asset would match before the
+    // Worker runs. Everything that is not the pilot API is handed back to
+    // the static-assets binding, which keeps its normal 404 behaviour.
     if (url.pathname != "/api/pilot")
-      return new Response("Not found", { status: 404 });
+      return env.ASSETS
+        ? env.ASSETS.fetch(req)
+        : new Response("Not found", { status: 404 });
     const inbox = env.LEADS.getByName("pilot");
     if (
       req.method === "GET" &&

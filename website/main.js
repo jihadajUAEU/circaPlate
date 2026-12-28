@@ -1,6 +1,5 @@
 import {
   createIcons,
-  Leaf,
   ArrowRight,
   ArrowUpRight,
   Play,
@@ -20,11 +19,9 @@ const button =
   icon("arrow-right") +
   "</button>";
 const logo =
-  '<a class="logo" href="#home" dir="ltr">' +
-  icon("leaf") +
-  "CircaPlate</a>";
+  '<a class="logo" href="#home" dir="ltr" aria-label="SaveEveryBite — home"><svg class="mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M40.6 30.5A17.5 17.5 0 1 1 35.4 11.8" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M12.5 13.5A17.5 17.5 0 0 1 33.8 8.6" fill="none" stroke="#E9A426" stroke-width="4" stroke-linecap="round"/><path d="M35.9 3.4 38.6 12.1 29.9 10.6Z" fill="#E9A426"/><path d="M33.5 15.5c-8.2.4-14.6 5-16.3 13.2-.3 1.5.8 2.7 2.3 2.6 8.2-.5 13.7-6 14-15.8Z" fill="currentColor"/><path d="M18.6 31.4c3.2-5.6 7.6-9.9 13.4-13.4-4.2 5-8.6 9.4-13.4 13.4Z" fill="#E9A426"/></svg><span>SaveEvery<span class="bite">Bite</span></span></a>';
 const appUrl =
-  "https://ca-circaplate-web.wonderfulbush-b74cbed4.uaenorth.azurecontainerapps.io/";
+  "https://app.saveeverybite.com/";
 const signIn = `<a href="${appUrl}">${t("Open prototype","فتح النموذج")}${icon("arrow-up-right")}</a>`;
 const menu =
   ["solutions", "journey", "impact", "about"]
@@ -127,8 +124,8 @@ $("main").insertAdjacentHTML("beforeend", `<section id="agents">
   </div>
 </section>
 <section id="farms"><div><h2>${t("Run a farm?","هل تدير مزرعة؟")}</h2><p>${t("Apply for an animal feed eligibility review. Each farm and each lot need separate approval. Applying does not start deliveries.","قدّم طلب مراجعة الأهلية للأعلاف. تحتاج المزرعة وكل دفعة إلى موافقة منفصلة. لا يبدأ التسليم بمجرد التقديم.")}</p><a href="${appUrl}play?mode=farm">${t("Try the 8 kg farm review","جرّب مراجعة ٨ كغ للمزرعة بالإنجليزية")} ↗</a></div><div><p>${t("Shared prototype · Fictional data only","نموذج مشترك · بيانات تجريبية فقط")}</p><a href="${appUrl}settings?tab=farms&register=1&lang=${t('en','ar')}">${t("Register a farm","تسجيل مزرعة")} ↗</a> <a href="${appUrl}settings?tab=compost&register=1&lang=${t('en','ar')}">${t("Register a compost plant","تسجيل مصنع سماد")} ↗</a><button class="pill pilot" data-farm>${t("Contact our team","تواصل مع فريقنا")}</button></div></section>
-<section id="about"><div><h2>${t("Born in the UAE.<br><em>Built for the world.</em>", "انطلقنا من الإمارات.<br><em>لخدمة العالم.</em>")}</h2><p>${t("CircaPlate AI helps hotels, caterers and retailers coordinate collections and track what partners receive. Your team decides what to release.", "نساعد الفنادق وشركات التموين والمتاجر على تنسيق عمليات الجمع وتتبّع ما يستلمه الشركاء. فريقكم يقرر ما يمكن تسليمه.")}</p><p><strong>${t("Jihad Aravassery · Founder · Dubai","جهاد أرافاسيري · المؤسس · دبي")}</strong></p></div>${button}</section>
-<footer>${logo}<nav>${menu}</nav>${lang}</footer>
+<section id="about"><div><h2>${t("Born in the UAE.<br><em>Built for the world.</em>", "انطلقنا من الإمارات.<br><em>لخدمة العالم.</em>")}</h2><p>${t("SaveEveryBite helps hotels, caterers and retailers coordinate collections and track what partners receive. Your team decides what to release.", "منصة SaveEveryBite تساعد الفنادق وشركات التموين والمتاجر على تنسيق عمليات الجمع وتتبّع ما يستلمه الشركاء. فريقكم يقرر ما يمكن تسليمه.")}</p><p><strong>${t("Jihad Aravassery · Founder · Dubai","جهاد أرافاسيري · المؤسس · دبي")}</strong></p></div>${button}</section>
+<footer>${logo}<span class="foot-note" dir="ltr">saveeverybite.com · Every bite counts.</span><nav>${menu}</nav>${lang}</footer>
 <dialog aria-labelledby="title"><button id="close" aria-label="${t("Close", "إغلاق")}">${icon("x")}</button><h3 id="title">${t("Let’s work together", "لنعمل معاً")}</h3>
 <form><label>${t("I’m interested in", "أرغب في")}<select name="interest"><option>${t("A 30-day pilot", "تجربة لمدة ٣٠ يوماً")}</option><option>${t("Becoming a partner", "الانضمام كشريك")}</option><option value="animal-feed">${t("Animal feed eligibility review","مراجعة أهلية الأعلاف")}</option></select></label>
 <fieldset id="farm-fields" disabled hidden>
@@ -142,7 +139,7 @@ ${["name", "company", "email"].map((n, i) => `<label>${t(["Name", "Organisation"
 <small>${t("We’ll use your details to discuss your request. Enquiries are deleted after 90 days.", "سنستخدم بياناتك لمناقشة طلبك ونحذفها بعد ٩٠ يوماً.")}</small>
 <button class="pill">${t("Send request", "إرسال الطلب")}${icon("arrow-right")}</button></form><p role="status"></p></dialog>`);
 createIcons({
-  icons: { Leaf, ArrowRight, ArrowUpRight, Play, X, Menu, RotateCcw },
+  icons: { ArrowRight, ArrowUpRight, Play, X, Menu, RotateCcw },
 });
 function toggle() {
   $("#toggle").setAttribute(
