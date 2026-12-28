@@ -60,7 +60,7 @@ Deploy to the existing Worker named circaplate-public in the intended account (s
     npm run deploy
     npx wrangler secret put INBOX_TOKEN
 
-For Git builds set root directory to website, build command npm run build and deploy command npx wrangler deploy. Set the secret separately in the Worker settings. Use a long random secret from a password manager. The custom domains are declared in wrangler.jsonc; validate on the workers.dev URL before relying on them.
+Workers Builds is connected to this repository (since 28 Dec 2026): pushes to main build and deploy automatically with root directory website, build command npm run build and deploy command npx wrangler deploy. Set the secret separately in the Worker settings. Use a long random secret from a password manager. The custom domains are declared in wrangler.jsonc.
 
 ## Handling enquiries
 
