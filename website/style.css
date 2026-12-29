@@ -797,11 +797,44 @@ footer .logo{color:#fff}
 #about{background:linear-gradient(90deg,#0c3b2ef5,#0c3b2eb8),url(/uae.webp) center 54%/cover}
 
 /* Content = /play flow: five steps, seven agents, ledger allocation */
-.step-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr))}
+/* Balanced grids: no empty slots at any width, cards equal height */
+.step-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:18px;align-items:stretch}
+.step-card{display:flex;flex-direction:column;height:100%}
+.step-card .card-body{display:flex;flex-direction:column;align-items:flex-start;flex:1}
+.step-card .card-body .text-link{margin-top:auto}
 #agents .eyebrow{color:var(--amber)}
 #agents h2 em{color:var(--amber)}
 .agents-note{max-width:62ch;line-height:1.6;color:#d7e2cf;margin-top:16px}
-.agent-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+/* 7 agents = 4 + 3 centred, equal widths (24-col grid, each card spans 6) */
+.agent-list{grid-template-columns:repeat(24,minmax(0,1fr));align-items:stretch}
+.agent-list>div{grid-column:span 6}
+.agent-list>div:nth-child(5){grid-column:4/span 6}
+.agent-list>div:nth-child(6){grid-column:10/span 6}
+.agent-list>div:nth-child(7){grid-column:16/span 6}
+@media(max-width:1080px){
+ /* 5 steps = 3 + 2 centred, equal widths (6-col grid, each card spans 2) */
+ .step-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .step-card{grid-column:span 2}
+ .step-card:nth-child(4){grid-column:2/span 2}
+ .step-card:nth-child(5){grid-column:4/span 2}
+}
+@media(max-width:820px){
+ /* 5 steps = 2 + 2 + 1 centred; 7 agents = 2+2+2+1 centred */
+ .step-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .step-card:nth-child(4){grid-column:span 2}
+ .step-card:nth-child(5){grid-column:2/span 2}
+ .agent-list{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .agent-list>div,.agent-list>div:nth-child(5),.agent-list>div:nth-child(6){grid-column:span 2}
+ .agent-list>div:nth-child(7){grid-column:2/span 2}
+}
+@media(max-width:640px){
+ .step-grid{grid-template-columns:minmax(0,1fr)}
+ .step-card,.step-card:nth-child(4),.step-card:nth-child(5){grid-column:auto}
+}
+@media(max-width:520px){
+ .agent-list{grid-template-columns:minmax(0,1fr)}
+ .agent-list>div,.agent-list>div:nth-child(5),.agent-list>div:nth-child(6),.agent-list>div:nth-child(7){grid-column:auto}
+}
 .alloc{display:flex;gap:4px;margin-top:18px;border-radius:10px;overflow:hidden}
 .alloc span{display:grid;place-items:center;min-height:38px;font-weight:800;color:#fff;padding:6px 2px}
 .alloc-donated{background:var(--deep)}

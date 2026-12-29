@@ -104,7 +104,7 @@ ${trust.map(([ic, h, p]) => `<div>${icon(ic)}<div><strong>${h}</strong><span>${p
 
 <section id="demo">
 <div class="demo-copy"><small class="eyebrow">${t("SEE THE RESCUE", "شاهدوا الإنقاذ")}</small>
-<h2>${t("Hotel Closing Time —<br>a <em>safety drill.</em>", "وقت إغلاق الفندق —<br><em>تمرين سلامة.</em>")}</h2>
+<h2>${t("Hotel Closing Time:<br>a <em>safety drill.</em>", "وقت إغلاق الفندق:<br><em>تمرين سلامة.</em>")}</h2>
 <p>${t("The guided simulated rescue: one hotel, 42 kg, five decisions. Charity replies in English and Arabic are interpreted for capacity, timing and fridge space — and when a fridge is full, the plan adapts without ever changing the safety decision.", "محاكاة الإنقاذ الموجَّهة: فندق واحد، ٤٢ كغ، خمسة قرارات. تُفسَّر ردود الجمعيات بالإنجليزية والعربية من حيث السعة والتوقيت ومساحة الثلاجة — وعندما تمتلئ ثلاجة، تتكيّف الخطة دون أن يتغيّر قرار السلامة أبداً.")}</p>
 <a class="pill dark" href="${appUrl}play">${t("Try the 3-minute rescue", "جرّبوا الإنقاذ في ٣ دقائق")} ${icon("arrow-right")}</a>
 <ul class="ticks"><li>${icon("check")}${t("Five steps · Seven agents", "خمس خطوات · سبعة وكلاء")}</li>
