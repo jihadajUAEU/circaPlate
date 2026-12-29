@@ -72,7 +72,7 @@ function FoodList(){
   return <div className="run-plan"><small>Chef verified · 50 kg total</small><h2>Three separate decisions</h2>
     <div className="run-food">{[["rice","Vegetable rice","Eligible for your approval",38],["veg","Vegetable trimmings","Separate farm review",8],["dairy","Dairy sauce","On hold · Time record missing",4]].map(([pic,name,status,kg])=>
       <div key={pic}><img src={"/rescue/"+pic+".webp"} alt=""/><div><b>{name}</b><span>{status}</span></div><strong>{kg} kg</strong></div>)}</div>
-    <p>The chef matched both readings to the rice. The sauce has its own record.</p></div>;
+    <p>50 kg in this rescue: 38 kg rice + 8 kg trimmings + 4 kg dairy sauce. The chef matched both readings to the rice. The sauce has its own record.</p></div>;
 }
 
 export default function FoodRescue() {
@@ -157,8 +157,9 @@ export default function FoodRescue() {
             <div className="run-story">
               <small>{step==="start"?"One chef · Five photos · Seven AI agents":step==="photos"?"Kitchen · Sample evidence":step==="challenge"?"Charity A · 22 kg pending":"Staff canteen · Simulated QR"}</small>
               <h2>{step==="start"?<>Dinner service is over.<br/>50 kg left.</>:step==="photos"?"A message from the chef":step==="challenge"?(cancelled?"The driver cancelled.":"The driver is available."):"One receipt to go"}</h2>
-              {step==="photos"?<div className="run-pics">{["rice","veg","dairy","scale","temp"].map((pic,i)=><img key={pic} src={"/rescue/"+pic+".webp"} alt={["Rice","Trimmings","Sauce","Scale","Thermometer"][i]}/>)}</div>:
-                <p>{step==="start"?"Help a Dubai kitchen find a destination for every item.":step==="challenge"?"Charity C and the canteen each reserved 8 kg. Keep those commitments.":"42 kg confirmed. The canteen received its 8 kg of rice."}</p>}
+              {step==="photos"?<><div className="run-pics">{[["rice","Vegetable rice · 38 kg"],["veg","Vegetable trimmings · 8 kg"],["dairy","Dairy sauce · 4 kg · on hold"],["scale","Scale reading"],["temp","Thermometer reading"]].map(([pic,caption])=><figure key={pic}><img src={"/rescue/"+pic+".webp"} alt={caption}/><figcaption>{caption}</figcaption></figure>)}</div>
+                <p>50 kg in this rescue: 38 kg rice + 8 kg trimmings + 4 kg dairy sauce.</p></>:
+                <p>{step==="start"?"Help a Dubai kitchen find a destination for every item.":step==="challenge"?"Charity C and the canteen each reserved 8 kg. Keep those commitments.":"42 of 50 kg confirmed. One receipt to go: the canteen's 8 kg of rice."}</p>}
             </div></>}
           {step==="safety"&&<FoodList/>}
           {step==="match"&&<div className="run-plan"><small>30 kg donation · 8 kg resale</small><h2>38 kg of rice approved</h2><Trail ids={[3,4,5]} active={beat}/>
