@@ -667,7 +667,7 @@ header nav.open{background:var(--deep);border-color:#ffffff33;color:#fff}
 .sec-head p{max-width:38ch;line-height:1.55;margin:0}
 .sec-head.light h2{color:#fff}.sec-head.light em{color:var(--amber)}
 .step-grid,.dest-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
-.dest-grid{grid-template-columns:1fr auto 1fr auto 1fr;align-items:center}
+.dest-grid{grid-template-columns:1fr auto 1fr auto 1fr auto 1fr;align-items:center}
 .dest-arrow{color:var(--amber);font-size:26px}
 .step-card,.dest-card{background:#fffdf6;border-radius:16px;overflow:hidden;box-shadow:0 10px 30px #1a2e2814}
 .dest-card{background:#103f31;border:1px solid #ffffff26;color:#eef3e4}
@@ -843,3 +843,7 @@ footer .logo{color:#fff}
 .alloc-legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:13px;font-weight:650;color:#43534a}
 .section-next{margin-top:30px}
 .light-link{color:var(--amber)}
+
+.alloc-farm{background:#5d7a52}
+@media(max-width:1080px){.dest-grid{grid-template-columns:1fr 1fr}.dest-arrow{display:none}}
+@media(max-width:640px){.dest-grid{grid-template-columns:1fr}}
