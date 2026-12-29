@@ -795,3 +795,18 @@ footer .logo{color:#fff}
 .farm-links a{display:inline}
 .foot-brand .logo{text-decoration:none}
 #about{background:linear-gradient(90deg,#0c3b2ef5,#0c3b2eb8),url(/uae.webp) center 54%/cover}
+
+/* Content = /play flow: five steps, seven agents, ledger allocation */
+.step-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr))}
+#agents .eyebrow{color:var(--amber)}
+#agents h2 em{color:var(--amber)}
+.agents-note{max-width:62ch;line-height:1.6;color:#d7e2cf;margin-top:16px}
+.agent-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+.alloc{display:flex;gap:4px;margin-top:18px;border-radius:10px;overflow:hidden}
+.alloc span{display:grid;place-items:center;min-height:38px;font-weight:800;color:#fff;padding:6px 2px}
+.alloc-donated{background:var(--deep)}
+.alloc-canteen{background:#b97d0a}
+.alloc-compost{background:var(--sage);color:var(--charcoal)!important}
+.alloc-legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:13px;font-weight:650;color:#43534a}
+.section-next{margin-top:30px}
+.light-link{color:var(--amber)}
