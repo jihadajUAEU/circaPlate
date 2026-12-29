@@ -184,6 +184,13 @@ ${["name", "company", "email"].map((n, i) => `<label>${t(["Name", "Organisation"
 
 createIcons({ icons: { ArrowRight, ArrowUpRight, Play, X, Menu, Heart, Leaf, ChefHat, Camera, ShieldCheck, Sparkles, Check, Building2, GraduationCap, Route, FileCheck } });
 
+const heroLoop = $(".hero-loop");
+if (heroLoop && (matchMedia("(prefers-reduced-motion: reduce)").matches || navigator.connection?.saveData)) {
+  heroLoop.removeAttribute("autoplay");
+  heroLoop.pause();
+} else if (heroLoop) {
+  heroLoop.play().catch(() => {});
+}
 $(".video-facade").setAttribute("aria-label",
   t("Play video: SaveEveryBite — Every Bite Counts", "تشغيل الفيديو: SaveEveryBite — كل قضمة تُحتسب"));
 $(".video-facade").onclick = () => {
