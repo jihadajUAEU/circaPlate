@@ -91,7 +91,13 @@ const fields = [
   ["days", t("Days per month", "أيام العمل شهرياً"), 30, 1, 31],
   ["cost", t("Disposal cost (AED/kg)", "تكلفة التخلص (درهم/كغ)"), 0, 0, 10000],
 ];
-$("main").insertAdjacentHTML("beforeend", `<section id="agents">
+$("main").insertAdjacentHTML("beforeend", `<section id="video">
+<h2>${t("Every bite counts","كل قضمة تُحتسب")}</h2>
+<p>${t("Watch how SaveEveryBite rescues surplus food — wherever it is.","شاهد كيف تنقذ SaveEveryBite فائض الطعام — أينما كان.")}</p>
+<div class="video-frame"><button class="video-facade" type="button" aria-label="${t("Play video: SaveEveryBite — Every Bite Counts","تشغيل الفيديو: SaveEveryBite — كل قضمة تُحتسب")}"><img src="https://i.ytimg.com/vi/ztD7mIDz-4g/hqdefault.jpg" alt="" loading="lazy" width="480" height="360"><span class="video-play" aria-hidden="true">${icon("play")}</span></button></div>
+<p class="video-link"><a href="https://youtu.be/ztD7mIDz-4g" target="_blank" rel="noopener">${t("Watch on YouTube","شاهد على YouTube")} ${icon("arrow-up-right")}</a></p>
+</section>
+<section id="agents">
 <small>${t("Inside the prototype","داخل النموذج التفاعلي")}</small>
 <h2>${t("Seven agents, one food rescue.","سبعة وكلاء لإنقاذ الطعام.")}</h2>
 <div class="agent-list">${[
@@ -141,6 +147,20 @@ ${["name", "company", "email"].map((n, i) => `<label>${t(["Name", "Organisation"
 createIcons({
   icons: { ArrowRight, ArrowUpRight, Play, X, Menu, RotateCcw },
 });
+$(".video-facade").onclick = () => {
+  const frame = document.createElement("iframe");
+  frame.src =
+    "https://www.youtube-nocookie.com/embed/ztD7mIDz-4g?autoplay=1&rel=0";
+  frame.title = t(
+    "SaveEveryBite — Every Bite Counts | AI Food Rescue, Wherever Food Is",
+    "SaveEveryBite — كل قضمة تُحتسب",
+  );
+  frame.allow =
+    "accelerometer; autoplay; encrypted-media; picture-in-picture";
+  frame.allowFullscreen = true;
+  $(".video-frame").replaceChildren(frame);
+  frame.focus();
+};
 function toggle() {
   $("#toggle").setAttribute(
     "aria-expanded",
