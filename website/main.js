@@ -218,17 +218,38 @@ if (heroLoop && (matchMedia("(prefers-reduced-motion: reduce)").matches || navig
 } else if (heroLoop) {
   heroLoop.play().catch(() => {});
 }
-$(".video-facade").setAttribute("aria-label",
-  t("Play video: SaveEveryBite — Every Bite Counts", "تشغيل الفيديو: SaveEveryBite — كل قضمة تُحتسب"));
-$(".video-facade").onclick = () => {
-  const frame = document.createElement("iframe");
-  frame.src = "https://www.youtube-nocookie.com/embed/ztD7mIDz-4g?autoplay=1&rel=0";
-  frame.title = t("SaveEveryBite — Every Bite Counts", "SaveEveryBite — كل قضمة تُحتسب");
-  frame.allow = "accelerometer; autoplay; encrypted-media; picture-in-picture";
-  frame.allowFullscreen = true;
-  $(".video-frame").replaceChildren(frame);
-  frame.focus();
-};
+// Watch film: YouTube replaces the hero background; close returns to the loop.
+document.querySelectorAll(".watch-film").forEach((btn) => {
+  btn.onclick = () => {
+    const home = $("#home"), frameWrap = $(".video-frame");
+    if (!home || !frameWrap || home.classList.contains("film-playing")) return;
+    const frame = document.createElement("iframe");
+    frame.src = "https://www.youtube-nocookie.com/embed/ztD7mIDz-4g?autoplay=1&rel=0";
+    frame.title = t("SaveEveryBite — Every Bite Counts", "SaveEveryBite — كل قضمة تُحتسب");
+    frame.allow = "accelerometer; autoplay; encrypted-media; picture-in-picture";
+    frame.allowFullscreen = true;
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "film-close";
+    close.textContent = t("✕ Back to the rescue", "✕ عودة إلى الإنقاذ");
+    close.setAttribute("aria-label", t("Close film and return to hero", "إغلاق الفيلم والعودة"));
+    const stop = () => {
+      frame.remove(); close.remove();
+      home.classList.remove("film-playing");
+      frameWrap.setAttribute("aria-hidden", "true");
+      if (heroLoop && !matchMedia("(prefers-reduced-motion: reduce)").matches && !navigator.connection?.saveData)
+        heroLoop.play().catch(() => {});
+      btn.focus();
+    };
+    close.onclick = stop;
+    frameWrap.removeAttribute("aria-hidden");
+    frameWrap.append(frame);
+    home.append(close);
+    home.classList.add("film-playing");
+    heroLoop?.pause();
+    close.focus();
+  };
+});
 function toggle() {
   $("#toggle").setAttribute("aria-expanded", $("header nav").classList.toggle("open"));
 }
