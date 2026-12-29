@@ -594,9 +594,6 @@ footer{flex-wrap:wrap;row-gap:6px;padding-block:12px;height:auto;min-height:96px
 }
 
 /* SaveEveryBite: intro video (click-to-play facade, no YouTube iframe before click) */
-#video{padding:clamp(42px,6vw,90px) 6%;background:var(--sand);text-align:center}
-#video h2{margin:0}
-#video>p{max-width:42rem;margin:.8rem auto 0;color:var(--charcoal)}
 .video-frame{position:relative;max-width:960px;margin:2rem auto 0;aspect-ratio:16/9;background:var(--deep);border-radius:18px;overflow:hidden;box-shadow:0 24px 60px #0c3b2e33}
 .video-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .video-facade{position:absolute;inset:0;width:100%;height:100%;display:block;padding:0}
@@ -605,6 +602,9 @@ footer{flex-wrap:wrap;row-gap:6px;padding-block:12px;height:auto;min-height:96px
 .video-play svg{width:34px;height:34px;fill:currentColor}
 .video-facade:hover .video-play,.video-facade:focus-visible .video-play{transform:scale(1.08)}
 .video-facade:focus-visible{outline:3px solid var(--amber);outline-offset:-3px}
-#video .video-link{margin-top:1rem}
-.video-link a{display:inline-flex;gap:6px;font-weight:650;color:var(--deep);text-decoration:underline;text-underline-offset:3px}
 @media(prefers-reduced-motion:reduce){.video-play{transition:none}}
+
+#home>.video-frame{margin:0;max-width:none;aspect-ratio:auto;height:100%;min-height:460px;border-radius:0;border-start-start-radius:10vw;box-shadow:none}
+.video-caption{position:absolute;inset-inline:0;bottom:0;padding:44px 28px 22px;background:linear-gradient(transparent,#0c3b2ed9);color:#fff;font-weight:700;font-size:clamp(17px,1.6vw,24px);text-align:start;pointer-events:none}
+.video-caption small{display:block;color:var(--amber);font-weight:650;margin-top:2px}
+@media(max-width:740px){#home>.video-frame{aspect-ratio:16/9;min-height:0;height:auto;border-start-start-radius:12vi}}
