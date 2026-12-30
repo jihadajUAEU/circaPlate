@@ -9,6 +9,7 @@ import {DietNote} from "./Dietary";
 import {usePreview, MatchHint} from "./Matching";
 import Photos from "./Photos";
 import { Modal } from "./Modal";
+import { inferDish, safetyLight } from "./inference";
 
 const COMMON_ALLERGENS = ["milk", "gluten", "nuts", "eggs", "soy", "fish", "shellfish", "sesame"];
 
@@ -196,6 +197,9 @@ export default function Intake({ ctx, correction }) {
   const [posError, setPosError] = useState("");
   const [posText, setPosText] = useState("");
   const [autoRelease, setAutoRelease] = useState(false);
+  const [touched, setTouched] = useState({});
+  const [submitTried, setSubmitTried] = useState(false);
+  const [containers, setContainers] = useState({});
   const rec = useRef(null);
   const key = draftKey(w, false) + (correction?.id || "") + (correction?.rematch ? ":retry:"+correction.events.length : "");
   useEffect(() => {
@@ -465,7 +469,7 @@ export default function Intake({ ctx, correction }) {
   }
 
   async function submit(e) {
-    e.preventDefault();
+    e.preventDefault(); setSubmitTried(true);
     if (working || recording || ctx.busy) return;
     if (e.currentTarget.querySelector(".kitchen-panel input:invalid")) return jump(".kitchen-panel input:invalid");
     if (duplicates.length) return jump(".duplicate-review button");
@@ -497,7 +501,7 @@ export default function Intake({ ctx, correction }) {
       budget,
       photo_url: d.photos?.find((p) => p.url)?.url || d.photo_url || "",
       photo_urls: d.photos?.map((p) => p.url || "") || d.photo_urls || [],
-      analysis_summary: String(d.analysis_summary || "").slice(0, 950),
+      analysis_summary: String([d.analysis_summary||"", ...d.lots.flatMap(l=>l.aiAudit||[])].filter(Boolean).join(" | ")).slice(0, 950),
       lots: d.lots.map((l) => {
         const route = destination(l);
         const common = {destination:route, contamination:route==="donation"?null:l.contamination,
@@ -565,9 +569,12 @@ export default function Intake({ ctx, correction }) {
                 </small>
               </div>
 
+              <ol className="intake-steps" aria-label={t("Intake steps","خطوات الإدخال")}>{[t("1 Photos","١ الصور"),t("2 Safety","٢ السلامة"),t("3 Destination","٣ الوجهة"),t("4 Review","٤ المراجعة")].map(x=><li key={x}>{x}</li>)}</ol>
+              <p className="submitting-context">{t("Submitting for","الإرسال باسم")} <strong>{(kitchens.find(k=>k.id===kitchenId)?.name)||d.site||t("your kitchen","مطبخك")}</strong>{" · "}{t("Pickup by","الاستلام قبل")} <strong>{new Date(Date.now()+(Number(d.minutes)||45)*60000).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</strong></p>
+              <p className="privacy-note">{t("Photos: show label, quantity, packaging and temperature. Do not photograph people or documents. AI suggestions need your confirmation; temperature, time and use-by are never guessed.","الصور: أظهر الملصق والكمية والتغليف والحرارة. لا تصوّر الأشخاص أو المستندات. اقتراحات الذكاء تحتاج تأكيدك؛ لا تُخمَّن الحرارة أو الوقت أو الصلاحية.")}</p>
               {!correction?.rematch && <Button type="button" onClick={() => setPosOpen(true)}>
                 <FileJson size={15} />
-                POS
+                {t("Import from point of sale (POS)","استيراد نقاط البيع")}
               </Button>}
             </div>
 
@@ -777,17 +784,13 @@ export default function Intake({ ctx, correction }) {
             if ((filter === "ready" && count) || (filter === "missing" && !count)) return null;
             const open = opened[l.id] ?? !!count;
             const change = (v) => edit(i, v);
-            const field = (k, label, control) => (
-              <div className={"dish-input " + (errs[k] || "complete")}>
-                <label htmlFor={l.id + k}>
-                  {label} *{" "}
-                  {errs[k] ? (
-                    <small>{errs[k] === "produce" ? t("Produce only", "خضار وفواكه فقط") : errs[k] === "invalid" ? t("Outside range", "خارج النطاق") : t("Required", "مطلوب")}</small>
-                  ) : (
-                    "✓"
-                  )}
-                </label>
-                {control({ id: l.id + k, "aria-invalid": !!errs[k], "aria-required": true, "data-field": k })}
+            const showErr = (k) => !!errs[k] && (submitTried || touched[l.id+k]);
+            const field = (k, label, control, hint) => (
+              <div className={"dish-input " + (showErr(k) ? errs[k] : errs[k] ? "pending" : "complete")}>
+                <label htmlFor={l.id + k}>{label} *{!errs[k] && " ✓"}</label>
+                {control({ id: l.id + k, "aria-invalid": showErr(k), "aria-required": true, "data-field": k, onBlur: () => setTouched(prev=>({...prev,[l.id+k]:true})) })}
+                {showErr(k) && <small role="alert">{errs[k]==="produce"?t("Produce only","خضار وفواكه فقط"):errs[k]==="invalid"?t("Outside range","خارج النطاق"):t("Required — add evidence, do not guess","مطلوب — أضف دليلاً ولا تخمّن")}</small>}
+                {hint && <small className="field-hint">{hint}</small>}
               </div>
             );
             const safety =
@@ -837,14 +840,12 @@ export default function Intake({ ctx, correction }) {
                       </span>
                     )}
                     <span className={count ? "needs" : "done"}>
-                      {count ? count + t(" missing or invalid", " ناقص أو غير صالح") : t("✓ Complete", "✓ مكتمل")}
+                      {count ? count + t(" to complete", " للإكمال") : t("✓ Complete", "✓ مكتمل")}
                     </span>
                     {open ? "▴" : "▾"}
                   </button>
-                  <button
-                    type="button"
-                    disabled={!!correction?.rematch}
-                    aria-label={t("Remove dish ", "حذف الصنف ") + (i + 1)}
+                  <button type="button" disabled={!!correction?.rematch || d.lots.length>=30} onClick={()=>{patch({lots:[...d.lots.slice(0,i+1),{...l,id:crypto.randomUUID()},...d.lots.slice(i+1)]});filterBy("all");}}>{t("Duplicate","تكرار")}</button>
+                  <button type="button" disabled={!!correction?.rematch} aria-label={t("Remove dish ", "حذف الصنف ") + (i + 1)}
                     onClick={() => remove(l)}
                   >
                     <Trash2 size={16} />
@@ -887,6 +888,15 @@ export default function Intake({ ctx, correction }) {
                         {l.hint && " · " + l.hint} {l.suggestions?.join(", ")} {l.flags?.join(" ")}
                       </div>
                     )}
+                    <h3 className="dish-section">{t("What","ما هو")}</h3>
+                    {(()=>{const inf=inferDish(l.name,l.category); if(!inf.known) return null; const pct=Math.round(inf.confidence*100); const audit=(m)=>[...(l.aiAudit||[]),m];
+                      return <div className="ai-suggestions"><strong>✦ {t("AI suggested — confirm","اقتراح ذكي — أكّد")} · {pct}%</strong>
+                        {!l.category && inf.category && <span>{t("Category","الفئة")}: {t(CATEGORY_META[inf.category].en,CATEGORY_META[inf.category].ar)} <button type="button" onClick={()=>change({category:inf.category,aiAudit:audit("category confirmed "+inf.category)})}>{t("Confirm","تأكيد")}</button></span>}
+                        {inf.allergens.length>0 && l.allergen_status!=="listed" && <span>{t("Allergens","الحساسية")}: {inf.allergens.map(a=>foodLabel(a,t)).join(", ")} <button type="button" onClick={()=>change({allergen_status:"listed",allergens:[...new Set([...(l.allergens||[]),...inf.allergens])],aiAudit:audit("allergens confirmed "+inf.allergens.join(","))})}>{t("Confirm","تأكيد")}</button></span>}
+                        {route==="donation" && !l.halal && <span>{inf.halal==="likely"?t("Halal likely (no meat/alcohol) — not verified","حلال محتمل — غير مؤكد"):t("Halal unknown — confirm source","الحلال غير معروف — أكّد المصدر")} {inf.halal==="likely" && <button type="button" onClick={()=>change({halal:true,aiAudit:audit("halal confirmed by kitchen")})}>{t("Confirm verified","تأكيد")}</button>}</span>}
+                        {route==="donation" && !l.vegetarian && inf.vegetarian==="likely" && <span>{t("Vegetarian likely — confirm","نباتي محتمل — أكّد")} <button type="button" onClick={()=>change({vegetarian:true,aiAudit:audit("vegetarian confirmed by kitchen")})}>{t("Confirm","تأكيد")}</button></span>}
+                        {l.ai && l.weightHint && !l.grams && <span>{t("Weight","الوزن")}: {l.weightHint} kg <button type="button" onClick={()=>change({grams:Math.round(l.weightHint*1000),aiAudit:audit("weight confirmed "+l.weightHint+"kg")})}>{t("Confirm","تأكيد")}</button></span>}
+                        <small>{t("Destination rationale","سبب الوجهة")}: {inf.destinationReason}. {t("Temperature/time/use-by never guessed.","لا تُخمَّن الحرارة/الوقت/الصلاحية.")}</small></div>;})()}
                     <div className="dish-grid">
                       {field("name", t("Dish name", "اسم الصنف"), (props) => (
                         <input
@@ -901,20 +911,7 @@ export default function Intake({ ctx, correction }) {
                         <select
                           {...props}
                           value={l.category}
-                          onChange={(e) => {
-                            const cat = e.target.value;
-                            const next = { category: cat };
-                            if (l.temp === "") {
-                              if (cat === "dairy" || cat === "beverages") next.temp = 4;
-                              else if (cat === "bakery" || cat === "produce") next.temp = 21;
-                            }
-                            if (cat === "dairy" && !l.allergen_status) {
-                              next.allergen_status = "listed";
-                              next.allergens = ["milk"];
-                            }
-                            change(next);
-                          }}
-                        >
+                          onChange={(e) => change({ category: e.target.value })}                        >
                           <option value="">{t("Choose", "اختر")}</option>
                           {Object.entries(CATEGORY_META).map(([k, m]) => (
                             <option key={k} value={k}>
@@ -978,20 +975,21 @@ export default function Intake({ ctx, correction }) {
                       ))}
                       </>}
                     </div>
-                    {!compost && l.allergen_status === "listed" && (
-                      <div className="actions">
+                    <div className="weight-helper">
+                      <label>{t("Containers","الحاويات")}<input type="number" min="0" inputMode="decimal" value={containers[l.id]?.n||""} onChange={e=>{const v={...containers[l.id],n:e.target.value};setContainers({...containers,[l.id]:v}); if(+v.n>0&&+v.kg>0)change({grams:Math.round(v.n*v.kg*1000)});}}/></label><span>×</span>
+                      <label>{t("kg each","كغ لكل حاوية")}<input type="number" min="0" step="any" inputMode="decimal" value={containers[l.id]?.kg||""} onChange={e=>{const v={...containers[l.id],kg:e.target.value};setContainers({...containers,[l.id]:v}); if(+v.n>0&&+v.kg>0)change({grams:Math.round(v.n*v.kg*1000)});}}/></label>
+                      {l.grams>0 && <strong>≈ {Math.floor(l.grams/400)} {t("meal equivalents (400 g)","وجبة مكافئة")}</strong>}
+                    </div>
+                    {!compost && (()=>{const sl=safetyLight(l,CATEGORY_META);return <p className={"safety-light "+sl.level} role="status">● {t("Safety","السلامة")}: {sl.reason}</p>;})()}
+                    <h3 className="dish-section">{t("Safety & destination","السلامة والوجهة")}</h3>
+                    {!compost && (
+                      <div className="actions allergen-chips">
                         {[...new Set([...COMMON_ALLERGENS, ...l.allergens])].map((a) => (
                           <label key={a} className="tick">
                             <input
                               type="checkbox"
                               checked={l.allergens.includes(a)}
-                              onChange={(e) =>
-                                change({
-                                  allergens: e.target.checked
-                                    ? [...l.allergens, a]
-                                    : l.allergens.filter((x) => x !== a),
-                                })
-                              }
+                              onChange={(e) => { const next=e.target.checked?[...l.allergens,a]:l.allergens.filter(x=>x!==a); change({allergens:next,allergen_status:next.length?"listed":l.allergen_status}); }}
                             />
                             {foodLabel(a, t)}
                           </label>
@@ -1000,8 +998,8 @@ export default function Intake({ ctx, correction }) {
                     )}
                     {route==="donation" && <div className="actions">
                       {[
-                        ["halal", "Verified halal", "حلال مؤكد"],
-                        ["vegetarian", "Verified vegetarian", "نباتي مؤكد"],
+                        ["halal", "Halal: verified by kitchen", "حلال مؤكد"],
+                        ["vegetarian", "Vegetarian: verified by kitchen", "نباتي مؤكد"],
                       ].filter(([k])=>k==="halal" ? preview?.[i]?.dietary?.kind!=="restricted" : !preview?.[i]?.dietary?.vegetarian && preview?.[i]?.dietary?.kind!=="animal").map(([k, en, ar]) => (
                         <label className="tick" key={k}>
                           <input id={l.id+k} type="checkbox" checked={l[k]} onChange={(e) => change({ [k]: e.target.checked })} />
@@ -1028,7 +1026,7 @@ export default function Intake({ ctx, correction }) {
           <section className="intake-footer">
             <div className="bar">
               <strong>
-                {d.lots.length} {t("dishes", "أصناف")} · {kg(totalGrams)} {t("kg", "كغ")}
+                {d.lots.length} {d.lots.length===1?t("dish","صنف"):t("dishes","أصناف")} · {kg(totalGrams)} {t("kg","كغ")} · ≈{Math.floor(totalGrams/400)} {t("meals","وجبة")}
               </strong>
               <button type="button" disabled={!dirty || working} onClick={() => say(persist())}>
                 {saved ? t("Saved in this tab ✓", "حُفظ هنا ✓") : t("Save draft", "حفظ المسودة")}
@@ -1037,7 +1035,7 @@ export default function Intake({ ctx, correction }) {
                 {duplicates.length
                   ? t("Review duplicates", "مراجعة التكرار")
                   : missing
-                    ? t("Complete fields", "أكمل الحقول") + " · " + missing
+                    ? t("Review missing fields", "راجع الحقول الناقصة") + " · " + missing
                     : correction
                       ? t("Review changes", "مراجعة التعديلات")
                       : t("Submit surplus", "إرسال الفائض")}
@@ -1113,6 +1111,7 @@ export default function Intake({ ctx, correction }) {
       <Modal open={posOpen} onClose={() => setPosOpen(false)} title={t("Import POS JSON", "استيراد نقاط البيع")}>
         <form noValidate onSubmit={importPos}>
           <label htmlFor="pos-json">{t("Paste near_expiry_items JSON", "ألصق بيانات JSON")}</label>
+          <small>{t("Example","مثال")}: {"{\"near_expiry_items\":[{\"dish\":\"Vegetable rice\",\"weight_kg\":38}]}"}</small>
           <textarea
             id="pos-json"
             rows={5}
@@ -1132,7 +1131,7 @@ export default function Intake({ ctx, correction }) {
             <Button type="button" onClick={() => setPosOpen(false)}>
               {t("Cancel", "إلغاء")}
             </Button>
-            <Button type="submit" className="button">
+            <Button type="submit" className="button" disabled={!posText.trim()}>
               {t("Import", "استيراد")}
             </Button>
           </div>
