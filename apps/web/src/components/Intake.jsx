@@ -558,27 +558,36 @@ export default function Intake({ ctx, correction }) {
         <fieldset disabled={working}>
           {/* 1. BATCH CONTEXT CARD (Kitchen + Pickup Window + Optional Autofill) */}
           <section className="kitchen-panel">
-            <div className="bar">
-              <div>
+            <p className="intake-breadcrumb">{t("Surplus intake","إدخال الفائض")} <span>/</span> {t("New Surplus","فائض جديد")}</p>
+            <div className="intake-hero">
+              <div className="intake-title">
                 <h1>{correction?.rematch ? t("Review recipient requirements","مراجعة متطلبات المستلم") : correction ? t("Fix Returned Surplus", "تصحيح الفائض") : t("New Surplus", "فائض جديد")}</h1>
                 <small>
                   {correction?.rematch ? t("Only confirm details you have verified.","أكّد فقط المعلومات التي تحققت منها.") : t(
-                    "Add photos or enter dishes manually. Use fictional data only.",
-                    "أضف صوراً أو أدخل الأصناف يدوياً. استخدم بيانات تجريبية فقط.",
+                    "Add photos and details for today's leftover food. We'll match it to receivers nearby.",
+                    "أضف صور وتفاصيل طعام اليوم المتبقي. سنطابقه مع مستلمين قريبين.",
                   )}
                 </small>
               </div>
-
-              <ol className="intake-steps" aria-label={t("Intake steps","خطوات الإدخال")}>{[t("1 Photos","١ الصور"),t("2 Safety","٢ السلامة"),t("3 Destination","٣ الوجهة"),t("4 Review","٤ المراجعة")].map(x=><li key={x}>{x}</li>)}</ol>
-              <p className="submitting-context">{t("Submitting for","الإرسال باسم")} <strong>{(kitchens.find(k=>k.id===kitchenId)?.name)||d.site||t("your kitchen","مطبخك")}</strong>{" · "}{t("Pickup by","الاستلام قبل")} <strong>{new Date(Date.now()+(Number(d.minutes)||45)*60000).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</strong></p>
-              <p className="privacy-note">{t("Photos: show label, quantity, packaging and temperature. Do not photograph people or documents. AI suggestions need your confirmation; temperature, time and use-by are never guessed.","الصور: أظهر الملصق والكمية والتغليف والحرارة. لا تصوّر الأشخاص أو المستندات. اقتراحات الذكاء تحتاج تأكيدك؛ لا تُخمَّن الحرارة أو الوقت أو الصلاحية.")}</p>
+              <div className="submitting-context">
+                <span className="submitting-icon" aria-hidden="true">▦</span>
+                <div><small>{t("Submitting for","الإرسال باسم")}</small>
+                <strong>{(kitchens.find(k=>k.id===kitchenId)?.name)||d.site||t("your kitchen","مطبخك")}</strong>
+                <small>{t("Banquet kitchen · Main site","مطبخ الولائم · الموقع الرئيسي")}</small></div>
+              </div>
+            </div>
+            <ol className="intake-steps" aria-label={t("Intake steps","خطوات الإدخال")}>
+              {[[t("Photos","الصور"),t("Add evidence","أضف الأدلة")],[t("Safety","السلامة"),t("Temperature & use-by","الحرارة والصلاحية")],[t("Destination","الوجهة"),t("Where it goes","إلى أين يذهب")],[t("Review","المراجعة"),t("Check & submit","تحقق وأرسل")]].map(([x,y],i)=><li key={x} className={i===0?"active":""}><span className="step-num">{i+1}</span><span><strong>{x}</strong><small>{y}</small></span></li>)}
+            </ol>
+            <p className="privacy-note">{t("Photos: show label, quantity, packaging and temperature. Do not photograph people or documents. AI suggestions need your confirmation; temperature, time and use-by are never guessed.","الصور: أظهر الملصق والكمية والتغليف والحرارة. لا تصوّر الأشخاص أو المستندات. اقتراحات الذكاء تحتاج تأكيدك؛ لا تُخمَّن الحرارة أو الوقت أو الصلاحية.")}</p>
+            <div className="intake-pos-row">
               {!correction?.rematch && <Button type="button" onClick={() => setPosOpen(true)}>
                 <FileJson size={15} />
                 {t("Import from point of sale (POS)","استيراد نقاط البيع")}
               </Button>}
             </div>
 
-            <div className="bar" style={{ marginTop: 16, paddingTop: 16, borderTop: "1px solid var(--line)" }}>
+            <div className="bar pickup-bar">
               {!w.shared && <label className="bar" style={{ margin: 0, gap: 10 }}>
                 <span>{t("Kitchen", "المطبخ")}</span>
                 <select
@@ -596,9 +605,7 @@ export default function Intake({ ctx, correction }) {
               </label>}
 
               <div className="bar" style={{ gap: 10 }}>
-                <span style={{ fontSize: 13, fontWeight: 500, color: "var(--secondary)" }}>
-                  {t("Pickup window", "مهلة الاستلام")}
-                </span>
+                <span className="pickup-label"><strong>{t("Pickup window", "مهلة الاستلام")}</strong><small>{t("When can a receiver collect this food?","متى يمكن للمستلم استلام الطعام؟")}</small></span>
                 <div className="segmented" role="group" aria-label={t("Pickup window", "مهلة الاستلام")}>
                   {WINDOW_PRESETS.map((m) => (
                     <button
@@ -608,10 +615,11 @@ export default function Intake({ ctx, correction }) {
                       aria-pressed={Number(d.minutes) === m}
                       onClick={() => patch({ minutes: m })}
                     >
-                      {m >= 60 ? `${m / 60}h` : `${m}m`}
+                      {Number(d.minutes)===m ? "✓ " : ""}{m >= 60 ? `${m / 60}h` : `${m}m`}
                     </button>
                   ))}
                 </div>
+                <div className="deadline-box"><small>{t("Deadline","الموعد النهائي")}</small><strong>{new Date(Date.now()+(Number(d.minutes)||45)*60000).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</strong><small>{t("Today · Please be ready","اليوم · يرجى الاستعداد")}</small></div>
               </div>
             </div>
 
@@ -767,13 +775,10 @@ export default function Intake({ ctx, correction }) {
             </section>
           ))}
           {!!removed.length && (
-            <div role="status" className="bar">
-              <span>
-                {t("Removed", "تم حذف")} {removed.at(-1).l.name}
-              </span>
-              <button type="button" disabled={d.lots.length >= 30} onClick={undo}>
-                {t("Undo", "تراجع")}
-              </button>
+            <div role="status" className="undo-toast">
+              <span>{t("Removed", "تم حذف")} <strong>{removed.at(-1).l.name || t("dish","صنف")}</strong></span>
+              <button type="button" disabled={d.lots.length >= 30} onClick={undo}>{t("Undo", "تراجع")}</button>
+              <button type="button" aria-label={t("Dismiss","إغلاق")} onClick={()=>setRemoved([])}>×</button>
             </div>
           )}
           {d.lots.map((l, i) => {
@@ -1013,7 +1018,7 @@ export default function Intake({ ctx, correction }) {
             );
           })}
           <button
-            type="button"
+            type="button" className="add-dish"
             disabled={!!correction?.rematch || d.lots.length >= 30}
             onClick={() => {
               patch({ lots: [...d.lots, {...makeLot(kitchens.find((k) => k.id === kitchenId)), destination:d.destination}] });
@@ -1023,11 +1028,24 @@ export default function Intake({ ctx, correction }) {
             <Plus size={16} />
             {t("Add dish", "إضافة صنف")}
           </button>
+          <section className="final-review" aria-label={t("Final review","المراجعة النهائية")}>
+            <div className="bar"><h2>{t("Review","المراجعة")}</h2><small>{t("Check before submitting. Safety review still applies.","تحقق قبل الإرسال. ما تزال مراجعة السلامة مطبقة.")}</small></div>
+            <dl>
+              <div><dt>{t("Kitchen","المطبخ")}</dt><dd>{(kitchens.find(k=>k.id===kitchenId)?.name)||d.site||"—"}</dd></div>
+              <div><dt>{t("Pickup by","الاستلام قبل")}</dt><dd>{new Date(Date.now()+(Number(d.minutes)||45)*60000).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</dd></div>
+              <div><dt>{t("Dishes","الأصناف")}</dt><dd>{d.lots.length} · {kg(totalGrams)} {t("kg","كغ")} · ≈{Math.floor(totalGrams/400)} {t("meals","وجبة")}</dd></div>
+              <div><dt>{t("Destinations","الوجهات")}</dt><dd>{[...new Set(d.lots.map(l=>labelFor(destination(l),t)))].join(" · ")||"—"}</dd></div>
+              <div><dt>{t("Allergens","الحساسية")}</dt><dd>{[...new Set(d.lots.flatMap(l=>l.allergens||[]))].map(a=>foodLabel(a,t)).join(", ")||(d.lots.some(l=>l.allergen_status==="unknown")?t("Unknown · hold","غير معروفة · تعليق"):t("None confirmed / not set","لا يوجد / غير محدد"))}</dd></div>
+              <div><dt>{t("Safety holds","تعليقات السلامة")}</dt><dd>{d.lots.filter(l=>safetyLight(l,CATEGORY_META).level==="hold").length} · {missing} {t("fields to complete","حقل للإكمال")}</dd></div>
+            </dl>
+            <ul>{d.lots.map((l,i)=><li key={l.id}><span>{i+1}. {l.name||t("New dish","صنف جديد")} · {l.grams?kg(l.grams)+" kg":"—"} · {labelFor(destination(l),t)}</span><button type="button" onClick={()=>jump("#"+CSS.escape(l.id+"name"))}>{t("Edit","تعديل")}</button></li>)}</ul>
+          </section>
           <section className="intake-footer">
             <div className="bar">
               <strong>
                 {d.lots.length} {d.lots.length===1?t("dish","صنف"):t("dishes","أصناف")} · {kg(totalGrams)} {t("kg","كغ")} · ≈{Math.floor(totalGrams/400)} {t("meals","وجبة")}
               </strong>
+              <small className="footer-sub">{t("Photos and details will be checked on the next step.","ستُفحص الصور والتفاصيل في الخطوة التالية.")}</small>
               <button type="button" disabled={!dirty || working} onClick={() => say(persist())}>
                 {saved ? t("Saved in this tab ✓", "حُفظ هنا ✓") : t("Save draft", "حفظ المسودة")}
               </button>
