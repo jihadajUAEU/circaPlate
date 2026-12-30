@@ -74,6 +74,19 @@ $("main").insertAdjacentHTML("beforeend", `
 ${trust.map(([ic, h, p]) => `<div>${icon(ic)}<div><strong>${h}</strong><span>${p}</span></div></div>`).join("")}
 </section>
 
+<section id="watch">
+<div class="watch-copy"><small class="eyebrow">${t("WATCH THE RESCUE", "شاهدوا الإنقاذ")}</small>
+<h2>${t("50 kg. 45 minutes.<br><em>Two minutes to watch.</em>", "٥٠ كغ. ٤٥ دقيقة.<br><em>دقيقتان للمشاهدة.</em>")}</h2>
+<p>${t("See the full rescue: five photos, safety checked item by item, a charity reply in Arabic, a cancelled driver — and every kilogram placed. Simulated deliveries, real workflow.", "شاهدوا الإنقاذ كاملاً: خمس صور، وسلامة تُفحص صنفاً بصنف، ورد جمعية بالعربية، وسائق ألغى — وكل كيلوغرام في مكانه. تسليمات محاكاة، وسير عمل حقيقي.")}</p>
+<a class="pill dark" href="${appUrl}play">${t("Play the 50 kg rescue", "العبوا إنقاذ الـ٥٠ كغ")} ${icon("arrow-right")}</a>
+<small class="watch-note">${t("Sample photos · Simulated approvals and deliveries", "صور تجريبية · اعتمادات وتسليمات محاكاة")}</small></div>
+<button class="watch-facade" type="button" aria-label="${t("Play the 2-minute SaveEveryBite demo video", "تشغيل فيديو عرض SaveEveryBite لمدة دقيقتين")}">
+<img src="https://i.ytimg.com/vi/UP4WoaonA3I/maxresdefault.jpg" onerror="this.onerror=null;this.src='https://i.ytimg.com/vi/UP4WoaonA3I/hqdefault.jpg'" loading="lazy" alt="" width="1280" height="720">
+<span class="watch-play">${icon("play")}</span>
+<span class="watch-badge">${t("▶ 2 min demo", "▶ عرض دقيقتين")}</span>
+</button>
+</section>
+
 <section id="how">
 <div class="sec-head"><div><small class="eyebrow">${t("HOW IT WORKS", "كيف نعمل")}</small>
 <h2>${t("Dubai Creekside Hotel. 50 kg.<br><em>Five decisions.</em>", "فندق دبي كريكسايد. ٥٠ كغ.<br><em>خمسة قرارات.</em>")}</h2></div>
@@ -250,6 +263,20 @@ document.querySelectorAll(".watch-film").forEach((btn) => {
     close.focus();
   };
 });
+// Watch the rescue: click-to-play YouTube facade (no iframe until clicked).
+const watchFacade = $(".watch-facade");
+if (watchFacade) {
+  watchFacade.onclick = () => {
+    const frame = document.createElement("iframe");
+    frame.src = "https://www.youtube-nocookie.com/embed/UP4WoaonA3I?autoplay=1&rel=0";
+    frame.title = t("SaveEveryBite demo — 50 kg rescue in 2 minutes", "عرض SaveEveryBite — إنقاذ ٥٠ كغ في دقيقتين");
+    frame.allow = "accelerometer; autoplay; encrypted-media; picture-in-picture";
+    frame.allowFullscreen = true;
+    frame.className = "watch-frame";
+    watchFacade.replaceWith(frame);
+    frame.focus();
+  };
+}
 function toggle() {
   $("#toggle").setAttribute("aria-expanded", $("header nav").classList.toggle("open"));
 }

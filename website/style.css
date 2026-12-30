@@ -932,3 +932,17 @@ footer .logo{color:#fff}
 @media(prefers-reduced-motion:reduce){
  #home .copy,.hero-routes{transition:none}
 }
+
+/* Watch the rescue — demo video facade */
+#watch{background:var(--paper);padding:clamp(48px,5.5vw,84px) var(--pad);display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.4fr);gap:clamp(24px,3.5vw,56px);align-items:center}
+.watch-copy{display:grid;gap:16px;justify-items:start}
+.watch-copy p{margin:0;max-width:46ch}
+.watch-note{opacity:.75}
+.watch-facade{position:relative;display:block;width:100%;aspect-ratio:16/9;border-radius:18px;overflow:hidden;padding:0;background:var(--deep);box-shadow:0 18px 44px #0c3b2e2e;cursor:pointer}
+.watch-facade img{width:100%;height:100%;object-fit:cover;display:block}
+.watch-play{position:absolute;inset:0;margin:auto;width:76px;height:76px;border-radius:50%;background:var(--amber);color:var(--charcoal);display:grid;place-items:center;transition:.25s}
+.watch-play svg{width:32px;height:32px;fill:currentColor}
+.watch-facade:hover .watch-play{transform:scale(1.08);background:#fff}
+.watch-badge{position:absolute;inset-inline-start:14px;bottom:14px;background:#0c3b2ed9;color:#fff;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:650}
+.watch-frame{width:100%;aspect-ratio:16/9;border:0;border-radius:18px;display:block;background:#000;box-shadow:0 18px 44px #0c3b2e2e}
+@media (max-width:900px){#watch{grid-template-columns:1fr}}
