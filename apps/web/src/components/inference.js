@@ -55,9 +55,46 @@ export function safetyLight(lot, categoryMeta = {}) {
   if (lot.expired === true) return { level: "hold", reason: "Expired — hold for review" };
   if (lot.allergen_status === "unknown") return { level: "hold", reason: "Allergens unknown — hold" };
   if (lot.temp === "" || lot.temp == null || lot.hours === "" || lot.hours == null || lot.expired == null)
-    return { level: "amber", reason: "Missing temperature, time or use-by evidence" };
+    return { level: "hold", reason: "Missing temperature, time or use-by evidence — hold" };
   const high = categoryMeta[lot.category]?.highRisk;
   if (high && +lot.temp > 5 && +lot.temp < 60) return { level: "hold", reason: "High-risk food in danger zone 5–60°C" };
   if (lot.packaging === "open") return { level: "amber", reason: "Open packaging — reviewer checks" };
   return { level: "green", reason: "Evidence complete — supervisor still approves" };
+}
+
+// Parse explicit facts the kitchen wrote in a note. These become confirm-each
+// suggestions only — nothing is applied silently, and absent facts stay absent.
+export function parseNote(text = "") {
+  const s = String(text);
+  const low = s.toLowerCase();
+  const out = { allergens: [] };
+  const kg = low.match(/(\d+(?:\.\d+)?)\s*(?:kg|kilos?|kilograms?)\b/);
+  const g = !kg && low.match(/(\d+(?:\.\d+)?)\s*(?:g|grams?)\b/);
+  if (kg) out.grams = Math.round(+kg[1] * 1000);
+  else if (g) out.grams = Math.round(+g[1]);
+  const temp = low.match(/(-?\d+(?:\.\d+)?)\s*(?:°\s*)?[c℃]\b/) || low.match(/temp(?:erature)?\s*(?:is\s*)?(-?\d+(?:\.\d+)?)/);
+  if (temp) out.temp = +temp[1];
+  const hrs = low.match(/(\d+(?:\.\d+)?)\s*(?:hours?|hrs?)\b/) || low.match(/prepared\s+(\d+(?:\.\d+)?)\s*h\b/);
+  const mins = !hrs && low.match(/prepared\s+(\d+)\s*(?:min|minutes?)\s+ago/);
+  if (hrs) out.hours = +hrs[1];
+  else if (mins) out.hours = Math.round((+mins[1] / 60) * 100) / 100;
+  if (/\bsealed\b/.test(low)) out.packaging = "sealed";
+  else if (/\bcovered\b/.test(low)) out.packaging = "covered";
+  else if (/\bopen(?:\s+tray)?\b/.test(low)) out.packaging = "open";
+  if (/\bexpired\b/.test(low)) out.expired = true;
+  else if (/\bin date\b|\bwithin date\b|\buse[- ]by (?:today|tomorrow)\b/.test(low)) out.expired = false;
+  const contains = low.match(/contains?\s+([a-z, and]+)/);
+  const scope = contains ? contains[1] : low;
+  out.allergens = Object.entries(ALLERGEN_WORDS).filter(([, w]) => has(scope, w)).map(([k]) => k);
+  if (/\bno allergens?\b|\ballergen[- ]free\b/.test(low)) { out.allergens = []; out.allergen_status = "none"; }
+  else if (out.allergens.length) out.allergen_status = "listed";
+  if (/\bvegetarian\b/.test(low)) out.vegetarian = true;
+  // Halal is never confirmed from a note alone; only flag for kitchen source check.
+  if (/\bhalal\b/.test(low)) out.halalMentioned = true;
+  // Name guess: text before the first fact, trimmed of quantities.
+  const head = s.split(/[,;]/)[0].replace(/^\s*\d+(?:\.\d+)?\s*(?:kg|g)\s+(?:of\s+)?/i, "").trim();
+  if (head && head.length > 2 && !/^\d/.test(head)) out.name = head.slice(0, 100);
+  out.confidence = 0.9; // explicit written facts, still confirm-each
+  out.provenance = "kitchen note (explicit text)";
+  return out;
 }

@@ -11,7 +11,7 @@ export function labelFor(key, t) {
   return t(...(labels[key] || labels.auto));
 }
 
-// Local triage uses the same names and categories from camera, POS or keyboard.
+// Local triage uses the same names and categories from camera or keyboard.
 // Recommendations only choose which questions to ask. They cannot release a lot.
 export function destination(lot) {
   if (lot.destination && lot.destination !== "auto") return lot.destination;

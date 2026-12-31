@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { Camera, Upload, Mic, Sparkles, Trash2 } from "lucide-react";
 import { Modal } from "./Modal";
 import { api } from "./workspaceApi";
+import { parseNote } from "./inference";
 
 async function prepare(file) {
   if (!file.type.startsWith("image/") || file.size > 8000000 || !file.size) throw Error();
@@ -32,6 +33,7 @@ export default function Photos({
   working,
   setWorking,
   apply,
+  voiceLang, setVoiceLang, voiceConsent, setVoiceConsent, voiceError,
 }) {
   const { t } = ctx;
   const gallery = useRef(),
@@ -39,6 +41,7 @@ export default function Photos({
   const [preview, show] = useState("");
   const [message, report] = useState("");
   const [processing, setProcessing] = useState(false);
+  const abortRef = useRef(null);
   const photos = d.photos || [];
   const pending = photos.filter((p) => !p.done);
   const busy = working || recording;
@@ -78,23 +81,33 @@ export default function Photos({
     add(files);
   }
   async function analyse() {
+    if (processing) return;
+    if (!pending.length && !sound && note.trim()) {
+      // Local note extraction: explicit facts become confirm-each suggestions.
+      const parsed = parseNote(note.trim());
+      try { apply({ trays: [{ ...parsed, provenance: parsed.provenance }], scene_summary: "", provenance: parsed.provenance }, []); }
+      catch (e) { report(e.message); }
+      return;
+    }
     if (busy || (!pending.length && !changedNote && !sound)) return;
     setProcessing(true);
     setWorking(true);
     report("");
+    const controller = new AbortController();
+    abortRef.current = controller;
     try {
       const body = new FormData();
       body.append("site", d.site);
       body.append("note", note.trim());
       if (sound) body.append("audio", sound, "voice.webm");
       for (const p of pending) body.append("photo", await (await fetch(p.data)).blob(), "tray-" + p.num + ".jpg");
-      const result = await api("extract", { method: "POST", body, signal: AbortSignal.timeout(75000) });
+      const result = await api("extract", { method: "POST", body, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(75000)]) });
       apply(result, pending);
       setSound(null);
     } catch (e) {
-      report(
-        t(e.message + " Enter dishes manually or try again.", "تعذر التحليل. أدخل الأصناف يدوياً أو أعد المحاولة."),
-      );
+      report(e.name === "AbortError"
+        ? t("Analysis cancelled. Nothing was changed — run it again or enter dishes manually.", "أُلغي التحليل. لم يتغير شيء.")
+        : t(e.message + " Enter dishes manually or try again.", "تعذر التحليل. أدخل الأصناف يدوياً أو أعد المحاولة."));
     } finally {
       setProcessing(false);
       setWorking(false);
@@ -151,32 +164,47 @@ export default function Photos({
       <Modal title={t("Photo preview", "معاينة الصورة")} open={!!preview} onClose={() => show("")} maxWidth={900}>
         {preview && <img src={preview} alt={t("Surplus", "الفائض")} style={{ width: "100%" }} />}
       </Modal>
+      <label className="note-label" htmlFor="kitchen-note">{t("Kitchen note / voice transcript — edit before analysing", "ملاحظة المطبخ / نص الصوت — عدّل قبل التحليل")}</label>
       <div className="capture-tools">
-        <input
+        <textarea
+          id="kitchen-note"
           disabled={busy}
           maxLength={8000}
-          aria-label={t("Kitchen note", "ملاحظة المطبخ")}
+          rows={2}
           value={note}
-          placeholder={t("Optional kitchen note", "ملاحظة اختيارية")}
+          placeholder={t("e.g. 2 kg tomato soup, sealed, 4 C, prepared 1 hour ago, in date, contains milk", "مثال: ٢ كغ شوربة، محكم، ٤ درجات")}
           onChange={(e) => setNote(e.target.value)}
         />
-        <button type="button" disabled={working || !ctx.ai} onClick={voice}>
+        <label className="voice-lang">{t("Voice language","لغة الصوت")}
+          <select value={voiceLang} onChange={e=>setVoiceLang(e.target.value)} aria-label={t("Voice language","لغة الصوت")}>
+            <option value="en">English</option><option value="ar">العربية</option>
+          </select></label>
+        <label className="tick voice-consent"><input type="checkbox" checked={voiceConsent} onChange={e=>setVoiceConsent(e.target.checked)} /> {t("Voice consent: audio sent only on analyse, not saved in draft; transcript stays editable here.","موافقة الصوت: يُرسل عند التحليل فقط ولا يُحفظ في المسودة.")}</label>
+        <button type="button" disabled={working || !ctx.ai} title={!ctx.ai?t("Cloud analysis unavailable","التحليل السحابي غير متاح"):undefined} onClick={voice} aria-pressed={recording}>
           <Mic size={15} />
-          {recording ? t("Stop", "إيقاف") : sound ? t("Recorded ✓", "سُجّل ✓") : t("Voice", "صوت")}
+          {recording ? t("● Recording — Stop", "● تسجيل — إيقاف") : sound ? t("Recorded ✓", "سُجّل ✓") : t("Voice", "صوت")}
         </button>
+        {voiceError && <p className="voice-error" role="alert">{voiceError}</p>}
+        {processing ? (
+          <button type="button" className="button" onClick={()=>abortRef.current?.abort()}>
+            {t("Analysing… Cancel", "جارٍ التحليل… إلغاء")}
+          </button>
+        ) : (
         <button
           type="button"
           className="button"
-          disabled={!ctx.ai || busy || (!pending.length && !sound && !changedNote)}
+          disabled={(!ctx.ai && !note.trim()) || recording || (!pending.length && !sound && !note.trim())}
+          title={!pending.length && !sound && !note.trim() ? t("Add a photo, voice note or typed note first","أضف صورة أو ملاحظة أولاً") : undefined}
           onClick={analyse}
         >
           <Sparkles size={15} />
-          {processing
-            ? t("Vision Agent analysing…", "وكيل الرؤية يحلل…")
-            : pending.length
-              ? t("Analyse photos", "تحليل الصور") + " · " + pending.length
+          {pending.length
+            ? t("Analyse photos", "تحليل الصور") + " · " + pending.length
+            : d.lastNote && note.trim()===d.lastNote
+              ? t("Re-run analysis", "إعادة التحليل")
               : t("Analyse with AI", "تحليل ذكي")}
-        </button>
+        </button>)}
+        {!pending.length && !sound && !note.trim() && <small>{t("Add a photo, voice note or typed note to enable analysis.","أضف صورة أو ملاحظة لتفعيل التحليل.")}</small>}
       </div>
       {!ctx.ai && (
         <small>

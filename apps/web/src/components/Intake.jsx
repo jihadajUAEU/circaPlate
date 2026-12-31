@@ -1,6 +1,6 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
-import { Plus, Trash2, FileJson } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { draftKey } from "./IntakeStatus";
 import { Button } from "./ui/button";
 import { foodLabel } from "./foodLabels";
@@ -34,6 +34,7 @@ const makeLot = (kitchen) => ({
   hours: "",
   packaging: "",
   expired: null,
+  useby_at: "",
   allergens: [],
   allergen_status: "",
   halal: false,
@@ -60,7 +61,8 @@ function problems(l) {
   number("temp", -80, 150);
   number("hours", 0, 10000);
   if (!["open", "sealed", "covered"].includes(l.packaging)) issues.packaging = "missing";
-  if (l.expired == null) issues.expired = "missing";
+  if (l.expired == null && !l.useby_at) issues.expired = "missing";
+  if (l.useby_at && Number.isNaN(Date.parse(l.useby_at))) issues.expired = "invalid";
   if (!l.allergen_status || (l.allergen_status === "listed" && !l.allergens.length)) issues.allergens = "missing";
   return issues;
 }
@@ -193,9 +195,13 @@ export default function Intake({ ctx, correction }) {
   const [working, setWorking] = useState(false);
   const [recording, setRecording] = useState(false);
   const [sound, setSound] = useState(null);
-  const [posOpen, setPosOpen] = useState(false);
-  const [posError, setPosError] = useState("");
-  const [posText, setPosText] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [voiceLang, setVoiceLang] = useState("en");
+  const [voiceConsent, setVoiceConsent] = useState(false);
+  const [voiceError, setVoiceError] = useState("");
+  const [aiUndo, setAiUndo] = useState(null);
+  const [lastSaved, setLastSaved] = useState("");
+  const [draftVersion, setDraftVersion] = useState(0);
   const [autoRelease, setAutoRelease] = useState(false);
   const [touched, setTouched] = useState({});
   const [submitTried, setSubmitTried] = useState(false);
@@ -234,7 +240,7 @@ export default function Intake({ ctx, correction }) {
         setKitchenId(savedKid);
         if (old?.d)
           set(
-            old.format === 4
+            old.format >= 4
               ? old.d
               : {
                   ...old.d,
@@ -247,6 +253,8 @@ export default function Intake({ ctx, correction }) {
                 },
           );
         if (old?.note) setNote(old.note);
+        if (old?.savedAt) setLastSaved(old.savedAt);
+        if (old?.version) setDraftVersion(old.version);
       } catch {}
     }
     setReady(true);
@@ -262,6 +270,8 @@ export default function Intake({ ctx, correction }) {
   }
 
   async function voice() {
+    if (!voiceConsent) { setVoiceError(t("Tick voice consent first. Audio is sent only when you analyse, and is not saved in the draft.","وافق على الصوت أولاً. يُرسل الصوت فقط عند التحليل ولا يُحفظ في المسودة.")); return; }
+    setVoiceError("");
     if (recording) {
       rec.current.stop();
       return;
@@ -284,7 +294,7 @@ export default function Intake({ ctx, correction }) {
         if (r.state === "recording") r.stop();
       }, 30000);
     } catch {
-      setError(t("Microphone unavailable. Type a short note instead.", "الميكروفون غير متاح."));
+      setVoiceError(t("Microphone unavailable. Type or edit the transcript note instead.", "الميكروفون غير متاح. اكتب الملاحظة أو عدّلها."));
     }
   }
 
@@ -310,7 +320,7 @@ export default function Intake({ ctx, correction }) {
   );
   const persist = () => {
     try {
-      if (dirty) sessionStorage.setItem(key, JSON.stringify({ d, note, kitchenId, format: 4 }));
+      if (dirty) { const at=new Date().toISOString(); sessionStorage.setItem(key, JSON.stringify({ d, note, kitchenId, format: 5, savedAt: at, version: draftVersion+1 })); setLastSaved(at); setDraftVersion(v=>v+1); }
       else sessionStorage.removeItem(key);
       failed(false);
       return true;
@@ -369,6 +379,7 @@ export default function Intake({ ctx, correction }) {
     );
     if (!result.trays?.length || current.length + result.trays.length > 30)
       throw Error(t("Keep 1–30 dishes per submission.", "اختر من صنف إلى ٣٠ صنفاً."));
+    setAiUndo({ lots: d.lots, photos: d.photos, note });
     const mapped = result.trays.map((x) => {
       const source = pending[(x.photo_number || 1) - 1]?.num;
       return {
@@ -383,6 +394,14 @@ export default function Intake({ ctx, correction }) {
         range: x.estimate_low_kg ? [x.estimate_low_kg, x.estimate_high_kg] : null,
         hint: x.packaging !== "unknown" ? x.packaging : null,
         suggestions: x.allergens || [],
+        aiPending: Object.fromEntries(Object.entries({
+          grams: x.grams ?? (x.weight_kg ? Math.round(x.weight_kg*1000) : undefined),
+          temp: x.temp ?? x.hold_temp_c, hours: x.hours ?? x.hours_held,
+          packaging: x.packaging && x.packaging!=="unknown" ? x.packaging : undefined,
+          expired: x.expired, allergens: x.allergens?.length ? x.allergens : undefined,
+          allergen_status: x.allergen_status, vegetarian: x.vegetarian,
+        }).filter(([,v])=>v!==undefined && v!==null && v!=="")),
+        aiProvenance: x.provenance || result.provenance || "photo/note analysis",
         flags: (x.safety_flags || []).filter((f) => /possible allergens|check and add/i.test(f)),
       };
     });
@@ -421,53 +440,6 @@ export default function Intake({ ctx, correction }) {
       el?.scrollIntoView({ behavior: "smooth", block: "center" });
     });
   }
-  function importPos(e) {
-    e.preventDefault();
-    try {
-      const rows = JSON.parse(posText).near_expiry_items;
-      if (
-        !Array.isArray(rows) ||
-        !rows.length ||
-        rows.length > 30 ||
-        rows.some(
-          (x) => typeof x?.dish !== "string" || !x.dish.trim() || !Number.isFinite(x.weight_kg) || x.weight_kg < 0.001,
-        )
-      ) {
-        throw Error();
-      }
-      const activeKitchen = kitchens.find((k) => k.id === kitchenId) || defaultKitchen;
-      patch({
-        lots: rows.map((x) => {
-          const al = Array.isArray(x.allergens) ? x.allergens : [];
-          const tempVal = x.hold_temp_c ?? x.temp_c ?? "";
-          const hrsVal = x.hours_held ?? "";
-          return {
-            ...makeLot(activeKitchen),
-            destination: d.destination,
-            name: x.dish.slice(0, 100),
-            category: CATEGORY_META[x.category] ? x.category : "",
-            grams: Math.round(1000 * x.weight_kg),
-            temp: tempVal,
-
-            hours: hrsVal,
-
-            allergens: al,
-            allergen_status: al.length ? "listed" : "",
-          };
-        }),
-      });
-      setRemoved([]);
-      filterBy("all");
-      setPosOpen(false);
-      setPosText("");
-      setPosError("");
-    } catch {
-      setPosError(
-        t("Check JSON format: include near_expiry_items with dish and positive weight_kg.", "تحقق من صيغة JSON."),
-      );
-    }
-  }
-
   async function submit(e) {
     e.preventDefault(); setSubmitTried(true);
     if (working || recording || ctx.busy) return;
@@ -478,6 +450,11 @@ export default function Intake({ ctx, correction }) {
     if (correction && (new Set(d.lots.map(destination)).size>1 || (d.lots.length>1 && destination(d.lots[0])==="feed"))) {
       setFormError(t("Keep one route per correction. Submit other destinations and farm lots separately.",
         "اختر وجهة واحدة للتصحيح وقدّم الوجهات الأخرى ودفعات العلف بشكل منفصل."));
+      return;
+    }
+    if (!consent) {
+      setFormError(t("Tick the privacy consent before submitting.", "وافق على الخصوصية قبل الإرسال."));
+      document.getElementById("privacy-consent")?.focus();
       return;
     }
     if (!globalVerified) {
@@ -516,7 +493,7 @@ export default function Intake({ ctx, correction }) {
           temp: l.temp === "" || l.temp == null ? null : Number(l.temp),
           hours: l.hours === "" || l.hours == null ? null : Number(l.hours),
           packaging: ["sealed", "covered", "open"].includes(l.packaging) ? l.packaging : "sealed",
-          expired: l.expired === true ? true : l.expired === false ? false : null,
+          expired: l.useby_at ? Date.parse(l.useby_at) < Date.now() : l.expired === true ? true : l.expired === false ? false : null,
           allergens: cleanAllergens,
           allergen_status: statusVal,
           checked: Boolean(globalVerified && statusVal !== "unknown"),
@@ -576,16 +553,17 @@ export default function Intake({ ctx, correction }) {
                 <small>{t("Banquet kitchen · Main site","مطبخ الولائم · الموقع الرئيسي")}</small></div>
               </div>
             </div>
+            {(()=>{const step = missing ? (d.photos?.length||note.trim() ? 1 : 0) : 3; return (
             <ol className="intake-steps" aria-label={t("Intake steps","خطوات الإدخال")}>
-              {[[t("Photos","الصور"),t("Add evidence","أضف الأدلة")],[t("Safety","السلامة"),t("Temperature & use-by","الحرارة والصلاحية")],[t("Destination","الوجهة"),t("Where it goes","إلى أين يذهب")],[t("Review","المراجعة"),t("Check & submit","تحقق وأرسل")]].map(([x,y],i)=><li key={x} className={i===0?"active":""}><span className="step-num">{i+1}</span><span><strong>{x}</strong><small>{y}</small></span></li>)}
-            </ol>
+              {[[t("Photos","الصور"),t("Add evidence","أضف الأدلة")],[t("Safety","السلامة"),t("Temperature & use-by","الحرارة والصلاحية")],[t("Destination","الوجهة"),t("Where it goes","إلى أين يذهب")],[t("Review","المراجعة"),t("Check & submit","تحقق وأرسل")]].map(([x,y],i)=><li key={x} className={i===step?"active":""} aria-current={i===step?"step":undefined}><span className="step-num">{i+1}</span><span><strong>{x}</strong><small>{y}</small></span></li>)}
+            </ol>);})()}
             <p className="privacy-note">{t("Photos: show label, quantity, packaging and temperature. Do not photograph people or documents. AI suggestions need your confirmation; temperature, time and use-by are never guessed.","الصور: أظهر الملصق والكمية والتغليف والحرارة. لا تصوّر الأشخاص أو المستندات. اقتراحات الذكاء تحتاج تأكيدك؛ لا تُخمَّن الحرارة أو الوقت أو الصلاحية.")}</p>
-            <div className="intake-pos-row">
-              {!correction?.rematch && <Button type="button" onClick={() => setPosOpen(true)}>
-                <FileJson size={15} />
-                {t("Import from point of sale (POS)","استيراد نقاط البيع")}
-              </Button>}
-            </div>
+            <details className="privacy-panel">
+              <summary>{t("Privacy, identity & draft","الخصوصية والهوية والمسودة")}</summary>
+              <p>{t("Demo workspace identity:","هوية مساحة العرض:")} <strong>{w.role||"kitchen"}</strong> · {(kitchens.find(k=>k.id===kitchenId)?.name)||d.site||"—"}. {t("This is a PIN/demo session — sign-out is managed by the workspace, not this form.","هذه جلسة عرض برقم سري — تسجيل الخروج من مساحة العمل.")} <button type="button" disabled title={t("Sign out from the workspace header","سجّل الخروج من ترويسة مساحة العمل")}>{t("Sign out (workspace)","تسجيل الخروج")}</button></p>
+              <p>{t("Photos are re-encoded in your browser before upload, which strips EXIF/location metadata. Drafts autosave only in this browser tab (session storage) and are deleted on submit or with Delete draft. Submitted photos/details are retained for safety review and matching; do not photograph people or documents.","تُعاد معالجة الصور في متصفحك قبل الرفع لإزالة بيانات الموقع. تُحفظ المسودة في هذه الصفحة فقط وتُحذف عند الإرسال أو الحذف.")}</p>
+              <label className="tick"><input id="privacy-consent" type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)} /> {t("I consent to photo/note/voice processing for safety review and matching.","أوافق على معالجة الصور والملاحظات والصوت لمراجعة السلامة والمطابقة.")}</label>
+            </details>
 
             <div className="bar pickup-bar">
               {!w.shared && <label className="bar" style={{ margin: 0, gap: 10 }}>
@@ -677,7 +655,7 @@ export default function Intake({ ctx, correction }) {
             )}
 
             {!correction?.rematch && <Photos
-              {...{ ctx, d, patch, note, setNote, sound, setSound, voice, recording, working, setWorking }}
+              {...{ ctx, d, patch, note, setNote, sound, setSound, voice, recording, working, setWorking, voiceLang, setVoiceLang, voiceConsent, setVoiceConsent, voiceError }}
               apply={applyAnalysis}
             />}
             {d.detected > 0 && (
@@ -727,6 +705,13 @@ export default function Intake({ ctx, correction }) {
               <p>{t("Food Safety Agent checks after submission. Matching waits for approval.","يفحص وكيل السلامة الطلب بعد الإرسال. تنتظر المطابقة الموافقة.")}</p>
             </details>
           </section>
+          {submitTried && missing>0 && (
+            <section className="error-summary" role="alert" aria-label={t("Fields to complete","حقول للإكمال")}>
+              <strong>{missing} {t("fields to complete — safety hold until evidence is added","حقل للإكمال — تعليق سلامة حتى إضافة الأدلة")}</strong>
+              <ul>{d.lots.flatMap((l,i)=>Object.keys(issues[i]).map(k=><li key={l.id+k}><button type="button" onClick={()=>jump("#"+CSS.escape(l.id+k))}>{l.name||t("Dish ","صنف ")+(i+1)} · {k}</button></li>))}</ul>
+            </section>
+          )}
+          {aiUndo && <p className="ai-undo" role="status">{t("AI suggestions added — confirm each field, or","أُضيفت اقتراحات ذكية — أكّد كل حقل أو")} <button type="button" onClick={()=>{patch({lots:aiUndo.lots,photos:aiUndo.photos});setAiUndo(null);}}>{t("Undo AI","تراجع عن الذكاء")}</button> <button type="button" onClick={()=>{patch({lots:d.lots.map(l=>({...l,aiPending:{},suggestions:[]}))});setAiUndo(null);}}>{t("Reject all suggestions","رفض كل الاقتراحات")}</button></p>}
           <div className="bar review-head">
             <h2>
               {t("Review food", "مراجعة الطعام")} · {d.lots.length}
@@ -856,7 +841,8 @@ export default function Intake({ ctx, correction }) {
                     <Trash2 size={16} />
                   </button>
                 </div>
-                <small>{route==="donation" && safety ? t("Hold for safety review","تعليق لمراجعة السلامة") :
+                <small>{count ? t("Destination pending — complete safety evidence first","الوجهة معلقة — أكمل أدلة السلامة أولاً") :
+                  route==="donation" && safety ? t("Hold for safety review","تعليق لمراجعة السلامة") :
                   ((!l.destination || l.destination==="auto") ? t("Suggested · ","مقترح · ") : "")+labelFor(route,t)}
                   {route!=="donation" && l.contamination && l.contamination!=="none" && t(" · Hold for review"," · تعليق للمراجعة")}
                   {l.ai && l.routeHint==="unsure" && (!l.destination || l.destination==="auto") && t(" · Confirm destination"," · تأكد من الوجهة")}
@@ -885,12 +871,19 @@ export default function Intake({ ctx, correction }) {
                 )}
                 {open && (
                   <>
-                    {d.lots.length>1 && <RouteChoice compact value={l.destination} t={t} onChange={destination=>change({destination})}/>}
+                    {<RouteChoice compact value={l.destination} t={t} onChange={destination=>change({destination})}/>}
                     {l.ai && (
                       <div className="ai-note">
-                        {t("AI suggestions · verify against actual food", "اقتراحات ذكية · تحقق من الطعام فعلياً")}
-                        {l.weightHint && " · " + l.weightHint + " kg"} {l.range && " · " + l.range.join("–") + " kg"}
-                        {l.hint && " · " + l.hint} {l.suggestions?.join(", ")} {l.flags?.join(" ")}
+                        {[t("AI suggestions · verify against actual food", "اقتراحات ذكية · تحقق من الطعام فعلياً"),
+                          l.weightHint && l.weightHint + " kg",
+                          l.range && l.range.join("–") + " kg",
+                          l.hint, l.suggestions?.join(", "), l.flags?.join(" "),
+                          l.aiProvenance && t("Source: ","المصدر: ")+l.aiProvenance].filter(Boolean).join(" · ")}
+                        {Object.entries(l.aiPending||{}).map(([k,v])=>(
+                          <span key={k} className="ai-pending"> {k}: {Array.isArray(v)?v.join(", "):k==="grams"?v/1000+" kg":String(v)}
+                            <button type="button" onClick={()=>change({[k]:v, ...(k==="allergens"?{allergen_status:"listed"}:{}), aiPending:Object.fromEntries(Object.entries(l.aiPending).filter(([x])=>x!==k)), aiAudit:[...(l.aiAudit||[]),k+" confirmed from "+(l.aiProvenance||"AI")]})}>{t("Confirm","تأكيد")}</button>
+                            <button type="button" onClick={()=>change({aiPending:Object.fromEntries(Object.entries(l.aiPending).filter(([x])=>x!==k))})}>{t("Reject","رفض")}</button>
+                          </span>))}
                       </div>
                     )}
                     <h3 className="dish-section">{t("What","ما هو")}</h3>
@@ -898,10 +891,10 @@ export default function Intake({ ctx, correction }) {
                       return <div className="ai-suggestions"><strong>✦ {t("AI suggested — confirm","اقتراح ذكي — أكّد")} · {pct}%</strong>
                         {!l.category && inf.category && <span>{t("Category","الفئة")}: {t(CATEGORY_META[inf.category].en,CATEGORY_META[inf.category].ar)} <button type="button" onClick={()=>change({category:inf.category,aiAudit:audit("category confirmed "+inf.category)})}>{t("Confirm","تأكيد")}</button></span>}
                         {inf.allergens.length>0 && l.allergen_status!=="listed" && <span>{t("Allergens","الحساسية")}: {inf.allergens.map(a=>foodLabel(a,t)).join(", ")} <button type="button" onClick={()=>change({allergen_status:"listed",allergens:[...new Set([...(l.allergens||[]),...inf.allergens])],aiAudit:audit("allergens confirmed "+inf.allergens.join(","))})}>{t("Confirm","تأكيد")}</button></span>}
-                        {route==="donation" && !l.halal && <span>{inf.halal==="likely"?t("Halal likely (no meat/alcohol) — not verified","حلال محتمل — غير مؤكد"):t("Halal unknown — confirm source","الحلال غير معروف — أكّد المصدر")} {inf.halal==="likely" && <button type="button" onClick={()=>change({halal:true,aiAudit:audit("halal confirmed by kitchen")})}>{t("Confirm verified","تأكيد")}</button>}</span>}
+                        {route==="donation" && !l.halal && <span>{inf.halal==="likely"?t("Halal likely (no meat/alcohol) — not verified","حلال محتمل — غير مؤكد"):t("Halal unknown — confirm source","الحلال غير معروف — أكّد المصدر")} <small>{t("Tick verified below only with kitchen source evidence.","فعّل التأكيد أدناه فقط بدليل من المطبخ.")}</small></span>}
                         {route==="donation" && !l.vegetarian && inf.vegetarian==="likely" && <span>{t("Vegetarian likely — confirm","نباتي محتمل — أكّد")} <button type="button" onClick={()=>change({vegetarian:true,aiAudit:audit("vegetarian confirmed by kitchen")})}>{t("Confirm","تأكيد")}</button></span>}
                         {l.ai && l.weightHint && !l.grams && <span>{t("Weight","الوزن")}: {l.weightHint} kg <button type="button" onClick={()=>change({grams:Math.round(l.weightHint*1000),aiAudit:audit("weight confirmed "+l.weightHint+"kg")})}>{t("Confirm","تأكيد")}</button></span>}
-                        <small>{t("Destination rationale","سبب الوجهة")}: {inf.destinationReason}. {t("Temperature/time/use-by never guessed.","لا تُخمَّن الحرارة/الوقت/الصلاحية.")}</small></div>;})()}
+                        <small>{t("Confidence is from name/category words only — not a safety score.","الثقة من كلمات الاسم/الفئة فقط — ليست درجة سلامة.")} {t("Destination rationale","سبب الوجهة")}: {inf.destinationReason}. {t("Temperature/time/use-by never guessed.","لا تُخمَّن الحرارة/الوقت/الصلاحية.")}</small></div>;})()}
                     <div className="dish-grid">
                       {field("name", t("Dish name", "اسم الصنف"), (props) => (
                         <input
@@ -937,6 +930,7 @@ export default function Intake({ ctx, correction }) {
                       {!compost && <>
                       {num("temp", t("Temperature (°C)", "الحرارة (°م)"), -80, 150)}
                       {num("hours", t("Hours since preparation", "الساعات منذ التحضير"), 0, 10000)}
+                      <small className="field-hint safety-hint">{t("High-risk food: keep at or below 5°C or at/above 60°C. Between 5–60°C is the danger zone — hold for review, re-chill/reheat only per your HACCP plan, and record probe time in the note.","الطعام عالي الخطورة: عند ٥°م أو أقل أو ٦٠°م أو أكثر. بينهما منطقة خطر — علّق للمراجعة.")}</small>
                       {["packaging", "expired"].map((k) => (
                         <div key={k}>
                           {field(
@@ -966,6 +960,10 @@ export default function Intake({ ctx, correction }) {
                           )}
                         </div>
                       ))}
+                      {field("expired", t("Use-by date & time", "تاريخ ووقت الصلاحية"), (props) => (
+                        <input {...props} type="datetime-local" value={l.useby_at||""}
+                          onChange={(e)=>change({useby_at:e.target.value, expired:e.target.value?Date.parse(e.target.value)<Date.now():l.expired})} />
+                      ), t("Actual label date/time. Past time = expired hold.","تاريخ الملصق الفعلي. الوقت الماضي = تعليق. "))}
                       {field("allergens", t("Allergens", "مسببات الحساسية"), (props) => (
                         <select
                           {...props}
@@ -988,18 +986,23 @@ export default function Intake({ ctx, correction }) {
                     {!compost && (()=>{const sl=safetyLight(l,CATEGORY_META);return <p className={"safety-light "+sl.level} role="status">● {t("Safety","السلامة")}: {sl.reason}</p>;})()}
                     <h3 className="dish-section">{t("Safety & destination","السلامة والوجهة")}</h3>
                     {!compost && (
-                      <div className="actions allergen-chips">
+                      <fieldset className="allergen-fieldset">
+                        <legend>{t("Allergen list","قائمة مسببات الحساسية")}</legend>
+                        {l.allergen_status!=="listed" && <small>{l.allergen_status==="none"?t("Confirmed none — chips disabled to avoid contradiction. Choose Select allergens to list any.","تأكد عدم وجودها — الخيارات معطلة. اختر تحديد المسببات للإدراج."):l.allergen_status==="unknown"?t("Unknown — hold. Chips disabled until status is Select allergens.","غير معروفة — تعليق. الخيارات معطلة حتى التحديد."):t("Choose allergen status above first.","اختر حالة الحساسية أعلاه أولاً.")}</small>}
+                        <div className="actions allergen-chips">
                         {[...new Set([...COMMON_ALLERGENS, ...l.allergens])].map((a) => (
                           <label key={a} className="tick">
                             <input
                               type="checkbox"
+                              disabled={l.allergen_status!=="listed"}
                               checked={l.allergens.includes(a)}
-                              onChange={(e) => { const next=e.target.checked?[...l.allergens,a]:l.allergens.filter(x=>x!==a); change({allergens:next,allergen_status:next.length?"listed":l.allergen_status}); }}
+                              onChange={(e) => { const next=e.target.checked?[...l.allergens,a]:l.allergens.filter(x=>x!==a); change({allergens:next,allergen_status:"listed"}); }}
                             />
                             {foodLabel(a, t)}
                           </label>
                         ))}
-                      </div>
+                        </div>
+                      </fieldset>
                     )}
                     {route==="donation" && <div className="actions">
                       {[
@@ -1034,11 +1037,16 @@ export default function Intake({ ctx, correction }) {
               <div><dt>{t("Kitchen","المطبخ")}</dt><dd>{(kitchens.find(k=>k.id===kitchenId)?.name)||d.site||"—"}</dd></div>
               <div><dt>{t("Pickup by","الاستلام قبل")}</dt><dd>{new Date(Date.now()+(Number(d.minutes)||45)*60000).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</dd></div>
               <div><dt>{t("Dishes","الأصناف")}</dt><dd>{d.lots.length} · {kg(totalGrams)} {t("kg","كغ")} · ≈{Math.floor(totalGrams/400)} {t("meals","وجبة")}</dd></div>
-              <div><dt>{t("Destinations","الوجهات")}</dt><dd>{[...new Set(d.lots.map(l=>labelFor(destination(l),t)))].join(" · ")||"—"}</dd></div>
-              <div><dt>{t("Allergens","الحساسية")}</dt><dd>{[...new Set(d.lots.flatMap(l=>l.allergens||[]))].map(a=>foodLabel(a,t)).join(", ")||(d.lots.some(l=>l.allergen_status==="unknown")?t("Unknown · hold","غير معروفة · تعليق"):t("None confirmed / not set","لا يوجد / غير محدد"))}</dd></div>
-              <div><dt>{t("Safety holds","تعليقات السلامة")}</dt><dd>{d.lots.filter(l=>safetyLight(l,CATEGORY_META).level==="hold").length} · {missing} {t("fields to complete","حقل للإكمال")}</dd></div>
+              <div><dt>{t("Destinations","الوجهات")}</dt><dd>{missing?t("Pending — complete safety evidence","معلقة — أكمل أدلة السلامة"):[...new Set(d.lots.map(l=>labelFor(destination(l),t)))].join(" · ")||"—"}</dd></div>
+              <div><dt>{t("Allergens","الحساسية")}</dt><dd>{[
+                [...new Set(d.lots.flatMap(l=>l.allergen_status==="listed"?(l.allergens||[]):[]))].map(a=>foodLabel(a,t)).join(", "),
+                d.lots.some(l=>l.allergen_status==="none")&&t("none confirmed","تأكد عدم وجودها"),
+                d.lots.some(l=>l.allergen_status==="unknown")&&t("unknown · hold","غير معروفة · تعليق"),
+                d.lots.some(l=>!l.allergen_status)&&t("not set","غير محددة")].filter(Boolean).join(" · ")||"—"}</dd></div>
+              <div><dt>{t("Photo evidence","أدلة الصور")}</dt><dd>{d.photos?.length?d.photos.filter(p=>p.done).length+"/"+d.photos.length+" "+t("analysed","تم تحليلها"):t("No photos — manual evidence only","لا صور — أدلة يدوية فقط")}</dd></div>
+              <div><dt>{t("Safety holds","تعليقات السلامة")}</dt><dd>{d.lots.filter((l,i)=>Object.keys(issues[i]).length||safetyLight(l,CATEGORY_META).level!=="green").length} · {missing} {t("fields to complete","حقل للإكمال")}</dd></div>
             </dl>
-            <ul>{d.lots.map((l,i)=><li key={l.id}><span>{i+1}. {l.name||t("New dish","صنف جديد")} · {l.grams?kg(l.grams)+" kg":"—"} · {labelFor(destination(l),t)}</span><button type="button" onClick={()=>jump("#"+CSS.escape(l.id+"name"))}>{t("Edit","تعديل")}</button></li>)}</ul>
+            <ul>{d.lots.map((l,i)=><li key={l.id}><span>{i+1}. {l.name||t("New dish","صنف جديد")} · {l.grams?kg(l.grams)+" kg":"—"} · {Object.keys(issues[i]).length?t("destination pending","الوجهة معلقة"):labelFor(destination(l),t)}</span><button type="button" onClick={()=>jump("#"+CSS.escape(l.id+"name"))}>{t("Edit","تعديل")}</button></li>)}</ul>
           </section>
           <section className="intake-footer">
             <div className="bar">
@@ -1046,9 +1054,11 @@ export default function Intake({ ctx, correction }) {
                 {d.lots.length} {d.lots.length===1?t("dish","صنف"):t("dishes","أصناف")} · {kg(totalGrams)} {t("kg","كغ")} · ≈{Math.floor(totalGrams/400)} {t("meals","وجبة")}
               </strong>
               <small className="footer-sub">{t("Photos and details will be checked on the next step.","ستُفحص الصور والتفاصيل في الخطوة التالية.")}</small>
-              <button type="button" disabled={!dirty || working} onClick={() => say(persist())}>
+              <small className="draft-status" role="status">{lastSaved?t("Autosaved ","حُفظ تلقائياً ")+new Date(lastSaved).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})+" · v"+draftVersion:t("Autosave on — this tab only","الحفظ التلقائي — هذه الصفحة فقط")}</small>
+              <button type="button" disabled={!dirty || working} title={!dirty?t("Nothing to save yet — add a photo, note or dish detail","لا شيء لحفظه بعد"):undefined} onClick={() => say(persist())}>
                 {saved ? t("Saved in this tab ✓", "حُفظ هنا ✓") : t("Save draft", "حفظ المسودة")}
               </button>
+              <button type="button" disabled={!dirty && !lastSaved} title={!dirty&&!lastSaved?t("No draft to delete","لا مسودة لحذفها"):undefined} onClick={()=>{sessionStorage.removeItem(key);setNote("");setLastSaved("");setDraftVersion(0);setConsent(false);patch({lots:[makeLot(kitchens.find(k=>k.id===kitchenId))],photos:[],analysis_summary:"",detected:0});}}>{t("Delete draft","حذف المسودة")}</button>
               <button type="submit" className="button" disabled={!d.lots.length || working || recording || ctx.busy}>
                 {duplicates.length
                   ? t("Review duplicates", "مراجعة التكرار")
@@ -1126,35 +1136,6 @@ export default function Intake({ ctx, correction }) {
         )}
       </Modal>
 
-      <Modal open={posOpen} onClose={() => setPosOpen(false)} title={t("Import POS JSON", "استيراد نقاط البيع")}>
-        <form noValidate onSubmit={importPos}>
-          <label htmlFor="pos-json">{t("Paste near_expiry_items JSON", "ألصق بيانات JSON")}</label>
-          <small>{t("Example","مثال")}: {"{\"near_expiry_items\":[{\"dish\":\"Vegetable rice\",\"weight_kg\":38}]}"}</small>
-          <textarea
-            id="pos-json"
-            rows={5}
-            required
-            value={posText}
-            onChange={(e) => {
-              setPosError("");
-              setPosText(e.target.value);
-            }}
-          />
-          {posError && (
-            <p role="alert" style={{ color: "var(--danger)" }}>
-              {posError}
-            </p>
-          )}
-          <div className="modal-actions">
-            <Button type="button" onClick={() => setPosOpen(false)}>
-              {t("Cancel", "إلغاء")}
-            </Button>
-            <Button type="submit" className="button" disabled={!posText.trim()}>
-              {t("Import", "استيراد")}
-            </Button>
-          </div>
-        </form>
-      </Modal>
     </div>
   );
 }
