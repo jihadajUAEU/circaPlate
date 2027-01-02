@@ -73,6 +73,37 @@ const isAr = lang === 'ar';
   </div>
 </section>
 
+<section class="section" style="padding-block-start: 0;">
+  <div class="container">
+    <span class="eyebrow">{isAr ? 'الفريق المؤسس' : 'FOUNDING TEAM'}</span>
+    <div class="grid grid-2" style="align-items: start; gap: 2rem; margin-block-start: 1rem;">
+      <article class="card">
+        <span class="card__num">{isAr ? 'شريكة مؤسسة · البيانات والمجتمع والعمليات' : 'CO-FOUNDER · DATA, COMMUNITY & OPERATIONS LEAD'}</span>
+        <h2 style="font-size: clamp(1.8rem, 3vw, 2.4rem);">{isAr ? 'سارة الشامسي' : 'Sara Alshamsi'}</h2>
+        <p style="color: var(--muted);">
+          {
+            isAr
+              ? 'تقود تأهيل الجمعيات المستفيدة، والتواصل المجتمعي بالعربية والإنجليزية، وتنسيق البرنامج، وبيانات الأثر وتقاريره.'
+              : 'Leads charity onboarding, community engagement in Arabic and English, programme coordination, and impact data and reporting.'
+          }
+        </p>
+      </article>
+
+      <article class="card">
+        <span class="card__num">{isAr ? 'شريك مؤسس · عمليات المنصة والتدريب' : 'CO-FOUNDER · PLATFORM OPERATIONS & TRAINING LEAD'}</span>
+        <h2 style="font-size: clamp(1.8rem, 3vw, 2.4rem);">{isAr ? 'شيخ محمد سيد مسوثو' : 'Sheik Mohamed Syed Masoothu'}</h2>
+        <p style="color: var(--muted);">
+          {
+            isAr
+              ? 'يقود إدارة الأنظمة، ودعم المانحين والمستفيدين، وتدريب المستخدمين وتأهيلهم، وجاهزية التجربة الميدانية.'
+              : 'Leads systems administration, donor and recipient support, user training and onboarding, and pilot readiness.'
+          }
+        </p>
+      </article>
+    </div>
+  </div>
+</section>
+
 <section class="section section--deep">
   <div class="container" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.5rem;">
     <div>
