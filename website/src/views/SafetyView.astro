@@ -1,0 +1,132 @@
+---
+import { commonCopy, localePath, type Lang } from '../i18n/translations';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = commonCopy[lang];
+const isAr = lang === 'ar';
+---
+
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">{isAr ? 'السلامة الغذائية والامتثال' : 'SAFETY & COMPLIANCE'}</span>
+    <h1>
+      {isAr ? '«ماذا لو مرض أحدهم؟» ' : '“What if someone gets sick?” '}
+      <em>{isAr ? 'سؤالنا الأول.' : 'Our first question.'}</em>
+    </h1>
+    <p class="lead">
+      {
+        isAr
+          ? 'السلامة الغذائية ليست ميزة ثانوية في SaveEveryBite؛ إنها البوابة التي لا يمر أي كيلوغرام قبل اجتيازها. أي صنف بلا دليل كامل يُحجز تلقائياً.'
+          : 'Food safety is not a checkbox at SaveEveryBite — it is a hard gate every kilogram must pass. Missing temperature or holding-time evidence automatically holds an item out of donation.'
+      }
+    </p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="grid grid-3">
+      <article class="card">
+        <span class="card__num">01</span>
+        <h3>{isAr ? 'قرار مستقل لكل صنف' : 'Per-item safety decisions'}</h3>
+        <p style="color: var(--muted);">
+          {
+            isAr
+              ? 'لا تُعتمد الدفعة ككتلة واحدة. يمكن اعتماد الأرز الساخن الموثّق بالحرارة، بينما يُحجز الصوص اللبني الناقص السجل تلقائياً للتسميد.'
+              : 'Batches are never rubber-stamped. Documented hot rice can be approved while a dairy sauce missing its holding-time record stays locked out of donation and animal feed.'
+          }
+        </p>
+      </article>
+      <article class="card">
+        <span class="card__num">02</span>
+        <h3>{isAr ? 'اعتماد بشري إلزامي' : 'Human-in-the-loop sign-off'}</h3>
+        <p style="color: var(--muted);">
+          {
+            isAr
+              ? 'يقترح الذكاء الاصطناعي القرار ويجمع الأدلة، لكن مشرف السلامة أو الشيف المعتمد هو من يوافق على الإفراج عن الطعام أو رفض أي تجاوز.'
+              : 'AI prepares the evidence and recommendation, but a designated chef or food-safety supervisor signs off every release — and unsafe overrides are blocked.'
+          }
+        </p>
+      </article>
+      <article class="card">
+        <span class="card__num">03</span>
+        <h3>{isAr ? 'توافق مع HACCP و ISO 22000' : 'Aligned with HACCP & ISO 22000'}</h3>
+        <p style="color: var(--muted);">
+          {
+            isAr
+              ? 'نسجّل درجات الحرارة، أوقات الحفظ، مسببات الحساسية، والطابع الزمني لتسليم QR بما يتوافق مع ضوابط HACCP وكود دبي للغذاء والمعايير الدولية.'
+              : 'Temperature readings, holding windows, allergen tags, and QR handoff timestamps align with HACCP, ISO 22000, and municipal food codes worldwide.'
+          }
+        </p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section section--sand">
+  <div class="container">
+    <span class="eyebrow">{isAr ? 'الإطار القانوني العالمي' : 'DONOR PROTECTION LANDSCAPE'}</span>
+    <h2>{isAr ? 'حماية المتبرعين حول العالم' : 'Good Samaritan & donor-protection principles'}</h2>
+    <p class="lead" style="margin-block-start: 0.8rem;">
+      {
+        isAr
+          ? 'تُشجع أغلب الأنظمة القانونية التبرع الآمن بحسن نية مع توثيق سلسلة الحفظ. هذه نظرة تعريفية عامة وليست استشارة قانونية — نوصي دائماً بمراجعة المستشار القانوني المحلي.'
+          : 'Major hospitality markets actively encourage good-faith surplus donation when chain-of-custody records are maintained. This overview is informational — always consult local legal counsel.'
+      }
+    </p>
+    <div class="table-wrap" style="margin-block-start: 1.75rem;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{isAr ? 'المنطقة' : 'Region'}</th>
+            <th>{isAr ? 'الأطر المرجعية الشائعة' : 'Reference frameworks'}</th>
+            <th>{isAr ? 'كيف تدعمها SaveEveryBite' : 'How SaveEveryBite supports it'}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>{isAr ? 'الإمارات والخليج' : 'UAE & GCC'}</strong></td>
+            <td>{isAr ? 'كود بلدية دبي للغذاء، مبادرات بنك الإمارات للطعام، لوائح هيئات الغذاء الخليجية' : 'Dubai Municipality Food Code, UAE Food Bank guidelines, GCC food-safety authorities'}</td>
+            <td>{isAr ? 'سجلات حرارة ووقت حفظ بالعربية والإنجليزية وإيصالات QR معتمدة' : 'Bilingual EN/AR time-temp logs and verified QR handoff receipts'}</td>
+          </tr>
+          <tr>
+            <td><strong>{isAr ? 'الاتحاد الأوروبي والمملكة المتحدة' : 'EU & UK'}</strong></td>
+            <td>{isAr ? 'لائحة الاتحاد الأوروبي 178/2002، توجيهات التبرع الغذائي الأوروبية، معايير FSA' : 'EU Reg 178/2002, EU Food Donation Guidelines, UK FSA traceability rules'}</td>
+            <td>{isAr ? 'تتبع دفعة بدفعة، وسم مسببات الحساسية، وفصل مسارات العلف والسماد' : 'Lot-level traceability, allergen flags, strict feed/compost separation'}</td>
+          </tr>
+          <tr>
+            <td><strong>{isAr ? 'الولايات المتحدة وكندا' : 'US & Canada'}</strong></td>
+            <td>{isAr ? 'قانون Bill Emerson Good Samaritan الفيدرالي وقانون توسيعه لعام 2023' : 'Federal Bill Emerson Good Samaritan Act & Food Donation Improvement Act'}</td>
+            <td>{isAr ? 'توثيق حسن النية والالتزام بمعايير الجودة والسلامة عند التسليم' : 'Documented good-faith safety verification and recipient sign-off'}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="card card--deep" style="padding: 2.25rem;">
+      <span class="eyebrow eyebrow--light">{isAr ? 'أمن البيانات' : 'DATA & PRIVACY'}</span>
+      <h2 style="font-size: clamp(1.6rem, 2.8vw, 2.3rem);">
+        {isAr ? 'تشفير كامل، صلاحيات حسب الدور، وحذف تلقائي لاستفسارات التسويق بعد ٩٠ يوماً' : 'Encrypted in transit & at rest, role-based access, and 90-day enquiry retention'}
+      </h2>
+      <p style="max-width: 65ch;">
+        {
+          isAr
+            ? 'نستخدم تحليلات بدون ملفات تعريف ارتباط (Cloudflare Web Analytics)، ونمنح كل دور الحد الأدنى اللازم من الصلاحيات.'
+            : 'We run cookieless web analytics, enforce role-based access across kitchen and safety teams, and automatically purge pilot enquiry records after 90 days.'
+        }
+      </p>
+      <div style="margin-block-start: 0.75rem; display: flex; flex-wrap: wrap; gap: 0.75rem;">
+        <a class="btn btn--amber" href={localePath(lang, '/pilot')}>{t.bookPilot}</a>
+        <a class="btn btn--glass" href="/privacy">{t.privacy}</a>
+      </div>
+    </div>
+  </div>
+</section>

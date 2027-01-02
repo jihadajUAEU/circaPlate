@@ -1,0 +1,136 @@
+---
+import { commonCopy, localePath, type Lang } from '../i18n/translations';
+
+interface Props {
+  lang: Lang;
+  minimal?: boolean;
+}
+
+const { lang, minimal = false } = Astro.props;
+const t = commonCopy[lang];
+---
+
+{
+  minimal ? (
+    <footer class="home-mini-footer">
+      <div class="home-mini-footer__inner">
+        <span>{t.copyright}</span>
+        <nav aria-label={lang === 'en' ? 'Legal and film links' : 'روابط قانونية'}>
+          <a href="/film">{t.transcript}</a>
+          <a href={localePath(lang, '/demo')}>{t.tryDemo}</a>
+          <a href="/privacy">{t.privacy}</a>
+          <a href="/terms">{t.terms}</a>
+          <a href="https://app.saveeverybite.com/" rel="noopener">{t.signIn}</a>
+        </nav>
+      </div>
+    </footer>
+  ) : (
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-grid">
+          <div>
+            <a class="brand" href={localePath(lang, '/')} dir="ltr" style="color: var(--paper);">
+              <span>SaveEvery<span class="brand__bite">Bite</span></span>
+            </a>
+            <p style="margin-block-start: 0.85rem; max-width: 34ch; font-size: 0.94rem;">
+              {t.footerDesc}
+            </p>
+            <p style="margin-block-start: 1rem; font-size: 0.9rem;">
+              <a href="mailto:hello@saveeverybite.com">hello@saveeverybite.com</a>
+            </p>
+          </div>
+
+          <div class="footer-col">
+            <h4>{t.footerCols.platform}</h4>
+            <ul>
+              <li><a href={localePath(lang, '/product')}>{lang === 'en' ? 'How it works' : 'كيف نعمل'}</a></li>
+              <li><a href={localePath(lang, '/safety')}>{lang === 'en' ? 'Safety & compliance' : 'السلامة والامتثال'}</a></li>
+              <li><a href={localePath(lang, '/impact')}>{lang === 'en' ? 'Impact & calculator' : 'الأثر والحاسبة'}</a></li>
+              <li><a href={localePath(lang, '/pricing')}>{lang === 'en' ? 'Pricing' : 'الأسعار'}</a></li>
+              <li><a href={localePath(lang, '/demo')}>{t.tryDemo}</a></li>
+            </ul>
+          </div>
+
+          <div class="footer-col">
+            <h4>{t.footerCols.audiences}</h4>
+            <ul>
+              <li><a href={localePath(lang, '/solutions')}>{lang === 'en' ? 'Hotels & resorts' : 'الفنادق والمنتجعات'}</a></li>
+              <li><a href={`${localePath(lang, '/solutions')}#caterers`}>{lang === 'en' ? 'Caterers & events' : 'شركات التموين'}</a></li>
+              <li><a href={`${localePath(lang, '/solutions')}#campuses`}>{lang === 'en' ? 'Campuses & hospitals' : 'الجامعات والمستشفيات'}</a></li>
+              <li><a href={localePath(lang, '/partners')}>{lang === 'en' ? 'Charities (free)' : 'الجمعيات (مجاني)'}</a></li>
+              <li><a href={`${localePath(lang, '/partners')}#recovery`}>{lang === 'en' ? 'Farms & composters' : 'المزارع والتسميد'}</a></li>
+            </ul>
+          </div>
+
+          <div class="footer-col">
+            <h4>{t.footerCols.company}</h4>
+            <ul>
+              <li><a href={localePath(lang, '/about')}>{lang === 'en' ? 'About & founder' : 'عن الشركة والمؤسس'}</a></li>
+              <li><a href={localePath(lang, '/pilot')}>{t.bookPilot}</a></li>
+              <li><a href="/film">{t.transcript}</a></li>
+              <li><a href="https://app.saveeverybite.com/" rel="noopener">{t.signIn}</a></li>
+              <li><a href="https://youtube.com/@saveeverybite" target="_blank" rel="noopener">YouTube ↗</a></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="footer-bottom">
+          <span>{t.copyright}</span>
+          <div style="display: flex; gap: 1.25rem;">
+            <a href="/privacy">{t.privacy}</a>
+            <a href="/terms">{t.terms}</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+  )
+}
+
+<style>
+  .home-mini-footer {
+    position: fixed;
+    inset-block-end: 0;
+    inset-inline: 0;
+    z-index: 40;
+    padding: 0.7rem 0;
+    background: linear-gradient(0deg, rgba(7, 38, 30, 0.85) 0%, rgba(7, 38, 30, 0) 100%);
+    color: rgba(250, 246, 236, 0.76);
+    font-size: 0.82rem;
+    pointer-events: none;
+  }
+
+  .home-mini-footer__inner {
+    width: min(100% - 2.5rem, var(--container));
+    margin-inline: auto;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem 1.25rem;
+    pointer-events: auto;
+  }
+
+  .home-mini-footer nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+  }
+
+  .home-mini-footer a {
+    text-decoration: none;
+    color: rgba(250, 246, 236, 0.8);
+  }
+
+  .home-mini-footer a:hover {
+    color: var(--amber);
+  }
+
+  @media (max-width: 768px) {
+    .home-mini-footer {
+      position: static;
+      background: var(--deep-900);
+      padding: 1rem 0;
+      pointer-events: auto;
+    }
+  }
+</style>

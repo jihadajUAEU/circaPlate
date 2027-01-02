@@ -1,0 +1,23 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  lang="en"
+  title="Page Not Found | SaveEveryBite"
+  description="The page you requested could not be found."
+>
+  <section class="section" style="text-align: center; padding-block: 6rem;">
+    <div class="container" style="max-width: 560px;">
+      <span class="eyebrow">404</span>
+      <h1>Page not found.</h1>
+      <p class="lead" style="margin-inline: auto; margin-block-start: 1rem;">
+        That link may have moved during our site redesign. Head back to the introduction film or book a pilot directly.
+      </p>
+      <div style="display: flex; justify-content: center; gap: 0.85rem; margin-block-start: 1.75rem;">
+        <a class="btn btn--primary" href="/">Back to home</a>
+        <a class="btn btn--ghost" href="/pilot">Book a pilot</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

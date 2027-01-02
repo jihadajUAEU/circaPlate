@@ -1,0 +1,108 @@
+---
+import { localePath, type Lang } from '../i18n/translations';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const isAr = lang === 'ar';
+---
+
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">{isAr ? 'الشركاء المستلمون' : 'RECEIVING PARTNERS'}</span>
+    <h1>
+      {isAr ? 'للجمعيات وبنوك الطعام: ' : 'For charities & food banks: '}
+      <em>{isAr ? 'مجانية دائماً.' : 'free, always.'}</em>
+    </h1>
+    <p class="lead">
+      {
+        isAr
+          ? 'تدفع المطابخ التجارية ثمن المنصة، ولا تدفع الجمعيات الخيرية شيئاً أبداً. استلم عروضاً واضحة ومفحوصة السلامة بلغتك، واقبل أو اعتذر بضغطة واحدة.'
+          : 'Commercial kitchens pay for SaveEveryBite. Charities and community kitchens never do. Receive safety-checked offers in your language and accept or decline in one tap.'
+      }
+    </p>
+    <div class="page-hero__actions">
+      <a class="btn btn--primary" href={`${localePath(lang, '/pilot')}?type=charity`}>
+        {isAr ? 'سجّل كشريك مستلم (مجاني)' : 'Join as a receiving partner (free)'}
+      </a>
+      <a class="btn btn--ghost" href="#recovery">
+        {isAr ? 'للمزارع ومحطات التسميد' : 'For farms & composters'}
+      </a>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="grid grid-3">
+      <article class="card">
+        <span class="card__num">01</span>
+        <h3>{isAr ? 'عروض موثّقة السلامة فقط' : 'Safety-checked offers only'}</h3>
+        <p style="color: var(--muted);">
+          {
+            isAr
+              ? 'كل عرض يصلك يتضمن الصنف والوزن ودرجة الحرارة ومدة الحفظ المعتمدة من المطبخ — بلا مفاجآت.'
+              : 'Every offer lists item type, weight, temperature, and holding time approved by the kitchen — never guesswork.'
+          }
+        </p>
+      </article>
+      <article class="card">
+        <span class="card__num">02</span>
+        <h3>{isAr ? 'بالعربية والإنجليزية عبر الويب أو الرسائل' : 'In English, Arabic, and more'}</h3>
+        <p style="color: var(--muted);">
+          {
+            isAr
+              ? 'ردّ بما يناسب سعتك الليلة (مثلاً: الثلاجة ممتلئة أو يمكننا استلام ١٥ كغ). إذا كان الرد غامضاً يستوضح النظام بدلاً من التخمين.'
+              : 'Reply naturally with your tonight capacity (full fridge, partial pickup, or accept). Unclear replies are questioned, never guessed.'
+          }
+        </p>
+      </article>
+      <article class="card">
+        <span class="card__num">03</span>
+        <h3>{isAr ? 'استلام ذاتي أو توصيل منسّق' : 'Pickup or coordinated delivery'}</h3>
+        <p style="color: var(--muted);">
+          {
+            isAr
+              ? 'استخدم سياراتك الخاصة أو دع المنصة تنسّق التوصيل ضمن نافذة الاستلام، ثم أغلق التسليم بمسح QR سريع.'
+              : 'Use your own vans or let the platform coordinate courier delivery inside the window, sealed with a quick QR scan.'
+          }
+        </p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section section--sand" id="recovery">
+  <div class="container">
+    <div class="grid grid-2" style="align-items: center;">
+      <div>
+        <span class="eyebrow">{isAr ? 'الاسترداد الدائري' : 'FARMS & COMPOSTERS'}</span>
+        <h2>{isAr ? 'قنوات علف حيواني وتسميد خاضعة للمراجعة' : 'Vetted animal feed & composting channels'}</h2>
+        <p class="lead" style="margin-block-start: 0.9rem;">
+          {
+            isAr
+              ? 'تُوجَّه بقايا الخضار المؤهلة للمزارع المسجلة بعد مراجعة مستقلة، بينما تُحوَّل الأصناف غير الصالحة للتبرع أو العلف إلى معالجي السماد العضوي.'
+              : 'Eligible vegetable trimmings route to reviewed farms after an independent eligibility check, while items held on safety grounds route strictly to certified composters.'
+          }
+        </p>
+      </div>
+      <div class="card">
+        <h3>{isAr ? 'سجّل موقع استرداد' : 'Register a recovery site'}</h3>
+        <p style="color: var(--muted);">
+          {
+            isAr
+              ? 'أرسل نوع النشاط (مزرعة / محطة تسميد)، المنطقة، الأنواع المقبولة، والسعة بالكيلوغرام لكل تسليم. هذا طلب مراجعة ولا يمثل موافقة تلقائية.'
+              : 'Share your site type (farm or composter), region, accepted categories/species, and per-delivery capacity in kg. Submission is a request for review, not an automatic approval.'
+          }
+        </p>
+        <div>
+          <a class="btn btn--primary" href={`${localePath(lang, '/pilot')}?type=farm`}>
+            {isAr ? 'طلب مراجعة موقع استرداد' : 'Request recovery review'}
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

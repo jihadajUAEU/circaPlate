@@ -1,0 +1,137 @@
+---
+import { commonCopy, localePath, type Lang } from '../i18n/translations';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = commonCopy[lang];
+const isAr = lang === 'ar';
+
+const segments = isAr
+  ? [
+      {
+        id: 'hotels',
+        tag: 'الفنادق والمنتجعات',
+        title: 'بوفيهات يومية بدون هدر وبدون ضغط إضافي على الطهاة',
+        points: [
+          'توثيق الفائض في أقل من دقيقتين بعد انتهاء خدمة الإفطار أو العشاء.',
+          'بوابة سلامة غذائية تحفظ سمعة الفندق وتمنع تبرع أي صنف غير مؤكد.',
+          'تقارير شهرية لتكلفة التخلص الموفّرة وانبعاثات CO₂e لتقارير الاستدامة.',
+        ],
+      },
+      {
+        id: 'caterers',
+        tag: 'شركات التموين والفعاليات والطيران',
+        title: 'توزيع الكميات الكبيرة بسرعة ضمن نافذة زمنية ضيقة',
+        points: [
+          'توزيع متزامن على عدة جمعيات ومقاصف موظفين عند انتهاء المؤتمرات والولائم.',
+          'تخطيط نقل مرن يتكيف مع تغيّر الأحجام أو إلغاء السائقين.',
+          'تتبع شفاف للكميات حسب الفعالية أو العميل.',
+        ],
+      },
+      {
+        id: 'campuses',
+        tag: 'الجامعات والمستشفيات والمقاصف الكبرى',
+        title: 'إدارة يومية متكررة لفائض المقاصف والفعاليات',
+        points: [
+          'أولوية لمقاصف الطلاب والموظفين والمجتمعات القريبة.',
+          'فصل واضح بين التبرع، إعادة التوزيع، العلف المراجَع، والتسميد.',
+          'تقارير جاهزة لمتطلبات الاستدامة المؤسسية.',
+        ],
+      },
+      {
+        id: 'enterprise',
+        tag: 'مجموعات الفنادق والمؤسسات',
+        title: 'لوحة تحكم موحّدة لعشرات المواقع في عدة دول',
+        points: [
+          'تجميع بيانات ESG وScope 3 عبر جميع الفروع بعملات ولغات متعددة.',
+          'صلاحيات واضحة لكل دور: طاهٍ، مشرف سلامة، منسق، ومحلل استدامة.',
+          'دعم تسجيل الدخول الموحّد (SSO) والتكامل عبر API ضمن باقة المؤسسات.',
+        ],
+      },
+    ]
+  : [
+      {
+        id: 'hotels',
+        tag: 'HOTELS & RESORTS',
+        title: 'Daily buffets rescued without adding chef workload',
+        points: [
+          'Log closing-time surplus in under two minutes using photos or POS imports.',
+          'Per-item safety holds protect brand reputation and food-safety compliance.',
+          'Monthly disposal-cost savings and verified CO₂e data ready for hospitality ESG audits.',
+        ],
+      },
+      {
+        id: 'caterers',
+        tag: 'CATERERS & EVENT KITCHENS',
+        title: 'Move high-volume banquet and airline surplus fast',
+        points: [
+          'Split large batches across multiple verified charities and staff canteens simultaneously.',
+          'Automatic re-planning when guest counts shift, fridges fill up, or couriers cancel.',
+          'Event-level and client-level diversion receipts.',
+        ],
+      },
+      {
+        id: 'campuses',
+        tag: 'CAMPUSES & HOSPITALS',
+        title: 'Predictable daily workflows for high-throughput dining',
+        points: [
+          'Prioritize community donation and staff/student meals before feed or compost.',
+          'Clear audit separation between donated meals and non-meal recovery streams.',
+          'Ready-to-share sustainability metrics for institutional reporting.',
+        ],
+      },
+      {
+        id: 'enterprise',
+        tag: 'HOTEL GROUPS & ENTERPRISE',
+        title: 'Multi-site visibility across regions and currencies',
+        points: [
+          'Roll up Scope 3 and SDG 12.3 metrics across dozens of properties worldwide.',
+          'Role-based access for chefs, food-safety supervisors, dispatchers, and ESG teams.',
+          'Custom onboarding, SSO, and API exports on Multi-site / Enterprise plans.',
+        ],
+      },
+    ];
+---
+
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">{isAr ? 'الحلول حسب القطاع' : 'SOLUTIONS'}</span>
+    <h1>
+      {isAr ? 'مبنية لمطابخ العالم ' : 'Built for commercial kitchens '}
+      <em>{isAr ? 'بكل أحجامها.' : 'everywhere.'}</em>
+    </h1>
+    <p class="lead">
+      {
+        isAr
+          ? 'سواء كنت تدير مطبخ فندق واحد أو مجموعة ضيافة عالمية، تتكيف SaveEveryBite مع وردية فريقك ولوائح بلدك.'
+          : 'Whether you operate a single hotel kitchen or a global hospitality portfolio, SaveEveryBite fits your shift rhythm and local compliance rules.'
+      }
+    </p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="grid grid-2">
+      {
+        segments.map((seg) => (
+          <article class="card" id={seg.id}>
+            <span class="card__num">{seg.tag}</span>
+            <h3>{seg.title}</h3>
+            <ul style="margin: 0.25rem 0 0; padding-inline-start: 1.2rem; color: var(--muted); display: flex; flex-direction: column; gap: 0.5rem;">
+              {seg.points.map((pt) => <li>{pt}</li>)}
+            </ul>
+            <div style="margin-block-start: auto; padding-block-start: 1rem;">
+              <a class="btn btn--ghost" href={localePath(lang, '/pilot')}>
+                {t.bookPilot}
+              </a>
+            </div>
+          </article>
+        ))
+      }
+    </div>
+  </div>
+</section>

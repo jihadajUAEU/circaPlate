@@ -1,22 +1,17 @@
 {
-  "name": "circaplate-public",
-  "private": true,
+  "name": "saveeverybite-web",
   "type": "module",
+  "version": "1.0.0",
+  "private": true,
   "scripts": {
-    "build": "node scripts/make-og-cover.mjs && node scripts/make-hero-assets.mjs && vite build",
-    "dev": "npm run build && wrangler dev",
-    "deploy": "npm run build && wrangler deploy"
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "deploy": "wrangler deploy",
+    "check": "astro check"
   },
   "dependencies": {
-    "@fontsource-variable/dm-sans": "5.3.1",
-    "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
-    "@fontsource/instrument-serif": "5.3.1",
-    "lucide": "1.96.0",
-    "three": "0.188.0"
-  },
-  "devDependencies": {
-    "playwright": "1.66.1",
-    "vite": "8.4.5",
-    "wrangler": "4.177.0"
+    "astro": "^5.7.0",
+    "@astrojs/sitemap": "^3.3.0"
   }
 }

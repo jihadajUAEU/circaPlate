@@ -1,0 +1,28 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import VideoHome from '../../components/VideoHome.astro';
+
+const videoSchema = {
+  '@type': 'VideoObject',
+  name: 'SaveEveryBite — الفيلم التعريفي (٨٠ ثانية)',
+  description:
+    'كيف تساعد منصة SaveEveryBite المطابخ التجارية على تحويل فائض الطعام إلى وجبات متبرع بها واسترداد موثّق مع فحص السلامة صنفاً بصنف.',
+  thumbnailUrl: 'https://saveeverybite.com/media/hero-poster.jpg',
+  uploadDate: '2026-12-01',
+  duration: 'PT1M20S',
+  embedUrl: 'https://www.youtube-nocookie.com/embed/ztD7mIDz-4g',
+  contentUrl: 'https://saveeverybite.com/media/hero-loop.mp4',
+  inLanguage: 'ar',
+};
+---
+
+<BaseLayout
+  lang="ar"
+  title="SaveEveryBite — إنقاذ فائض الطعام كما يجب"
+  description="منصة ذكية لإدارة إنقاذ فائض الطعام للمطابخ التجارية حول العالم. فحص السلامة صنفاً بصنف وتوثيق كل كيلوغرام لتقارير الاستدامة."
+  overlayHeader={true}
+  minimalFooter={true}
+  extraSchema={videoSchema}
+>
+  <VideoHome lang="ar" />
+</BaseLayout>

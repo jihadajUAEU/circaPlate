@@ -1,0 +1,194 @@
+---
+import { commonCopy, localePath, type Lang } from '../i18n/translations';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = commonCopy[lang];
+const isAr = lang === 'ar';
+
+const faqs = isAr
+  ? [
+      ['هل تدفع الجمعيات الخيرية أي رسوم؟', 'لا أبداً. المنصة مجانية بالكامل ودائماً للجمعيات وبنوك الطعام والمطابخ المجتمعية.'],
+      ['كيف يعمل البرنامج التجريبي لمدة ٣٠ يوماً؟', 'نبدأ بإعداد مجاني لمطبخ واحد أو أكثر، تدريب سريع للفريق، ومتابعة لوقت التسليم والأوزان المؤكدة، مع تقرير أثر كامل في نهاية الشهر.'],
+      ['هل الأسعار نهائية؟', 'الأسعار المعروضة استرشادية لكل موقع شهرياً، ونقدم شروطاً مخصصة لشركاء التجربة المؤسسين ومجموعات الفنادق الكبرى.'],
+      ['كم يستغرق الإعداد في المطبخ؟', 'لا حاجة لأجهزة خاصة؛ يعمل النظام على أي هاتف أو جهاز لوحي متاح في المطبخ خلال أقل من أسبوع من الإعداد.'],
+    ]
+  : [
+      ['Do charities or food banks ever pay?', 'Never. SaveEveryBite is free, always, for verified charities, food banks, and community kitchens.'],
+      ['How does the 30-day Founding Pilot work?', 'We include free onboarding and team training for one or more kitchens, track handoff speed and confirmed kilograms, and deliver an audit-ready impact report at day 30.'],
+      ['Are these prices final?', 'Prices shown are indicative per site per month. Founding pilot partners and multi-property hotel groups receive tailored pilot terms.'],
+      ['Do we need new kitchen hardware?', 'No. SaveEveryBite runs in the browser on any smartphone or kitchen tablet, with optional POS import support.'],
+    ];
+---
+
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">{isAr ? 'الأسعار' : 'PRICING'}</span>
+    <h1>
+      {isAr ? 'المطابخ تدفع. ' : 'Kitchens pay. '}
+      <em>{isAr ? 'الجمعيات مجاناً دائماً.' : 'Charities never do.'}</em>
+    </h1>
+    <p class="lead">
+      {
+        isAr
+          ? 'تسعير واضح لكل موقع شهرياً، مع عرض خاص لشركاء التجربة المؤسسين لمدة ٣٠ يوماً بدون تكلفة إعداد.'
+          : 'Simple per-site monthly pricing, with a 30-day Founding Pilot option that includes free setup and team training.'
+      }
+    </p>
+    <div style="margin-block-start: 1.5rem; display: inline-flex; align-items: center; gap: 0.5rem; background: var(--white); padding: 0.3rem; border-radius: var(--radius-pill); border: 1px solid var(--border);">
+      <button type="button" class="cur-btn is-active" data-cur="USD">USD</button>
+      <button type="button" class="cur-btn" data-cur="AED">AED</button>
+      <button type="button" class="cur-btn" data-cur="EUR">EUR</button>
+      <button type="button" class="cur-btn" data-cur="GBP">GBP</button>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="grid grid-4">
+      <article class="card">
+        <span class="card__num">{isAr ? 'البداية' : 'STARTER'}</span>
+        <div class="price-val" data-usd="$79" data-aed="AED 299" data-eur="€75" data-gbp="£65">$79</div>
+        <span class="price-unit">{isAr ? 'لكل موقع / شهرياً (استرشادي)' : 'per site / month (indicative)'}</span>
+        <p style="color: var(--muted);">
+          {isAr ? 'لمطبخ فندقي أو مطعم واحد يبدأ بتوثيق وإنقاذ الفائض اليومي.' : 'For a single hotel kitchen or commercial site starting daily surplus rescue.'}
+        </p>
+        <ul class="price-list">
+          <li>{isAr ? 'بوابة سلامة صنفاً بصنف' : 'Per-item safety approval flow'}</li>
+          <li>{isAr ? 'توثيق QR للشركاء المستلمين' : 'QR-confirmed charity handoffs'}</li>
+          <li>{isAr ? 'دعم العربية والإنجليزية' : 'Bilingual EN & AR interface'}</li>
+        </ul>
+        <a class="btn btn--ghost" style="margin-block-start: auto;" href={localePath(lang, '/pilot')}>{t.bookPilot}</a>
+      </article>
+
+      <article class="card card--deep">
+        <span class="card__num">{isAr ? 'الأكثر طلباً · النمو' : 'MOST POPULAR · GROWTH'}</span>
+        <div class="price-val" style="color: var(--amber);" data-usd="$149" data-aed="AED 549" data-eur="€139" data-gbp="£119">$149</div>
+        <span class="price-unit" style="color: rgba(250,246,236,0.75);">{isAr ? 'لكل موقع / شهرياً (استرشادي)' : 'per site / month (indicative)'}</span>
+        <p>
+          {isAr ? 'للمواقع عالية الحجم التي تحتاج تصدير تقارير ESG ومسارات الاسترداد الأربعة.' : 'For high-volume sites needing full 4-route recovery and audit-ready ESG exports.'}
+        </p>
+        <ul class="price-list">
+          <li>{isAr ? 'كل مزايا باقة البداية' : 'Everything in Starter'}</li>
+          <li>{isAr ? 'تقارير Scope 3 و SDG 12.3 (CSV/PDF)' : 'Scope 3 & SDG 12.3 CSV/PDF exports'}</li>
+          <li>{isAr ? 'مسارات التبرع، الموظفين، العلف، والتسميد' : 'Full 4-route hierarchy & re-planning'}</li>
+        </ul>
+        <a class="btn btn--amber" style="margin-block-start: auto;" href={localePath(lang, '/pilot')}>{t.bookPilot}</a>
+      </article>
+
+      <article class="card">
+        <span class="card__num">{isAr ? 'متعدد المواقع / مؤسسات' : 'MULTI-SITE / ENTERPRISE'}</span>
+        <div class="price-val" data-usd="$219" data-aed="AED 799" data-eur="€199" data-gbp="£175">$219</div>
+        <span class="price-unit">{isAr ? 'لكل موقع / شهرياً أو مخصص' : 'per site / month, or custom'}</span>
+        <p style="color: var(--muted);">
+          {isAr ? 'لمجموعات الفنادق وشركات التموين الكبرى التي تدير عدة مواقع.' : 'For hotel groups and regional caterers managing multi-property portfolios.'}
+        </p>
+        <ul class="price-list">
+          <li>{isAr ? 'تجميع تقارير ESG على مستوى المجموعة' : 'Group-level ESG roll-up dashboard'}</li>
+          <li>{isAr ? 'صلاحيات مخصصة ودعم SSO/API' : 'Role governance, SSO & API roadmap'}</li>
+          <li>{isAr ? 'تدريب وإعداد مخصص لكل فرع' : 'Dedicated multi-site onboarding'}</li>
+        </ul>
+        <a class="btn btn--primary" style="margin-block-start: auto;" href={localePath(lang, '/pilot')}>{t.bookPilot}</a>
+      </article>
+
+      <article class="card card--sand">
+        <span class="card__num">{isAr ? 'الجمعيات وبنوك الطعام' : 'CHARITIES & FOOD BANKS'}</span>
+        <div class="price-val">{isAr ? 'مجاني' : 'Free'}</div>
+        <span class="price-unit">{isAr ? 'دائماً وبلا رسوم خفية' : 'always — zero fees'}</span>
+        <p style="color: var(--muted);">
+          {isAr ? 'للجمعيات المعتمدة وبنوك الطعام والمطابخ المجتمعية.' : 'For verified charities, food banks, and community kitchens.'}
+        </p>
+        <ul class="price-list">
+          <li>{isAr ? 'استلام العروض المفحوصة بلغتك' : 'Safety-verified offers in your language'}</li>
+          <li>{isAr ? 'قبول أو اعتذار بضغطة واحدة' : 'One-tap accept, partial, or decline'}</li>
+          <li>{isAr ? 'إيصالات استلام رقمية عبر QR' : 'Digital QR pickup receipts'}</li>
+        </ul>
+        <a class="btn btn--ghost" style="margin-block-start: auto;" href={`${localePath(lang, '/pilot')}?type=charity`}>
+          {isAr ? 'انضم مجاناً' : 'Join free'}
+        </a>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section section--sand">
+  <div class="container" style="max-width: 820px;">
+    <section class="accordion" aria-labelledby="pricing-faq-heading">
+      <h2 id="pricing-faq-heading" style="margin-block-end: 0.75rem;">
+        {isAr ? 'الأسئلة الشائعة حول الأسعار والتجربة' : 'Pricing & pilot FAQ'}
+      </h2>
+      {
+        faqs.map(([q, a]) => (
+          <details>
+            <summary>{q}</summary>
+            <div class="accordion__body">
+              <p>{a}</p>
+            </div>
+          </details>
+        ))
+      }
+    </section>
+  </div>
+</section>
+
+<script is:inline>
+  (() => {
+    const buttons = document.querySelectorAll('.cur-btn');
+    const prices = document.querySelectorAll('.price-val[data-usd]');
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cur = btn.getAttribute('data-cur');
+        if (!cur) return;
+        buttons.forEach((b) => b.classList.toggle('is-active', b === btn));
+        prices.forEach((el) => {
+          const val = el.getAttribute('data-' + cur.toLowerCase());
+          if (val) el.textContent = val;
+        });
+      });
+    });
+  })();
+</script>
+
+<style>
+  .cur-btn {
+    border: none;
+    background: transparent;
+    padding: 0.42rem 0.95rem;
+    border-radius: var(--radius-pill);
+    font: inherit;
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--deep);
+    cursor: pointer;
+  }
+
+  .cur-btn.is-active {
+    background: var(--deep);
+    color: var(--paper);
+  }
+
+  .price-val {
+    font-family: var(--font-display);
+    font-size: 2.6rem;
+    line-height: 1;
+    color: var(--deep);
+  }
+
+  .price-unit {
+    font-size: 0.84rem;
+    color: var(--muted);
+  }
+
+  .price-list {
+    margin: 0.5rem 0 1.25rem;
+    padding-inline-start: 1.15rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    font-size: 0.92rem;
+  }
+</style>

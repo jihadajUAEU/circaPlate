@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://saveeverybite.com/sitemap.xml
+Sitemap: https://saveeverybite.com/sitemap-index.xml

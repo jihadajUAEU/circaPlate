@@ -1,0 +1,177 @@
+---
+import { commonCopy, localePath, type Lang } from '../i18n/translations';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = commonCopy[lang];
+const isAr = lang === 'ar';
+
+const steps = isAr
+  ? [
+      ['01', 'توثيق سريع', 'صورة سريعة أو إدخال من نقطة البيع في نهاية الخدمة؛ يربط النظام الصنف بسجل المطبخ خلال ثوانٍ.'],
+      ['02', 'فحص السلامة صنفاً بصنف', 'تُفحص الحرارة ومدة الحفظ ومسببات الحساسية لكل صنف. أي صنف بلا دليل كامل يبقى قيد الانتظار — والإنسان يعتمد القرار.'],
+      ['03', 'مطابقة ذكية', 'تحديد أقرب الجمعيات ومقاصف الموظفين والمزارع المراجَعة ومحطات التسميد ضمن نافذة الاستلام.'],
+      ['04', 'تكيّف فوري', 'إذا اعتذرت جمعية أو تغيرت الميزانية أو ألغى السائق، يعيد النظام التخطيط ويحمي الحجوزات المؤكدة.'],
+      ['05', 'تأكيد وتقرير ESG', 'مسح رمز QR عند التسليم يغلق كل كيلوغرام بإيصال موثّق جاهز لتقارير النطاق الثالث (Scope 3).'],
+    ]
+  : [
+      ['01', 'Identify', 'Snap a photo or import from POS at closing time. SaveEveryBite links each tray to your kitchen record in seconds.'],
+      ['02', 'Check safety item by item', 'Temperature, holding time, and allergens are checked per item. Anything with missing evidence stays on hold — a human approves every safety call.'],
+      ['03', 'Match & route', 'Surplus is matched to nearby charities, staff canteens, reviewed farms, and composters inside your pickup window.'],
+      ['04', 'Adapt in real time', 'If a charity fridge is full, a driver cancels, or budget shifts, the system re-plans automatically and protects accepted offers.'],
+      ['05', 'Confirm & report', 'QR-scanned handoffs seal every kilogram into an audit-ready receipt for ESG, Scope 3, and regulatory reporting.'],
+    ];
+
+const routes = isAr
+  ? [
+      ['01 — التبرع', 'جمعيات وبنوك طعام', 'الأولوية الأولى للغذاء الآمن المعتمد. وحده الطعام المتبرَّع به يُحتسب ضمن مكافئات الوجبات (٤٠٠ غ/وجبة).'],
+      ['02 — إعادة التوزيع', 'مقصف الموظفين / البيع المخفض', 'وجبات آمنة لفريق العمل أو إعادة بيع داخلية موثّقة بدون هدر.'],
+      ['03 — علف حيواني', 'مزارع مراجَعة', 'بقايا نباتية ومخلفات مناسبة تُوجَّه لمزارع مسجلة بعد مراجعة منفصلة.'],
+      ['04 — التسميد', 'معالجو السماد العضوي', 'الأصناف غير المؤهلة للاستهلاك البشري أو العلف تُحوَّل للسماد — ولا تدخل التبرع أبداً.'],
+    ]
+  : [
+      ['01 — DONATION', 'Charities & food banks', 'First priority for approved edible surplus. Only donated food counts toward meal equivalents (400 g/meal).'],
+      ['02 — STAFF MEALS / RESALE', 'Staff canteen & internal resale', 'Safe surplus routed to team canteens or discounted staff channels, logged cleanly without inflating meal claims.'],
+      ['03 — ANIMAL FEED', 'Reviewed farms', 'Eligible trimmings and plant-based surplus routed to vetted farms after a separate eligibility review.'],
+      ['04 — COMPOST', 'Certified composting', 'Items held on safety grounds or unsuitable for feed go strictly to composting — never donation or animal feed.'],
+    ];
+
+const agents = isAr
+  ? [
+      ['وكيل القيادة', 'ينسّق عملية الإنقاذ ويتوقف بانتظار اعتمادك للقرارات الحرجة.'],
+      ['وكيل التعرّف على الطعام', 'يربط صور الفائض بسجلات المطبخ والأوزان.'],
+      ['وكيل السلامة الغذائية', 'يفحص كل صنف ويُبقي أي سجل ناقص قيد الانتظار.'],
+      ['وكيل المطابقة', 'يجد السعة المتاحة ويحمي العروض المقبولة.'],
+      ['وكيل التفاوض', 'يفهم الردود بالعربية والإنجليزية ويستوضح أي رد غامض بدلاً من التخمين.'],
+      ['وكيل التوصيل', 'يتحقق من عروض النقل مقارنة بالميزانية والوقت المتبقي.'],
+      ['وكيل الاسترداد الدائري', 'يفصل مسارات العلف الحيواني والتسميد بشكل صارم.'],
+    ]
+  : [
+      ['Lead Agent', 'Coordinates the end-to-end rescue and pauses for human approval on safety and plan changes.'],
+      ['Food Recognition', 'Links kitchen photos and POS notes to structured surplus lots and weights.'],
+      ['Food Safety', 'Checks time, temperature, and allergen evidence item by item; holds uncertain items automatically.'],
+      ['Matching', 'Finds available capacity across charities and recovery partners while protecting accepted reservations.'],
+      ['Negotiation', 'Interprets partner replies in English and Arabic — and asks for clarification instead of guessing.'],
+      ['Delivery', 'Checks transport quotes against your budget and pickup deadline, rerouting on cancellations.'],
+      ['Recovery Agent', 'Enforces strict separation for reviewed animal feed and composting channels.'],
+    ];
+---
+
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">{isAr ? 'المنتج' : 'PRODUCT'}</span>
+    <h1>
+      {isAr ? 'خمس خطوات. ' : 'Five steps. '}
+      <em>{isAr ? 'إنسان واحد في القيادة.' : 'Humans in control.'}</em>
+    </h1>
+    <p class="lead">
+      {
+        isAr
+          ? 'صُممت SaveEveryBite لوقت إغلاق المطبخ: التقاط سريع، فحص سلامة صارم لكل صنف، مطابقة تلقائية، وتقارير ESG جاهزة للتدقيق.'
+          : 'Built for closing time in busy commercial kitchens: fast capture, strict per-item safety gates, automated partner matching, and audit-ready ESG receipts.'
+      }
+    </p>
+    <div class="page-hero__actions">
+      <a class="btn btn--primary" href={localePath(lang, '/pilot')}>{t.bookPilot}</a>
+      <a class="btn btn--ghost" href={localePath(lang, '/demo')}>{t.tryDemo}</a>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="how">
+  <div class="container">
+    <span class="eyebrow">{isAr ? 'سير العمل' : 'HOW IT WORKS'}</span>
+    <h2>{isAr ? 'من نهاية الخدمة إلى إيصال موثّق' : 'From closing time to sealed receipt'}</h2>
+    <div class="grid grid-3" style="margin-block-start: 2rem;">
+      {
+        steps.map(([num, title, desc]) => (
+          <article class="card">
+            <span class="card__num">{num}</span>
+            <h3>{title}</h3>
+            <p style="color: var(--muted);">{desc}</p>
+          </article>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<section class="section section--sand" id="destinations">
+  <div class="container">
+    <span class="eyebrow">{isAr ? 'هرم استرداد الغذاء' : 'FOUR DESTINATIONS'}</span>
+    <h2>
+      {isAr ? 'الإنسان أولاً، ' : 'People first, '}
+      <em>{isAr ? 'والسماد أخيراً.' : 'compost last.'}</em>
+    </h2>
+    <p class="lead" style="margin-block-start: 0.85rem;">
+      {
+        isAr
+          ? 'الهرم الغذائي مدمج في صميم المنصة: كل كيلوغرام يتجه لأعلى وجهة آمنة ممكنة مع فصل صارم للبيانات.'
+          : 'The food-recovery hierarchy is built into the routing engine. Every kilogram goes to the highest safe destination, with zero double-counting.'
+      }
+    </p>
+    <div class="grid grid-4" style="margin-block-start: 2rem;">
+      {
+        routes.map(([num, title, desc], idx) => (
+          <article class:list={['card', idx === 0 && 'card--deep']}>
+            <span class="card__num">{num}</span>
+            <h3>{title}</h3>
+            <p>{desc}</p>
+          </article>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<section class="section" id="agents">
+  <div class="container">
+    <span class="eyebrow">{isAr ? 'الوكلاء السبعة' : 'UNDER THE HOOD'}</span>
+    <h2>{isAr ? 'سبعة وكلاء ذكاء اصطناعي، لكل وكيل قرار واحد' : 'Seven specialist AI agents, one decision each'}</h2>
+    <p class="lead" style="margin-block-start: 0.85rem;">
+      {
+        isAr
+          ? 'يعمل الوكلاء في الخلفية لتسريع التنسيق، بينما يحتفظ فريقك بالاعتماد النهائي لقرارات السلامة وتعديلات الخطة.'
+          : 'Specialist agents handle coordination in the background while your kitchen and safety leads retain final sign-off on safety holds and plan changes.'
+      }
+    </p>
+    <div class="grid grid-3" style="margin-block-start: 2rem;">
+      {
+        agents.map(([name, desc], i) => (
+          <article class="card">
+            <span class="card__num">0{i + 1}</span>
+            <h3>{name}</h3>
+            <p style="color: var(--muted);">{desc}</p>
+          </article>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<section class="section section--deep">
+  <div class="container">
+    <div class="grid grid-2" style="align-items: center;">
+      <div>
+        <span class="eyebrow eyebrow--light">{isAr ? 'التقارير والتكاملات' : 'REPORTING & INTEGRATIONS'}</span>
+        <h2>{isAr ? 'بيانات جاهزة لتدقيق Scope 3 و SDG 12.3' : 'Audit-ready for Scope 3 & SDG 12.3'}</h2>
+        <p class="lead" style="margin-block-start: 1rem;">
+          {
+            isAr
+              ? 'تصدير CSV وPDF لكل موقع أو لمجموعة فنادق كاملة. التكامل مع أنظمة نقاط البيع (مثل Oracle Simphony وLightspeed) وWhatsApp وواجهات التوصيل قيد التطوير ضمن خارطة الطريق.'
+              : 'Export verified CSV and PDF logs per kitchen or rolled up across an entire hotel group. POS integrations (Oracle MICROS/Simphony, Lightspeed), WhatsApp partner messaging, courier APIs, and SSO are on our pilot roadmap.'
+          }
+        </p>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 0.85rem; justify-content: flex-start;">
+        <a class="btn btn--amber" href={localePath(lang, '/pilot')}>{t.bookPilot}</a>
+        <a class="btn btn--glass" href={localePath(lang, '/safety')}>
+          {isAr ? 'اطّلع على معايير السلامة' : 'Read safety & compliance'}
+        </a>
+      </div>
+    </div>
+  </div>
+</section>

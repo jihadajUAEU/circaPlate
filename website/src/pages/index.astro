@@ -1,0 +1,28 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import VideoHome from '../components/VideoHome.astro';
+
+const videoSchema = {
+  '@type': 'VideoObject',
+  name: 'SaveEveryBite — Surplus food, rescued properly (80-second introduction)',
+  description:
+    'How SaveEveryBite helps commercial kitchens turn end-of-service surplus food into donated meals, resale, and certified recovery with per-item safety checks.',
+  thumbnailUrl: 'https://saveeverybite.com/media/hero-poster.jpg',
+  uploadDate: '2026-12-01',
+  duration: 'PT1M20S',
+  embedUrl: 'https://www.youtube-nocookie.com/embed/ztD7mIDz-4g',
+  contentUrl: 'https://saveeverybite.com/media/hero-loop.mp4',
+  transcript: 'https://saveeverybite.com/film',
+};
+---
+
+<BaseLayout
+  lang="en"
+  title="SaveEveryBite — Surplus food, rescued properly"
+  description="AI food-rescue operations platform for commercial kitchens worldwide. Check safety item by item, place surplus in minutes, and verify every kilogram for ESG reporting."
+  overlayHeader={true}
+  minimalFooter={true}
+  extraSchema={videoSchema}
+>
+  <VideoHome lang="en" />
+</BaseLayout>

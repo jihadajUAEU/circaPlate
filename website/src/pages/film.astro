@@ -1,0 +1,86 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  lang="en"
+  title="80-Second Introduction Film & Transcript | SaveEveryBite"
+  description="Watch the 80-second SaveEveryBite introduction film and read the full English and Arabic transcript."
+>
+  <section class="page-hero">
+    <div class="container">
+      <span class="eyebrow">INTRODUCTION FILM · 80 SECONDS</span>
+      <h1>Surplus food, <em>rescued properly.</em></h1>
+      <p class="lead">
+        Full film and accessible transcript for the SaveEveryBite introduction video.
+      </p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container" style="max-width: 880px;">
+      <div style="position: relative; aspect-ratio: 16 / 9; border-radius: var(--radius-lg); overflow: hidden; background: #000; box-shadow: var(--shadow-md);">
+        <iframe
+          id="film-page-iframe"
+          src="https://www.youtube-nocookie.com/embed/ztD7mIDz-4g?rel=0&cc_load_policy=0&enablejsapi=1&origin=https://saveeverybite.com"
+          title="SaveEveryBite 80-second introduction film"
+          style="position: absolute; inset: 0; inline-size: 100%; block-size: 100%; border: 0;"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+          allowfullscreen
+        ></iframe>
+      </div>
+      <script is:inline>
+        (() => {
+          const iframe = document.getElementById('film-page-iframe');
+          const YT_ORIGIN = 'https://www.youtube-nocookie.com';
+          let ccCleared = false;
+          const off = () => {
+            if (!iframe?.contentWindow) return;
+            const s = (p) => iframe.contentWindow.postMessage(JSON.stringify(p), YT_ORIGIN);
+            s({ event: 'command', func: 'setOption', args: ['captions', 'track', {}] });
+            s({ event: 'command', func: 'unloadModule', args: ['captions'] });
+            s({ event: 'command', func: 'unloadModule', args: ['cc'] });
+          };
+          iframe?.addEventListener('load', () => {
+            iframe.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 3 }), YT_ORIGIN);
+            off();
+            setTimeout(off, 800);
+          });
+          window.addEventListener('message', (e) => {
+            if (e.origin !== YT_ORIGIN || ccCleared) return;
+            try {
+              const msg = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
+              if (msg?.event === 'onReady' || msg?.event === 'onApiChange') {
+                off();
+                if (msg.event === 'onApiChange') ccCleared = true;
+              }
+            } catch {}
+          });
+        })();
+      </script>
+
+      <article class="card" style="margin-block-start: 2rem; gap: 1rem;">
+        <h2>Transcript (Summary)</h2>
+        <p style="color: var(--muted);">
+          <strong>0:00 — The closing-time problem:</strong> Every night across commercial kitchens, dinner service ends with safe surplus food and only 45 minutes to place it before it is discarded.
+        </p>
+        <p style="color: var(--muted);">
+          <strong>0:15 — Snap & identify:</strong> A chef captures quick photos or imports from POS. SaveEveryBite structures each tray — weight, temperature, holding time, and allergens.
+        </p>
+        <p style="color: var(--muted);">
+          <strong>0:30 — Safety gate item by item:</strong> Each item is evaluated independently. Documented hot items are eligible for human approval; anything with missing evidence stays automatically on hold and never enters donation or animal feed.
+        </p>
+        <p style="color: var(--muted);">
+          <strong>0:48 — Match & adapt:</strong> Charities receive clear offers in English or Arabic. When a fridge is full or a driver cancels, SaveEveryBite re-plans within budget and protects accepted reservations.
+        </p>
+        <p style="color: var(--muted);">
+          <strong>1:05 — Confirm & prove:</strong> QR-scanned handoffs seal every kilogram into an audit-ready receipt — people first, compost last. Every bite counts.
+        </p>
+        <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; margin-block-start: 0.5rem;">
+          <a class="btn btn--primary" href="/pilot">Book a pilot</a>
+          <a class="btn btn--ghost" href="/demo">Try the interactive demo</a>
+        </div>
+      </article>
+    </div>
+  </section>
+</BaseLayout>

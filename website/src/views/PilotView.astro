@@ -1,0 +1,414 @@
+---
+import { localePath, type Lang } from '../i18n/translations';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const isAr = lang === 'ar';
+
+const timeline = isAr
+  ? [
+      ['01', 'مكالمة تعارف (٢٠ دقيقة)', 'نستعرض حجم الفائض اليومي ومواعيد إغلاق المطبخ والشركاء القريبين.'],
+      ['02', 'إعداد خلال أسبوع', 'تفعيل حسابات الفريق وتدريب سريع للطهاة ومشرفي السلامة بدون أجهزة جديدة.'],
+      ['03', 'تجربة ميدانية ٣٠ يوماً', 'متابعة حقيقية لوقت التسليم ونسبة الإنقاذ والأوزان المؤكدة بمسح QR.'],
+      ['04', 'تقرير أثر وقرار التوسع', 'تقرير ESG كامل في اليوم ٣٠ لقياس العائد واتخاذ قرار الاعتماد.'],
+    ]
+  : [
+      ['01', '20-minute scoping call', 'We review your daily surplus profile, closing windows, and local receiving partners.'],
+      ['02', 'Setup inside one week', 'Configure roles and train chefs and safety leads — no extra hardware required.'],
+      ['03', '30-day live pilot', 'Measure handoff speed, missed pickups, and QR-confirmed weight in real shifts.'],
+      ['04', 'Day-30 impact review', 'Receive an audit-ready ESG report to evaluate ROI before scaling across properties.'],
+    ];
+---
+
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">{isAr ? 'البرنامج التجريبي' : 'BOOK A PILOT'}</span>
+    <h1>
+      {isAr ? 'ابدأ تجربة ٣٠ يوماً ' : 'Start a 30-day pilot '}
+      <em>{isAr ? 'في مطبخك.' : 'in your kitchen.'}</em>
+    </h1>
+    <p class="lead">
+      {
+        isAr
+          ? 'شاركنا تفاصيل موقعك لنناقش الإعداد والتدريب والتقارير. تُحذف بيانات الاستفسار تلقائياً بعد ٩٠ يوماً.'
+          : 'Tell us about your operation and we will schedule a scoping call covering setup, team training, and reporting. Enquiry records are automatically deleted after 90 days.'
+      }
+    </p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="grid grid-2" style="align-items: start; gap: 2.25rem;">
+      <div>
+        <h2 style="font-size: clamp(1.7rem, 2.8vw, 2.25rem);">
+          {isAr ? 'كيف تسير التجربة' : 'How the pilot works'}
+        </h2>
+        <div style="display: flex; flex-direction: column; gap: 1rem; margin-block-start: 1.5rem;">
+          {
+            timeline.map(([num, title, desc]) => (
+              <div class="card" style="padding: 1.2rem 1.35rem;">
+                <span class="card__num">{num}</span>
+                <h3>{title}</h3>
+                <p style="color: var(--muted); font-size: 0.95rem;">{desc}</p>
+              </div>
+            ))
+          }
+        </div>
+      </div>
+
+      <div class="card" style="padding: 2rem;">
+        <h2 style="font-size: clamp(1.6rem, 2.5vw, 2rem);">
+          {isAr ? 'نموذج طلب التجربة أو الشراكة' : 'Pilot & partner enquiry'}
+        </h2>
+
+        <form id="pilot-form" class="pilot-form" novalidate>
+          <div class="field">
+            <label for="pf-name">{isAr ? 'الاسم الكامل' : 'Full name'}</label>
+            <input
+              id="pf-name"
+              name="name"
+              type="text"
+              required
+              minlength="2"
+              autocomplete="name"
+              data-error="pf-name-err"
+            />
+            <div id="pf-name-err" class="error-msg">
+              <span role="img" aria-label={isAr ? 'خطأ' : 'Error'}>⚠</span>{' '}
+              {isAr ? 'يرجى إدخال اسمك الكامل (حرفان على الأقل).' : 'Please enter your full name (at least 2 characters).'}
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="pf-email">{isAr ? 'البريد الإلكتروني للعمل' : 'Work email'}</label>
+            <span id="pf-email-hint" class="hint">{isAr ? 'مثال: name@hotel.com' : 'Format: you@organization.com'}</span>
+            <input
+              id="pf-email"
+              name="email"
+              type="email"
+              required
+              autocomplete="email"
+              aria-describedby="pf-email-hint"
+              data-error="pf-email-err"
+            />
+            <div id="pf-email-err" class="error-msg">
+              <span role="img" aria-label={isAr ? 'خطأ' : 'Error'}>⚠</span>{' '}
+              {isAr ? 'أدخل بريداً إلكترونياً صحيحاً مثل you@organization.com.' : 'Enter a valid email address in the format you@organization.com.'}
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="pf-org">{isAr ? 'اسم المؤسسة / الفندق' : 'Organization / property name'}</label>
+            <input
+              id="pf-org"
+              name="organization"
+              type="text"
+              required
+              minlength="2"
+              autocomplete="organization"
+              data-error="pf-org-err"
+            />
+            <div id="pf-org-err" class="error-msg">
+              <span role="img" aria-label={isAr ? 'خطأ' : 'Error'}>⚠</span>{' '}
+              {isAr ? 'يرجى إدخال اسم المؤسسة أو الفندق.' : 'Please enter your organization or property name.'}
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="pf-type">{isAr ? 'نوع الجهة' : 'Organization type'}</label>
+            <select id="pf-type" name="type" required data-error="pf-type-err">
+              <option value="">{isAr ? 'اختر نوع الجهة…' : 'Select type…'}</option>
+              <option value="hotel">{isAr ? 'فندق / منتجع' : 'Hotel / Resort'}</option>
+              <option value="caterer">{isAr ? 'شركة تموين / فعاليات' : 'Caterer / Event kitchen'}</option>
+              <option value="campus">{isAr ? 'جامعة / مستشفى / مقصف' : 'Campus / Hospital / Canteen'}</option>
+              <option value="charity">{isAr ? 'جمعية خيرية / بنك طعام (مجاني)' : 'Charity / Food bank (free)'}</option>
+              <option value="farm">{isAr ? 'مزرعة / محطة تسميد (طلب مراجعة)' : 'Farm / Composter (review request)'}</option>
+            </select>
+            <div id="pf-type-err" class="error-msg">
+              <span role="img" aria-label={isAr ? 'خطأ' : 'Error'}>⚠</span>{' '}
+              {isAr ? 'يرجى اختيار نوع الجهة.' : 'Please select an organization type.'}
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="pf-country">{isAr ? 'الدولة والمدينة' : 'Country & city'}</label>
+            <input
+              id="pf-country"
+              name="country"
+              type="text"
+              required
+              autocomplete="country-name"
+              data-error="pf-country-err"
+            />
+            <div id="pf-country-err" class="error-msg">
+              <span role="img" aria-label={isAr ? 'خطأ' : 'Error'}>⚠</span>{' '}
+              {isAr ? 'يرجى إدخال الدولة والمدينة.' : 'Please enter your country and city.'}
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="pf-notes">{isAr ? 'ملاحظات إضافية (اختياري)' : 'Notes, sites, or approximate daily kg (optional)'}</label>
+            <textarea id="pf-notes" name="notes"></textarea>
+          </div>
+
+          <div class="field field--checkbox">
+            <label class="checkbox-label">
+              <input
+                id="pf-consent"
+                name="consent"
+                type="checkbox"
+                required
+                data-error="pf-consent-err"
+              />
+              <span>
+                {isAr ? 'أوافق على استخدام بياناتي للتواصل حول هذا الطلب وفق ' : 'I agree to SaveEveryBite using my details to respond to this enquiry under the '}
+                <a href="/privacy" style="text-decoration: underline;">{isAr ? 'سياسة الخصوصية' : 'Privacy Policy'}</a>
+                {isAr ? ' (تُحذف الاستفسارات بعد ٩٠ يوماً).' : ' (enquiries deleted after 90 days).'}
+              </span>
+            </label>
+            <div id="pf-consent-err" class="error-msg">
+              <span role="img" aria-label={isAr ? 'خطأ' : 'Error'}>⚠</span>{' '}
+              {isAr ? 'يرجى تأكيد الموافقة قبل الإرسال.' : 'Please confirm consent before sending.'}
+            </div>
+          </div>
+
+          <div
+            id="pf-turnstile"
+            class="cf-turnstile"
+            data-sitekey={import.meta.env.PUBLIC_TURNSTILE_SITEKEY || '0x4AAAAAAHMhxK6pJrCdR3XU'}
+            data-action="pilot_enquiry"
+            data-theme="light"
+            data-language={isAr ? 'ar' : 'en'}
+          ></div>
+
+          <button type="submit" id="pf-submit" class="btn btn--primary" style="inline-size: 100%;">
+            {isAr ? 'إرسال طلب التجربة' : 'Send pilot request'}
+          </button>
+
+          <div id="pf-status" class="form-status" role="status" aria-live="polite" hidden></div>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+
+<script is:inline>
+  (() => {
+    const form = document.getElementById('pilot-form');
+    const statusEl = document.getElementById('pf-status');
+    const submitBtn = document.getElementById('pf-submit');
+    const typeSelect = document.getElementById('pf-type');
+    if (!form) return;
+
+    // Pre-select type from URL (?type=charity or ?type=farm)
+    const preType = new URLSearchParams(window.location.search).get('type');
+    if (preType && typeSelect && [...typeSelect.options].some((o) => o.value === preType)) {
+      typeSelect.value = preType;
+    }
+
+    // Modern Web Guidance: sync aria-invalid & aria-describedby with :user-invalid + polite announcer
+    const linkError = (el, shown) => {
+      const errorId = el.dataset.error;
+      if (!errorId) return;
+      const ids = (el.getAttribute('aria-describedby') || '')
+        .split(/\s+/)
+        .filter((id) => id && id !== errorId);
+      if (shown) ids.push(errorId);
+      if (ids.length) el.setAttribute('aria-describedby', ids.join(' '));
+      else el.removeAttribute('aria-describedby');
+    };
+
+    const announcer = document.createElement('div');
+    announcer.setAttribute('aria-live', 'polite');
+    announcer.classList.add('visually-hidden');
+    document.body.append(announcer);
+    let timer;
+
+    const syncAria = (el, announce = false) => {
+      if (!el.matches?.('input, select, textarea')) return;
+      const supportsUserInvalid = CSS.supports('selector(:user-invalid)');
+      const invalid = supportsUserInvalid ? el.matches(':user-invalid') : !el.validity.valid && el.classList.contains('user-invalid-fallback');
+      el.setAttribute('aria-invalid', invalid ? 'true' : 'false');
+      linkError(el, invalid);
+      if (invalid && announce && el.dataset.error) {
+        const err = document.getElementById(el.dataset.error);
+        if (err) {
+          clearTimeout(timer);
+          announcer.textContent = '';
+          timer = setTimeout(() => { announcer.textContent = err.textContent.trim(); }, 450);
+        }
+      }
+    };
+
+    form.querySelectorAll('input, select, textarea').forEach((el) => {
+      el.setAttribute('aria-invalid', 'false');
+    });
+
+    form.addEventListener('blur', (e) => {
+      const el = e.target;
+      if (!CSS.supports('selector(:user-invalid)') && el.checkValidity) {
+        el.classList.toggle('user-invalid-fallback', !el.validity.valid);
+      }
+      syncAria(el, true);
+    }, true);
+
+    form.addEventListener('input', (e) => {
+      const el = e.target;
+      if (!CSS.supports('selector(:user-invalid)') && el.checkValidity && el.classList.contains('user-invalid-fallback')) {
+        el.classList.toggle('user-invalid-fallback', !el.validity.valid);
+      }
+      syncAria(el, false);
+    });
+
+    form.addEventListener('change', (e) => syncAria(e.target, true), true);
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fields = [...form.querySelectorAll('input:not([type="hidden"]), select, textarea')];
+      let firstInvalid = null;
+      fields.forEach((el) => {
+        if (!el.checkValidity()) {
+          el.classList.add('user-invalid-fallback');
+          el.setAttribute('aria-invalid', 'true');
+          linkError(el, true);
+          if (!firstInvalid) firstInvalid = el;
+        }
+      });
+
+      if (firstInvalid) {
+        firstInvalid.focus();
+        return;
+      }
+
+      const isAr = document.documentElement.lang === 'ar';
+      const turnstileInput = form.querySelector('input[name="cf-turnstile-response"]');
+      const turnstileToken = turnstileInput ? turnstileInput.value : '';
+
+      if (!turnstileToken) {
+        if (statusEl) {
+          statusEl.hidden = false;
+          statusEl.classList.add('form-status--error');
+          statusEl.textContent = isAr
+            ? 'يرجى إكمال التحقق الأمني أولاً ثم المحاولة مجدداً.'
+            : 'Please complete the verification check and try again.';
+        }
+        return;
+      }
+
+      const origLabel = submitBtn ? submitBtn.textContent : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = isAr ? 'جارٍ الإرسال…' : 'Sending…';
+      }
+      if (statusEl) {
+        statusEl.hidden = true;
+        statusEl.classList.remove('form-status--error');
+      }
+
+      try {
+        const fd = new FormData(form);
+        const res = await fetch('/api/pilot', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: fd.get('name'),
+            email: fd.get('email'),
+            organization: fd.get('organization'),
+            type: fd.get('type'),
+            country: fd.get('country'),
+            notes: fd.get('notes'),
+            consent: fd.get('consent') === 'on',
+            lang: isAr ? 'ar' : 'en',
+            'cf-turnstile-response': turnstileToken,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || 'Request failed');
+        }
+
+        if (statusEl) {
+          statusEl.hidden = false;
+          statusEl.classList.remove('form-status--error');
+          statusEl.textContent = isAr
+            ? `شكراً لك! تم استلام طلبك بنجاح (رقم المرجع: ${data.id}). سنتواصل معك خلال يوم عمل واحد.`
+            : `Thank you — your pilot request was received (Ref: ${data.id}). We will follow up within one business day.`;
+        }
+        form.reset();
+        fields.forEach((el) => {
+          el.classList.remove('user-invalid-fallback');
+          el.setAttribute('aria-invalid', 'false');
+          linkError(el, false);
+        });
+      } catch (err) {
+        if (statusEl) {
+          statusEl.hidden = false;
+          statusEl.classList.add('form-status--error');
+          statusEl.textContent = isAr
+            ? 'تعذر إرسال الطلب الآن. يرجى التحقق من البيانات والمحاولة مجدداً.'
+            : (err instanceof Error && err.message ? err.message : 'Could not send request. Please try again.');
+        }
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = origLabel;
+        }
+        // Reset single-use Turnstile token for any subsequent submission
+        if (window.turnstile && typeof window.turnstile.reset === 'function') {
+          window.turnstile.reset();
+        }
+      }
+    });
+  })();
+</script>
+
+<style>
+  .pilot-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+    margin-block-start: 1.25rem;
+  }
+
+  .checkbox-label {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    font-weight: 400 !important;
+    font-size: 0.9rem !important;
+    color: var(--muted) !important;
+    cursor: pointer;
+  }
+
+  .checkbox-label input[type='checkbox'] {
+    min-block-size: auto;
+    width: 18px;
+    height: 18px;
+    margin-block-start: 0.2rem;
+    accent-color: var(--deep);
+    flex-shrink: 0;
+  }
+
+  .form-status {
+    padding: 0.95rem 1.1rem;
+    border-radius: var(--radius-sm);
+    background: var(--ok-bg);
+    color: var(--ok);
+    border: 1px solid rgba(27, 110, 68, 0.25);
+    font-size: 0.94rem;
+    font-weight: 500;
+  }
+
+  .form-status--error {
+    background: var(--hold-bg);
+    color: var(--hold);
+    border-color: rgba(181, 71, 47, 0.3);
+  }
+</style>

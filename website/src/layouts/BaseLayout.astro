@@ -1,0 +1,112 @@
+---
+import '../styles/global.css';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import { alternateLangPath, commonCopy, type Lang } from '../i18n/translations';
+
+interface Props {
+  title: string;
+  description: string;
+  lang?: Lang;
+  overlayHeader?: boolean;
+  minimalFooter?: boolean;
+  extraSchema?: Record<string, unknown>;
+}
+
+const {
+  title,
+  description,
+  lang = 'en',
+  overlayHeader = false,
+  minimalFooter = false,
+  extraSchema,
+} = Astro.props;
+
+const dir = lang === 'ar' ? 'rtl' : 'ltr';
+const t = commonCopy[lang];
+const currentPath = Astro.url.pathname;
+const siteOrigin = 'https://saveeverybite.com';
+const canonicalUrl = new URL(currentPath, siteOrigin).toString();
+const enUrl = new URL(alternateLangPath(currentPath, 'en'), siteOrigin).toString();
+const arUrl = new URL(alternateLangPath(currentPath, 'ar'), siteOrigin).toString();
+
+const orgSchema = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Organization',
+      '@id': `${siteOrigin}/#organization`,
+      name: 'SaveEveryBite',
+      url: `${siteOrigin}/`,
+      logo: `${siteOrigin}/media/logo.svg`,
+      email: 'hello@saveeverybite.com',
+      slogan: 'Every bite counts.',
+      founder: {
+        '@type': 'Person',
+        name: 'Jihad Aravassery',
+      },
+      areaServed: 'Worldwide',
+    },
+    {
+      '@type': 'WebSite',
+      '@id': `${siteOrigin}/#website`,
+      name: 'SaveEveryBite',
+      url: `${siteOrigin}/`,
+      publisher: { '@id': `${siteOrigin}/#organization` },
+      inLanguage: ['en', 'ar'],
+    },
+    ...(extraSchema ? [extraSchema] : []),
+  ],
+};
+---
+
+<!doctype html>
+<html lang={lang} dir={dir}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="alternate" hreflang="en" href={enUrl} />
+    <link rel="alternate" hreflang="ar" href={arUrl} />
+    <link rel="alternate" hreflang="x-default" href={enUrl} />
+    <meta name="theme-color" content="#0C3B2E" />
+    <link rel="icon" href="/media/logo.svg" type="image/svg+xml" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="SaveEveryBite" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={`${siteOrigin}/media/og-cover.png`} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={`${siteOrigin}/media/og-cover.png`} />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href={
+        lang === 'ar'
+          ? 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap'
+          : 'https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=Instrument+Serif:ital@0;1&display=swap'
+      }
+      rel="stylesheet"
+    />
+
+    <script type="application/ld+json" set:html={JSON.stringify(orgSchema)} />
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">{t.skipToContent}</a>
+    <Header lang={lang} currentPath={currentPath} overlay={overlayHeader} />
+    <main id="main-content">
+      <slot />
+    </main>
+    <Footer lang={lang} minimal={minimalFooter} />
+  </body>
+</html>

@@ -1,23 +1,48 @@
 {
-  "name": "circaplate-public",
-  "main": "worker.js",
-  "compatibility_date": "2026-01-01",
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "saveeverybite-web",
+  "main": "./worker/index.ts",
+  "compatibility_date": "2027-01-01",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "run_worker_first": true
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"]
   },
-  "observability": {
-    "enabled": true,
-    "traces": { "enabled": true }
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "saveeverybite-enquiries",
+      "database_id": "03cc3cd5-df8f-46a5-856a-4a4c42667f2e"
+    }
+  ],
+  "send_email": [
+    {
+      "name": "EMAIL"
+    }
+  ],
+  "triggers": {
+    "crons": ["0 3 * * *"]
+  },
+  "vars": {
+    "TURNSTILE_HOSTNAMES": "saveeverybite.com,www.saveeverybite.com",
+    "SENDER_EMAIL": "noreply@saveeverybite.com",
+    "NOTIFY_EMAIL": "ajjihad@gmail.com"
   },
   "routes": [
-    { "pattern": "saveeverybite.com", "custom_domain": true },
-    { "pattern": "www.saveeverybite.com", "custom_domain": true },
-    { "pattern": "cplate.jihadaj.com", "custom_domain": true }
-  ],
-  "durable_objects": {
-    "bindings": [{ "name": "LEADS", "class_name": "Inbox" }]
-  },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Inbox"] }]
+    {
+      "pattern": "saveeverybite.com",
+      "custom_domain": true
+    },
+    {
+      "pattern": "www.saveeverybite.com",
+      "custom_domain": true
+    }
+  ]
 }

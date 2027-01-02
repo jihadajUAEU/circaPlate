@@ -1,0 +1,603 @@
+---
+import { commonCopy, localePath, type Lang } from '../i18n/translations';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = commonCopy[lang];
+
+const copy = {
+  en: {
+    h1Start: 'Surplus food, ',
+    h1Em: 'rescued properly.',
+    sub: 'Turn end-of-service kitchen surplus into donated meals, resale, and certified recovery — safety checked item by item, every kilogram on record.',
+    playBtn: 'Watch with sound · 80 s',
+    posterPlay: 'Watch how it works · 80 s',
+    pauseLoop: 'Pause background video',
+    playLoop: 'Play background video',
+    pauseShort: 'Pause',
+    playShort: 'Play',
+    dialogTitle: 'SaveEveryBite — 80-second introduction film',
+    closeFilm: 'Close',
+    afterWatch: 'Ready to see it in your kitchen?',
+    openYoutube: 'Open on YouTube ↗',
+    posterAlt: 'Commercial kitchen surplus food prepared for safe rescue and donation',
+  },
+  ar: {
+    h1Start: 'فائض الطعام، ',
+    h1Em: 'يُنقَذ كما يجب.',
+    sub: 'نحوّل فائض المطابخ التجارية بعد انتهاء الخدمة إلى وجبات متبرَّع بها وإعادة توزيع واسترداد موثّق — مع فحص السلامة صنفاً بصنف وتوثيق كل كيلوغرام.',
+    playBtn: 'شاهد الفيلم بالصوت · ٨٠ ثانية',
+    posterPlay: 'شاهد كيف نعمل · ٨٠ ثانية',
+    pauseLoop: 'إيقاف فيديو الخلفية',
+    playLoop: 'تشغيل فيديو الخلفية',
+    pauseShort: 'إيقاف',
+    playShort: 'تشغيل',
+    dialogTitle: 'SaveEveryBite — الفيلم التعريفي (٨٠ ثانية)',
+    closeFilm: 'إغلاق',
+    afterWatch: 'جاهزون لتجربة المنصة في مطبخكم؟',
+    openYoutube: 'افتح على يوتيوب ↗',
+    posterAlt: 'فائض طعام من مطبخ فندقي جاهز للإنقاذ والتبرع الآمن',
+  },
+}[lang];
+---
+
+<section class="video-home" aria-labelledby="home-title">
+  <!-- Still poster always present for instant LCP & Option D mobile/reduced-motion/Save-Data -->
+  <img
+    class="video-home__poster"
+    src="/media/hero-poster.jpg"
+    alt={copy.posterAlt}
+    width="1280"
+    height="720"
+    fetchpriority="high"
+    decoding="async"
+  />
+
+  <!-- Option A ambient full-bleed loop: src is attached only on desktop without reduced-motion or Save-Data -->
+  <video
+    id="ambient-video"
+    class="video-home__video"
+    poster="/media/hero-poster.jpg"
+    muted
+    loop
+    playsinline
+    preload="none"
+    aria-hidden="true"
+    tabindex="-1"
+  ></video>
+
+  <div class="video-home__scrim" aria-hidden="true"></div>
+
+  <!-- Option D center play trigger (shown on mobile, reduced-motion, or Save-Data) -->
+  <div class="video-home__center-play">
+    <button
+      type="button"
+      class="play-orb js-open-film"
+      aria-haspopup="dialog"
+      aria-label={copy.posterPlay}
+    >
+      <span class="play-orb__circle" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M8 5.14v14l11-7-11-7Z" />
+        </svg>
+      </span>
+      <span class="play-orb__label">{copy.posterPlay}</span>
+    </button>
+  </div>
+
+  <!-- Bottom overlay: message + 2 focused CTAs + subtle controls -->
+  <div class="video-home__content">
+    <div class="video-home__inner">
+      <div class="video-home__copy">
+        <span class="badge badge--dark">
+          <span class="badge__dot" aria-hidden="true"></span>
+          {t.pilotStageBadge}
+        </span>
+
+        <h1 id="home-title" class="video-home__title">
+          {copy.h1Start}<em>{copy.h1Em}</em>
+        </h1>
+
+        <p class="video-home__sub">{copy.sub}</p>
+
+        <div class="video-home__actions">
+          <a class="btn btn--amber" href={localePath(lang, '/pilot')}>
+            {t.bookPilot}
+          </a>
+          <button type="button" class="btn btn--glass js-open-film" aria-haspopup="dialog">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M8 5.14v14l11-7-11-7Z" />
+            </svg>
+            {copy.playBtn}
+          </button>
+        </div>
+      </div>
+
+      <!-- Ambient playback control (desktop Option A only) -->
+      <div class="video-home__controls" id="ambient-controls" hidden>
+        <button
+          type="button"
+          class="ambient-icon-btn"
+          id="toggle-ambient"
+          aria-pressed="false"
+          aria-label={copy.pauseLoop}
+          data-pause-label={copy.pauseLoop}
+          data-play-label={copy.playLoop}
+        >
+          <svg id="icon-pause" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <rect x="6" y="4" width="4" height="16" rx="1" />
+            <rect x="14" y="4" width="4" height="16" rx="1" />
+          </svg>
+          <svg id="icon-play" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden>
+            <path d="M8 5.14v14l11-7-11-7Z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Native modal <dialog> film lightbox (Modern Web Guidance) -->
+<dialog
+  id="film-lightbox"
+  class="film-dialog"
+  closedby="any"
+  aria-labelledby="film-dialog-title"
+>
+  <div class="film-dialog__shell">
+    <div class="film-dialog__head">
+      <h1 id="film-dialog-title" class="film-dialog__title">{copy.dialogTitle}</h1>
+      <button type="button" class="btn btn--glass film-dialog__close" id="close-film" autofocus>
+        {copy.closeFilm} ✕
+      </button>
+    </div>
+
+    <div class="film-dialog__stage">
+      <iframe
+        id="film-iframe"
+        title={copy.dialogTitle}
+        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+        allowfullscreen
+        loading="lazy"
+      ></iframe>
+    </div>
+
+    <div class="film-dialog__foot">
+      <span class="film-dialog__prompt">{copy.afterWatch}</span>
+      <div class="film-dialog__ctas">
+        <a class="btn btn--amber" href={localePath(lang, '/pilot')}>{t.bookPilot}</a>
+        <a class="btn btn--glass" href={localePath(lang, '/demo')}>{t.tryDemo}</a>
+        <a class="film-dialog__link" href="/film">{t.transcript}</a>
+        <a class="film-dialog__link" href="https://youtu.be/ztD7mIDz-4g" target="_blank" rel="noopener">
+          {copy.openYoutube}
+        </a>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<script is:inline>
+  (() => {
+    // 1. Legacy URL redirect support (§15 Redirect Map)
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('ar') && !window.location.pathname.startsWith('/ar')) {
+      window.location.replace('/ar/');
+      return;
+    }
+    const hashMap = {
+      '#how': '/product',
+      '#agents': '/product#agents',
+      '#destinations': '/product#destinations',
+      '#impact': '/impact',
+      '#validation': '/impact',
+      '#partners': '/solutions',
+      '#about': '/about',
+    };
+    if (window.location.hash && hashMap[window.location.hash]) {
+      const prefix = window.location.pathname.startsWith('/ar') ? '/ar' : '';
+      window.location.replace(prefix + hashMap[window.location.hash]);
+      return;
+    }
+
+    // 2. Option A (desktop) vs Option D (mobile / reduced-motion / Save-Data), live on resize
+    const video = document.getElementById('ambient-video');
+    const controls = document.getElementById('ambient-controls');
+    const toggleBtn = document.getElementById('toggle-ambient');
+    const iconPause = document.getElementById('icon-pause');
+    const iconPlay = document.getElementById('icon-play');
+    const desktopMq = window.matchMedia('(min-width: 769px)');
+    const motionMq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const saveData = Boolean(navigator.connection && navigator.connection.saveData);
+    let useAmbientLoop = false;
+    let userPaused = false;
+
+    const syncAmbientMode = () => {
+      const dialog = document.getElementById('film-lightbox');
+      useAmbientLoop = desktopMq.matches && !motionMq.matches && !saveData;
+      if (useAmbientLoop && video) {
+        document.documentElement.classList.add('has-ambient-video');
+        if (!video.getAttribute('src')) {
+          video.src = '/media/hero-loop.mp4';
+        }
+        if (controls) controls.hidden = false;
+        if (!userPaused && !dialog?.open) {
+          video.play().catch(() => {
+            document.documentElement.classList.remove('has-ambient-video');
+            if (controls) controls.hidden = true;
+          });
+        }
+      } else {
+        document.documentElement.classList.remove('has-ambient-video');
+        if (video && !video.paused) video.pause();
+        if (controls) controls.hidden = true;
+      }
+    };
+
+    syncAmbientMode();
+    desktopMq.addEventListener('change', syncAmbientMode);
+    motionMq.addEventListener('change', syncAmbientMode);
+
+    toggleBtn?.addEventListener('click', () => {
+      if (!video) return;
+      if (video.paused) {
+        userPaused = false;
+        video.play();
+        toggleBtn.setAttribute('aria-pressed', 'false');
+        toggleBtn.setAttribute('aria-label', toggleBtn.dataset.pauseLabel || 'Pause background video');
+        if (iconPause) iconPause.hidden = false;
+        if (iconPlay) iconPlay.hidden = true;
+      } else {
+        userPaused = true;
+        video.pause();
+        toggleBtn.setAttribute('aria-pressed', 'true');
+        toggleBtn.setAttribute('aria-label', toggleBtn.dataset.playLabel || 'Play background video');
+        if (iconPause) iconPause.hidden = true;
+        if (iconPlay) iconPlay.hidden = false;
+      }
+    });
+
+    // 3. Native <dialog> Film Lightbox
+    const dialog = document.getElementById('film-lightbox');
+    const iframe = document.getElementById('film-iframe');
+    const closeBtn = document.getElementById('close-film');
+    const YT_ORIGIN = 'https://www.youtube-nocookie.com';
+    const EMBED_URL = `${YT_ORIGIN}/embed/ztD7mIDz-4g?autoplay=1&rel=0&cc_load_policy=0&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`;
+
+    let ccCleared = false;
+    const disableYouTubeCC = () => {
+      if (!iframe?.contentWindow) return;
+      const send = (payload) => iframe.contentWindow.postMessage(JSON.stringify(payload), YT_ORIGIN);
+      send({ event: 'command', func: 'setOption', args: ['captions', 'track', {}] });
+      send({ event: 'command', func: 'unloadModule', args: ['captions'] });
+      send({ event: 'command', func: 'unloadModule', args: ['cc'] });
+    };
+
+    iframe?.addEventListener('load', () => {
+      if (!iframe.src) return;
+      iframe.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1 }), YT_ORIGIN);
+      disableYouTubeCC();
+      setTimeout(disableYouTubeCC, 600);
+      setTimeout(disableYouTubeCC, 1500);
+    });
+
+    window.addEventListener('message', (e) => {
+      if (e.origin !== YT_ORIGIN || !dialog?.open || ccCleared) return;
+      try {
+        const msg = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
+        if (msg?.event === 'onReady' || msg?.event === 'onApiChange') {
+          disableYouTubeCC();
+          if (msg.event === 'onApiChange') ccCleared = true;
+        }
+      } catch {}
+    });
+
+    const openFilm = () => {
+      if (!dialog || !iframe) return;
+      if (video && !video.paused) video.pause();
+      ccCleared = false;
+      iframe.src = EMBED_URL;
+      if (!dialog.open) dialog.showModal();
+    };
+
+    document.querySelectorAll('.js-open-film').forEach((btn) => {
+      btn.addEventListener('click', openFilm);
+    });
+
+    closeBtn?.addEventListener('click', () => dialog?.close());
+
+    dialog?.addEventListener('close', () => {
+      if (iframe) iframe.removeAttribute('src');
+      if (useAmbientLoop && video && !userPaused) {
+        video.play().catch(() => {});
+      }
+    });
+
+    // Fallback light-dismiss when native closedby="any" is unsupported
+    if (dialog && !('closedBy' in HTMLDialogElement.prototype)) {
+      const outside = (e) => {
+        const r = dialog.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      let pressedOutside = false;
+      dialog.addEventListener('pointerdown', (e) => { pressedOutside = outside(e); });
+      dialog.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e)) dialog.close(); });
+    }
+  })();
+</script>
+
+<style>
+  .video-home {
+    position: relative;
+    inline-size: 100%;
+    block-size: 100svh;
+    min-block-size: 620px;
+    background: var(--deep-900);
+    color: var(--paper);
+    overflow: hidden;
+    display: grid;
+    grid-template-rows: 1fr auto;
+  }
+
+  .video-home__poster,
+  .video-home__video {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+    object-position: center;
+  }
+
+  .video-home__video {
+    opacity: 0;
+    transition: opacity 0.4s ease;
+  }
+
+  :global(html.has-ambient-video) .video-home__video {
+    opacity: 1;
+  }
+
+  .video-home__scrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      180deg,
+      rgba(7, 38, 30, 0.56) 0%,
+      rgba(7, 38, 30, 0.22) 38%,
+      rgba(7, 38, 30, 0.72) 72%,
+      rgba(7, 38, 30, 0.94) 100%
+    );
+    pointer-events: none;
+  }
+
+  /* Center Play Orb (Option D: visible when ambient loop is NOT running) */
+  .video-home__center-play {
+    position: relative;
+    z-index: 10;
+    grid-row: 1;
+    display: grid;
+    place-items: center;
+    padding-block-start: var(--header-h);
+  }
+
+  :global(html.has-ambient-video) .video-home__center-play {
+    display: none;
+  }
+
+  .play-orb {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    background: none;
+    border: none;
+    color: var(--paper);
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .play-orb__circle {
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: rgba(233, 164, 38, 0.94);
+    color: var(--deep-900);
+    box-shadow: 0 0 0 12px rgba(233, 164, 38, 0.22), var(--shadow-lg);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .play-orb:hover .play-orb__circle {
+    transform: scale(1.06);
+    box-shadow: 0 0 0 18px rgba(233, 164, 38, 0.28), var(--shadow-lg);
+  }
+
+  .play-orb__label {
+    font-size: 0.92rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    padding: 0.32rem 0.9rem;
+    border-radius: var(--radius-pill);
+    background: rgba(7, 38, 30, 0.65);
+    backdrop-filter: blur(8px);
+  }
+
+  /* Bottom overlay */
+  .video-home__content {
+    position: relative;
+    z-index: 15;
+    grid-row: 2;
+    align-self: end;
+    padding-block: 1.5rem 4.25rem;
+  }
+
+  .video-home__inner {
+    width: min(100% - 2.5rem, var(--container));
+    margin-inline: auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1.5rem;
+  }
+
+  .video-home__copy {
+    max-width: 660px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.9rem;
+  }
+
+  .video-home__title {
+    color: var(--paper);
+    font-size: clamp(2.55rem, 5.4vw, 4.7rem);
+    text-shadow: 0 4px 24px rgba(0, 0, 0, 0.32);
+  }
+
+  .video-home__sub {
+    font-size: clamp(1rem, 1.35vw, 1.18rem);
+    color: rgba(250, 246, 236, 0.9);
+    max-width: 56ch;
+  }
+
+  .video-home__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-block-start: 0.35rem;
+  }
+
+  .video-home__controls {
+    display: flex;
+    align-items: center;
+  }
+
+  .ambient-icon-btn {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 36px;
+    block-size: 36px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(250, 246, 236, 0.34);
+    background: rgba(7, 38, 30, 0.5);
+    color: var(--paper);
+    cursor: pointer;
+    opacity: 0.55;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    transition: opacity 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+  }
+
+  .ambient-icon-btn:hover,
+  .ambient-icon-btn:focus-visible {
+    opacity: 1;
+    border-color: var(--amber);
+    color: var(--amber);
+  }
+
+  @media (max-width: 768px) {
+    .video-home {
+      block-size: auto;
+      min-block-size: calc(100svh - 92px);
+    }
+
+    .video-home__content {
+      padding-block: 1rem 1.5rem;
+    }
+
+    .video-home__title {
+      font-size: clamp(2.1rem, 8vw, 2.75rem);
+    }
+
+    .video-home__controls {
+      display: none;
+    }
+  }
+
+  /* Film Lightbox Dialog */
+  .film-dialog__shell {
+    width: min(94vw, 1020px);
+    background: var(--deep-900);
+    color: var(--paper);
+    border: 1px solid rgba(250, 246, 236, 0.16);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    box-shadow: var(--shadow-lg);
+  }
+
+  .film-dialog__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border-block-end: 1px solid rgba(250, 246, 236, 0.12);
+  }
+
+  .film-dialog__title {
+    color: var(--paper);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  .film-dialog__close {
+    min-block-size: 38px;
+    padding: 0.35rem 0.9rem;
+    font-size: 0.88rem;
+  }
+
+  .film-dialog__stage {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    background: #000;
+  }
+
+  .film-dialog__stage iframe {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    border: 0;
+  }
+
+  .film-dialog__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.85rem 1.25rem;
+    padding: 1rem 1.25rem;
+    border-block-start: 1px solid rgba(250, 246, 236, 0.12);
+    background: rgba(12, 59, 46, 0.55);
+  }
+
+  .film-dialog__prompt {
+    font-size: 0.94rem;
+    color: rgba(250, 246, 236, 0.86);
+  }
+
+  .film-dialog__ctas {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.7rem;
+  }
+
+  .film-dialog__link {
+    font-size: 0.86rem;
+    color: rgba(250, 246, 236, 0.8);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .film-dialog__link:hover {
+    color: var(--amber);
+  }
+</style>

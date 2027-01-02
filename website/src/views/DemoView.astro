@@ -1,0 +1,212 @@
+---
+import { commonCopy, localePath, type Lang } from '../i18n/translations';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = commonCopy[lang];
+const isAr = lang === 'ar';
+---
+
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">{isAr ? 'العرض التفاعلي' : 'INTERACTIVE DEMO'}</span>
+    <h1>
+      {isAr ? 'شاهد إنقاذ ٥٠ كغ ' : 'Watch a 50 kg rescue '}
+      <em>{isAr ? 'خطوة بخطوة.' : 'play out live.'}</em>
+    </h1>
+    <p class="lead">
+      {
+        isAr
+          ? 'جرّب سيناريو فائض العشاء بالكامل: صور تجريبية، فحص السلامة صنفاً بصنف، رد جمعية بالعربية، وتعديل الخطة ضمن الميزانية. جميع الموافقات والتسليمات في العرض محاكاة توضيحية.'
+          : 'Walk through an end-of-service surplus scenario: sample photos, per-item safety holds, an Arabic charity reply, and an automated re-plan within budget. Simulated approvals and deliveries.'
+      }
+    </p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="grid grid-2" style="align-items: stretch;">
+      <article class="card">
+        <span class="badge badge--amber">{isAr ? 'فيديو العرض · دقيقتان' : '2-min walkthrough video'}</span>
+        <h3>{isAr ? 'شاهد العرض المصوّر للمنصة' : 'Watch the 2-minute product demo'}</h3>
+        <div class="demo-poster">
+          <img
+            src="https://i.ytimg.com/vi/UP4WoaonA3I/maxresdefault.jpg"
+            alt={isAr ? 'معاينة فيديو عرض SaveEveryBite' : 'SaveEveryBite 2-minute product demo preview'}
+            width="1280"
+            height="720"
+            loading="lazy"
+          />
+          <button type="button" class="btn btn--amber demo-poster__btn" id="open-demo-video" aria-haspopup="dialog">
+            ▶ {isAr ? 'تشغيل الفيديو' : 'Play 2-min demo'}
+          </button>
+        </div>
+        <p style="color: var(--muted); font-size: 0.94rem;">
+          {isAr ? 'صفر تحميل ثقيل قبل الضغط — يفتح الفيديو داخل نافذة عرض نظيفة.' : 'Loads zero video bytes until you click Play — opens cleanly with sound and captions.'}
+        </p>
+      </article>
+
+      <article class="card card--deep" style="justify-content: space-between;">
+        <div style="display: flex; flex-direction: column; gap: 0.85rem;">
+          <span class="badge badge--dark">{isAr ? 'محاكاة تفاعلية' : 'Interactive simulation'}</span>
+          <h3>{isAr ? 'العب سيناريو إنقاذ ٥٠ كغ بنفسك' : 'Play the 50 kg rescue simulation'}</h3>
+          <p>
+            {
+              isAr
+                ? 'اعتمد قرار السلامة (٣٨ كغ أرز نباتي مقابل ٤ كغ صوص لبني قيد الانتظار)، وتابع إعادة التوجيه عندما تعتذر إحدى الجمعيات.'
+                : 'Approve the safety call (38 kg vegetable rice vs 4 kg dairy sauce held for missing holding-time evidence), then review the adapted plan when a charity fridge is full.'
+            }
+          </p>
+          <ul style="margin: 0; padding-inline-start: 1.2rem; display: flex; flex-direction: column; gap: 0.4rem; font-size: 0.93rem; color: rgba(250,246,236,0.86);">
+            <li>{isAr ? '٣٠ كغ تبرع للجمعيات (٧٥ وجبة)' : '30 kg charity donation (75 meal equivalents)'}</li>
+            <li>{isAr ? '٨ كغ مقصف الموظفين · ٨ كغ علف مراجَع · ٤ كغ سماد' : '8 kg staff resale · 8 kg reviewed farm feed · 4 kg compost'}</li>
+          </ul>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; margin-block-start: 1.25rem;">
+          <a class="btn btn--amber" href="https://app.saveeverybite.com/play" target="_blank" rel="noopener">
+            {isAr ? 'ابدأ المحاكاة ↗' : 'Launch interactive rescue ↗'}
+          </a>
+          <a class="btn btn--glass" href={localePath(lang, '/pilot')}>{t.bookPilot}</a>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<dialog id="demo-video-dialog" class="demo-dialog" closedby="any" aria-labelledby="demo-dialog-title">
+  <div class="demo-dialog__shell">
+    <div class="demo-dialog__head">
+      <h1 id="demo-dialog-title" style="color: var(--paper); font-family: var(--font-sans); font-size: 1rem; font-weight: 600;">
+        {isAr ? 'عرض SaveEveryBite — دقيقتان' : 'SaveEveryBite — 2-minute product demo'}
+      </h1>
+      <button type="button" class="btn btn--glass" id="close-demo-video" autofocus style="min-block-size: 38px; padding: 0.35rem 0.85rem;">
+        {isAr ? 'إغلاق ✕' : 'Close ✕'}
+      </button>
+    </div>
+    <div class="demo-dialog__stage">
+      <iframe
+        id="demo-video-iframe"
+        title="SaveEveryBite 2-minute demo"
+        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+        allowfullscreen
+      ></iframe>
+    </div>
+  </div>
+</dialog>
+
+<script is:inline>
+  (() => {
+    const dialog = document.getElementById('demo-video-dialog');
+    const iframe = document.getElementById('demo-video-iframe');
+    const openBtn = document.getElementById('open-demo-video');
+    const closeBtn = document.getElementById('close-demo-video');
+    const YT_ORIGIN = 'https://www.youtube-nocookie.com';
+    const URL = `${YT_ORIGIN}/embed/UP4WoaonA3I?autoplay=1&rel=0&cc_load_policy=0&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`;
+
+    let ccCleared = false;
+    const disableYouTubeCC = () => {
+      if (!iframe?.contentWindow) return;
+      const send = (payload) => iframe.contentWindow.postMessage(JSON.stringify(payload), YT_ORIGIN);
+      send({ event: 'command', func: 'setOption', args: ['captions', 'track', {}] });
+      send({ event: 'command', func: 'unloadModule', args: ['captions'] });
+      send({ event: 'command', func: 'unloadModule', args: ['cc'] });
+    };
+
+    iframe?.addEventListener('load', () => {
+      if (!iframe.src) return;
+      iframe.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 2 }), YT_ORIGIN);
+      disableYouTubeCC();
+      setTimeout(disableYouTubeCC, 600);
+      setTimeout(disableYouTubeCC, 1500);
+    });
+
+    window.addEventListener('message', (e) => {
+      if (e.origin !== YT_ORIGIN || !dialog?.open || ccCleared) return;
+      try {
+        const msg = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
+        if (msg?.event === 'onReady' || msg?.event === 'onApiChange') {
+          disableYouTubeCC();
+          if (msg.event === 'onApiChange') ccCleared = true;
+        }
+      } catch {}
+    });
+
+    openBtn?.addEventListener('click', () => {
+      if (!dialog || !iframe) return;
+      ccCleared = false;
+      iframe.src = URL;
+      dialog.showModal();
+    });
+    closeBtn?.addEventListener('click', () => dialog?.close());
+    dialog?.addEventListener('close', () => iframe?.removeAttribute('src'));
+
+    if (dialog && !('closedBy' in HTMLDialogElement.prototype)) {
+      const outside = (e) => {
+        const r = dialog.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      let pressed = false;
+      dialog.addEventListener('pointerdown', (e) => { pressed = outside(e); });
+      dialog.addEventListener('pointerup', (e) => { if (pressed && outside(e)) dialog.close(); });
+    }
+  })();
+</script>
+
+<style>
+  .demo-poster {
+    position: relative;
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+    background: var(--deep-900);
+  }
+
+  .demo-poster img {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+    opacity: 0.85;
+  }
+
+  .demo-poster__btn {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 50%;
+    transform: translate(-50%, -50%);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .demo-dialog__shell {
+    width: min(94vw, 980px);
+    background: var(--deep-900);
+    border: 1px solid rgba(250, 246, 236, 0.16);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+  }
+
+  .demo-dialog__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.9rem 1.2rem;
+    border-block-end: 1px solid rgba(250, 246, 236, 0.12);
+  }
+
+  .demo-dialog__stage {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    background: #000;
+  }
+
+  .demo-dialog__stage iframe {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    border: 0;
+  }
+</style>

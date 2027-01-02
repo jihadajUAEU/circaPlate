@@ -1,0 +1,244 @@
+---
+import { commonCopy, localePath, type Lang } from '../i18n/translations';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = commonCopy[lang];
+const isAr = lang === 'ar';
+---
+
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">{isAr ? 'الأثر والمنهجية' : 'IMPACT & METHODOLOGY'}</span>
+    <h1>
+      {isAr ? 'أرقام تصمد أمام ' : 'Impact numbers that '}
+      <em>{isAr ? 'التدقيق.' : 'survive an audit.'}</em>
+    </h1>
+    <p class="lead">
+      {
+        isAr
+          ? 'نلتزم بالشفافية: وحده الطعام المتبرَّع به فعلياً يُحتسب كوجبات (٤٠٠ غرام لكل وجبة)، وكل التقديرات أدناه استرشادية حتى صدور نتائج التجارب الميدانية.'
+          : 'No inflated metrics: only verified donated food counts toward meal equivalents (400 g per meal). Resale, animal feed, and compost are tracked separately and add zero meals.'
+      }
+    </p>
+  </div>
+</section>
+
+<section class="section" id="calculator">
+  <div class="container">
+    <div class="grid grid-2" style="align-items: start; gap: 2rem;">
+      <div class="card">
+        <span class="badge badge--amber">{isAr ? 'حاسبة تقديرية' : 'Estimate only'}</span>
+        <h2 style="font-size: clamp(1.7rem, 2.6vw, 2.2rem);">
+          {isAr ? 'احسب أثر مطابخك سنوياً' : 'Estimate your annual rescue impact'}
+        </h2>
+
+        <form class="calc-form" id="impact-calc-form" onsubmit="return false;">
+          <div class="field">
+            <label for="calc-currency">{isAr ? 'العملة' : 'Currency'}</label>
+            <select id="calc-currency" name="currency">
+              <option value="USD">USD ($)</option>
+              <option value="AED">AED (د.إ)</option>
+              <option value="EUR">EUR (€)</option>
+              <option value="GBP">GBP (£)</option>
+              <option value="SAR">SAR (ر.س)</option>
+              <option value="INR">INR (₹)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="calc-sites">{isAr ? 'عدد المواقع / المطابخ' : 'Number of kitchens / sites'}</label>
+            <input id="calc-sites" type="number" min="1" max="500" value="3" />
+          </div>
+
+          <div class="field">
+            <label for="calc-kg">{isAr ? 'متوسط الفائض اليومي لكل موقع (كغ)' : 'Daily surplus per site (kg)'}</label>
+            <input id="calc-kg" type="number" min="5" max="2000" value="35" />
+          </div>
+
+          <div class="field">
+            <label for="calc-days">{isAr ? 'أيام التشغيل شهرياً' : 'Operating days per month'}</label>
+            <input id="calc-days" type="number" min="1" max="31" value="28" />
+          </div>
+
+          <div class="field">
+            <label for="calc-donate-pct">{isAr ? 'نسبة الفائض المؤهل للتبرع (%)' : 'Share eligible for donation (%)'}</label>
+            <input id="calc-donate-pct" type="number" min="10" max="90" value="60" />
+          </div>
+
+          <div class="field">
+            <label for="calc-disposal">{isAr ? 'تكلفة التخلص لكل كغ' : 'Disposal cost per kg'}</label>
+            <input id="calc-disposal" type="number" min="0" step="0.1" value="0.8" />
+          </div>
+        </form>
+      </div>
+
+      <div class="card card--deep" style="padding: 2rem;">
+        <span class="eyebrow eyebrow--light">{isAr ? 'التقدير السنوي' : 'ESTIMATED ANNUAL IMPACT'}</span>
+        <div class="calc-results">
+          <div class="calc-stat">
+            <span class="calc-stat__val" id="out-kg">—</span>
+            <span class="calc-stat__label">{isAr ? 'كغ مُنقَذ ومُحوَّل عن المكبات سنوياً' : 'kg diverted from landfill / year'}</span>
+          </div>
+          <div class="calc-stat">
+            <span class="calc-stat__val" id="out-meals">—</span>
+            <span class="calc-stat__label">{isAr ? 'مكافئ وجبة (من التبرع فقط · ٤٠٠ غ/وجبة)' : 'meal equivalents (donated share only · 400 g/meal)'}</span>
+          </div>
+          <div class="calc-stat">
+            <span class="calc-stat__val" id="out-co2">—</span>
+            <span class="calc-stat__label">{isAr ? 'طن مكافئ CO₂e تم تفاديها (تقديرياً)' : 'tonnes CO₂e avoided (estimated)'}</span>
+          </div>
+          <div class="calc-stat">
+            <span class="calc-stat__val" id="out-savings">—</span>
+            <span class="calc-stat__label">{isAr ? 'وفورات التخلص التقديرية (قبل النقل)' : 'est. disposal savings (excl. transport)'}</span>
+          </div>
+        </div>
+        <p style="font-size: 0.85rem; color: rgba(250,246,236,0.7); margin-block-start: 0.5rem;">
+          {
+            isAr
+              ? 'تقدير استرشادي فقط. يعتمد معامل CO₂e على ٢.٥ كغ CO₂e لكل كغ غذاء مُنقَذ (مرجع FAO/WRAP). لا تمثل هذه الأرقام نتائج تجارب ميدانية.'
+              : 'Estimate only. Uses 2.5 kg CO₂e per kg diverted (FAO/WRAP benchmark) and 400 g per donated meal. No pilot results are claimed here.'
+          }
+        </p>
+        <div style="margin-block-start: 0.75rem;">
+          <a class="btn btn--amber" href={localePath(lang, '/pilot')}>{t.bookPilot}</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section--sand" id="methodology">
+  <div class="container">
+    <span class="eyebrow">{isAr ? 'المنهجية' : 'METHODOLOGY'}</span>
+    <h2>{isAr ? 'كيف نحتسب كل كيلوغرام' : 'How every kilogram is accounted for'}</h2>
+    <div class="grid grid-3" style="margin-block-start: 1.75rem;">
+      <article class="card">
+        <h3>{isAr ? 'قاعدة ٤٠٠ غرام للتبرع فقط' : '400 g donated-only meal rule'}</h3>
+        <p style="color: var(--muted);">
+          {
+            isAr
+              ? 'نحسب الوجبات فقط من الكيلوغرامات المسلَّمة للجمعيات الخيرية بمسح QR. وجبات الموظفين والعلف الحيواني والتسميد تُسجَّل بوضوح لكنها لا تضيف وجبات.'
+              : 'Meal equivalents are calculated strictly from QR-confirmed charity donations at 400 g per meal. Staff resale, animal feed, and compost are reported separately.'
+          }
+        </p>
+      </article>
+      <article class="card">
+        <h3>{isAr ? 'إيصالات QR المختومة' : 'QR-sealed chain of custody'}</h3>
+        <p style="color: var(--muted);">
+          {
+            isAr
+              ? 'لا يُعدّ الكيلوغرام «مُنقَذاً» حتى يؤكد المستلم الاستلام والوزن. هذا يمنح فرق الاستدامة سجلاً قابلاً للتدقيق.'
+              : 'A kilogram is only counted as confirmed once the receiving partner scans the QR handoff receipt, giving ESG teams verifiable primary data.'
+          }
+        </p>
+      </article>
+      <article class="card">
+        <h3>{isAr ? 'توافق Scope 3 و SDG 12.3' : 'Scope 3 & SDG 12.3 alignment'}</h3>
+        <p style="color: var(--muted);">
+          {
+            isAr
+              ? 'تقارير منظمة لدعم هدف الأمم المتحدة للتنمية المستدامة 12.3 وخفض انبعاثات النفايات ضمن النطاق الثالث.'
+              : 'Structured exports aligned with GHG Protocol Scope 3 waste reporting and UN Sustainable Development Goal 12.3.'
+          }
+        </p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<script is:inline>
+  (() => {
+    const currencyEl = document.getElementById('calc-currency');
+    const sitesEl = document.getElementById('calc-sites');
+    const kgEl = document.getElementById('calc-kg');
+    const daysEl = document.getElementById('calc-days');
+    const pctEl = document.getElementById('calc-donate-pct');
+    const disposalEl = document.getElementById('calc-disposal');
+
+    const outKg = document.getElementById('out-kg');
+    const outMeals = document.getElementById('out-meals');
+    const outCo2 = document.getElementById('out-co2');
+    const outSavings = document.getElementById('out-savings');
+
+    if (!currencyEl || !sitesEl) return;
+
+    const defaultDisposal = { USD: 0.8, AED: 2.8, EUR: 0.75, GBP: 0.65, SAR: 2.8, INR: 45 };
+
+    currencyEl.addEventListener('change', () => {
+      if (disposalEl && defaultDisposal[currencyEl.value] !== undefined) {
+        disposalEl.value = String(defaultDisposal[currencyEl.value]);
+      }
+      compute();
+    });
+
+    function compute() {
+      const sites = Math.max(1, Number(sitesEl.value) || 1);
+      const kg = Math.max(0, Number(kgEl.value) || 0);
+      const days = Math.min(31, Math.max(1, Number(daysEl.value) || 1));
+      const donatePct = Math.min(100, Math.max(0, Number(pctEl.value) || 0)) / 100;
+      const disposal = Math.max(0, Number(disposalEl.value) || 0);
+      const cur = currencyEl.value || 'USD';
+
+      const annualKg = sites * kg * days * 12;
+      const donatedKg = annualKg * donatePct;
+      const meals = Math.round(donatedKg / 0.4);
+      const co2Tonnes = (annualKg * 2.5) / 1000;
+      const savings = annualKg * disposal;
+
+      const locale = document.documentElement.lang === 'ar' ? 'ar-AE' : 'en-US';
+      const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
+      const nf1 = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+      const cf = new Intl.NumberFormat(locale, { style: 'currency', currency: cur, maximumFractionDigits: 0 });
+
+      if (outKg) outKg.textContent = nf.format(Math.round(annualKg));
+      if (outMeals) outMeals.textContent = nf.format(meals);
+      if (outCo2) outCo2.textContent = nf1.format(co2Tonnes);
+      if (outSavings) outSavings.textContent = cf.format(Math.round(savings));
+    }
+
+    [sitesEl, kgEl, daysEl, pctEl, disposalEl].forEach((el) => el?.addEventListener('input', compute));
+    compute();
+  })();
+</script>
+
+<style>
+  .calc-form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 1rem;
+    margin-block-start: 0.75rem;
+  }
+
+  .calc-results {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 1.25rem;
+    margin-block: 1.25rem;
+  }
+
+  .calc-stat {
+    background: rgba(250, 246, 236, 0.08);
+    border: 1px solid rgba(250, 246, 236, 0.14);
+    border-radius: var(--radius-md);
+    padding: 1.15rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .calc-stat__val {
+    font-family: var(--font-display);
+    font-size: clamp(1.9rem, 3vw, 2.5rem);
+    color: var(--amber);
+    line-height: 1.05;
+  }
+
+  .calc-stat__label {
+    font-size: 0.85rem;
+    color: rgba(250, 246, 236, 0.82);
+  }
+</style>

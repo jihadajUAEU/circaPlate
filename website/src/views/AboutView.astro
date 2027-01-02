@@ -1,0 +1,86 @@
+---
+import { commonCopy, localePath, type Lang } from '../i18n/translations';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = commonCopy[lang];
+const isAr = lang === 'ar';
+---
+
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">{isAr ? 'من نحن' : 'ABOUT'}</span>
+    <h1>
+      {isAr ? 'انطلقنا من الإمارات. ' : 'Born in the UAE. '}
+      <em>{isAr ? 'لخدمة مطابخ العالم.' : 'Built for the world.'}</em>
+    </h1>
+    <p class="lead">
+      {
+        isAr
+          ? 'تُبنى SaveEveryBite لحل فجوة بسيطة ومكلفة: كل ليلة تنتهي خدمة المطابخ التجارية بوجبات سليمة تذهب للنفايات لأن التنسيق الآمن يستغرق وقتاً لا يملكه الفريق.'
+          : 'SaveEveryBite exists to close one painful gap: every night, commercial kitchens discard safe food simply because coordinating safety checks, charities, and transport in a 45-minute window is too manual.'
+      }
+    </p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="grid grid-2" style="align-items: start; gap: 2rem;">
+      <article class="card">
+        <span class="card__num">{isAr ? 'المؤسس والمعماري' : 'FOUNDER & ARCHITECT'}</span>
+        <h2 style="font-size: clamp(1.8rem, 3vw, 2.4rem);">Jihad Aravassery</h2>
+        <p style="color: var(--muted);">
+          {
+            isAr
+              ? 'مؤسس ومعماري SaveEveryBite. يقود تصميم البنية متعددة الوكلاء ومنهجية السلامة الغذائية لضمان أن كل عملية إنقاذ غذائي سريعة، قابلة للتدقيق، وتحترم كرامة المستفيدين وسلامتهم.'
+              : 'Founder and architect of SaveEveryBite. Leading the multi-agent operations architecture and food-safety-first workflow so hospitality teams anywhere can rescue surplus food reliably, transparently, and at scale.'
+          }
+        </p>
+        <p style="font-size: 0.92rem; color: var(--muted);">
+          {isAr ? 'للتواصل الصحفي أو الشراكات:' : 'Press, partnerships & advisory enquiries:'}{' '}
+          <a href="mailto:hello@saveeverybite.com" style="color: var(--deep); font-weight: 600;">
+            hello@saveeverybite.com
+          </a>
+        </p>
+      </article>
+
+      <article class="card card--sand">
+        <span class="card__num">{isAr ? 'مبادئنا' : 'OUR PRINCIPLES'}</span>
+        <ul style="margin: 0; padding-inline-start: 1.2rem; display: flex; flex-direction: column; gap: 0.75rem; color: var(--charcoal);">
+          <li>
+            <strong>{isAr ? 'الإنسان أولاً، والسماد أخيراً:' : 'People first, compost last:'}</strong>{' '}
+            {isAr ? 'نحترم هرم استرداد الغذاء ولا نخلط أرقام التبرع بغيرها.' : 'We enforce the food-recovery hierarchy and never pad meal counts with resale, feed, or compost.'}
+          </li>
+          <li>
+            <strong>{isAr ? 'السلامة قبل السرعة:' : 'Safety before speed:'}</strong>{' '}
+            {isAr ? 'عند الشك، يُحجز الصنف تلقائياً ولا يُسلَّم للبشر.' : 'When evidence is missing, the item stays on hold — never pushed through.'}
+          </li>
+          <li>
+            <strong>{isAr ? 'الصدق حول المرحلة:' : 'Honesty about our stage:'}</strong>{' '}
+            {isAr ? 'نوضّح دائماً الفرق بين العرض المحاكى ونتائج التجارب الميدانية.' : 'We clearly label simulated demos and never claim pilot outcomes we have not measured.'}
+          </li>
+          <li>
+            <strong>{isAr ? 'الجمعيات مجاناً دائماً:' : 'Free for charities, always:'}</strong>{' '}
+            {isAr ? 'نموذج العمل يموله قطاع الضيافة، لتصل المنصة لكل جمعية بلا عائق.' : 'Commercial kitchens fund the platform so receiving partners never face a paywall.'}
+          </li>
+        </ul>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section section--deep">
+  <div class="container" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.5rem;">
+    <div>
+      <h2>{isAr ? 'انضموا إلينا — لنجعل كل قضمة تُحتسب.' : 'Join us — make every bite count.'}</h2>
+      <p class="lead" style="margin-block-start: 0.65rem;">
+        {isAr ? 'نرحّب حالياً بشركاء التجربة المؤسسين من الفنادق وشركات التموين والجمعيات.' : 'We are welcoming founding pilot kitchens and receiving partners worldwide.'}
+      </p>
+    </div>
+    <a class="btn btn--amber" href={localePath(lang, '/pilot')}>{t.bookPilot}</a>
+  </div>
+</section>
